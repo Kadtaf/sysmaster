@@ -106,13 +106,13 @@ export function NotificationsView({ list, preferences }: { list: NotificationLis
             : 'Les notifications sur téléphone ne sont pas encore ouvertes.'}{' '}
           Les notifications lues sont effacées au bout de {Math.round(RETENTION_DAYS.readNotifications / 30)} mois.
         </p>
-        <table className="mt-3 w-full text-left text-sm">
+        <table className="mt-3 w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
           <thead>
             <tr className="text-muted-foreground">
               <th scope="col" className="py-1 font-normal">Type</th>
-              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Dans SysMaster</th>
-              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Par e-mail</th>
-              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Sur téléphone</th>
+              <th scope="col" className="w-14 py-1 text-center text-xs font-normal sm:w-28 sm:text-sm">Dans SysMaster</th>
+              <th scope="col" className="w-14 py-1 text-center text-xs font-normal sm:w-28 sm:text-sm">Par e-mail</th>
+              <th scope="col" className="w-14 py-1 text-center text-xs font-normal sm:w-28 sm:text-sm">Sur téléphone</th>
             </tr>
           </thead>
           <tbody>
