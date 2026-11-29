@@ -59,6 +59,11 @@ export class ApiClient {
     return (await this.read(res, path)) as T;
   }
 
+  async delete<T = null>(path: string, body?: unknown): Promise<T> {
+    const res = await this.send(path, 'DELETE', body);
+    return (await this.read(res, path)) as T;
+  }
+
   private async send(path: string, method: string, body?: unknown, timeoutMs?: number, retried = false): Promise<Response> {
     const token = await this.options.accessToken(retried ? { force: true } : undefined).catch(() => null);
     const controller = new AbortController();

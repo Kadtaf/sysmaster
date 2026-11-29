@@ -20,6 +20,8 @@ const retention: [string, string][] = [
   ['Notifications lues', years(RETENTION_DAYS.readNotifications)],
   ['Invitations à une organisation (acceptées, annulées ou expirées)', years(RETENTION_DAYS.organizationInvitations)],
   ['Trace des e-mails de notification envoyés', years(RETENTION_DAYS.notificationEmails)],
+  ['Trace des notifications envoyées sur téléphone', years(RETENTION_DAYS.pushNotifications)],
+  ['Téléphone enregistré pour les notifications', `${years(RETENTION_DAYS.pushDevices)} sans nouvelles de l’application, ou jusqu’à ce que vous les coupiez`],
   ['Journal d’audit (publications, révocations, actions d’administration)', years(RETENTION_DAYS.auditLog)],
   ['Factures, achats d’examens et commandes de licence (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
 ];
@@ -73,6 +75,13 @@ export default function PrivacyPage() {
           <li>
             Les e-mails de notification passent par notre prestataire d’envoi, qui reçoit votre adresse et le texte court de la
             notification, rien d’autre. Chaque e-mail contient un lien pour ne plus recevoir ce type d’e-mail.
+          </li>
+          <li>
+            Si vous activez les notifications dans l’application mobile, elles passent par le service de notifications d’Expo,
+            puis par Apple ou Google selon votre téléphone. Ils reçoivent un identifiant technique de l’application sur votre
+            téléphone et le titre de la notification (par exemple « Nouvelle réponse à votre sujet »), jamais votre nom, votre
+            adresse ni le contenu d’un message. Ces services peuvent traiter ces données hors de l’Union européenne, dans le
+            cadre de clauses contractuelles types.
           </li>
           <li>
             Quand l’assistant utilise un modèle d’IA externe (Anthropic, Claude), le texte de votre question et les extraits de
@@ -140,7 +149,8 @@ export default function PrivacyPage() {
           L’application Android et iOS utilise la même connexion et le même compte que le site. Sur le téléphone, elle garde
           seulement le jeton qui maintient votre connexion, dans le trousseau sécurisé du système, et les parcours, leçons et
           fiches que vous avez consultés, pour les relire sans réseau (avec l’état de vos leçons). Votre profil et votre tableau de bord ne sont pas copiés sur
-          l’appareil. Le diagnostic et l’assistant y fonctionnent comme sur le site : vos descriptions, journaux et questions
+          l’appareil. Les notifications sur le téléphone ne sont activées que si vous le demandez, dans l’onglet Compte, et se
+          coupent au même endroit ou à la déconnexion. Le diagnostic et l’assistant y fonctionnent comme sur le site : vos descriptions, journaux et questions
           sont envoyés au serveur et conservés selon les durées ci-dessus, mais jamais copiés sur le téléphone. La déconnexion
           efface ces deux éléments ; vous pouvez aussi effacer les contenus depuis l’onglet Compte.
           L’application ne contient aucun outil de mesure d’audience ni de publicité.

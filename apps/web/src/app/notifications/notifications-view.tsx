@@ -22,6 +22,8 @@ const TYPE_LABELS: Record<NotificationType, string> = {
 
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
+const CHANNEL_LABELS = { in_app: 'dans SysMaster', email: 'par e-mail', push: 'sur téléphone' } as const;
+
 export function NotificationsView({ list, preferences }: { list: NotificationListDto; preferences: NotificationPreferenceDto[] }) {
   const { data: session } = useSession();
   const token = session?.accessToken;
@@ -99,27 +101,31 @@ export function NotificationsView({ list, preferences }: { list: NotificationLis
           {list.emailEnabled
             ? 'Chaque e-mail contient un lien pour ne plus recevoir ce type d’e-mail.'
             : 'Les e-mails ne sont pas encore ouverts sur SysMaster : vos choix s’appliqueront dès qu’ils le seront.'}{' '}
+          {list.pushEnabled
+            ? 'Sur téléphone : activez d’abord les notifications dans l’application SysMaster (onglet Compte) ; seul le titre s’affiche.'
+            : 'Les notifications sur téléphone ne sont pas encore ouvertes.'}{' '}
           Les notifications lues sont effacées au bout de {Math.round(RETENTION_DAYS.readNotifications / 30)} mois.
         </p>
         <table className="mt-3 w-full text-left text-sm">
           <thead>
             <tr className="text-muted-foreground">
               <th scope="col" className="py-1 font-normal">Type</th>
-              <th scope="col" className="w-28 py-1 text-center font-normal">Dans SysMaster</th>
-              <th scope="col" className="w-28 py-1 text-center font-normal">Par e-mail</th>
+              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Dans SysMaster</th>
+              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Par e-mail</th>
+              <th scope="col" className="w-20 py-1 text-center font-normal sm:w-28">Sur téléphone</th>
             </tr>
           </thead>
           <tbody>
             {(Object.keys(TYPE_LABELS) as NotificationType[]).map((type) => (
               <tr key={type} className="border-t">
                 <th scope="row" className="py-2 pr-4 font-normal">{TYPE_LABELS[type]}</th>
-                {(['in_app', 'email'] as const).map((channel) => {
+                {(['in_app', 'email', 'push'] as const).map((channel) => {
                   const p = prefs.find((x) => x.type === type && x.channel === channel);
                   if (!p) return <td key={channel} />;
                   return (
                     <td key={channel} className="py-2 text-center">
                       <input type="checkbox" checked={p.enabled} disabled={pending} onChange={() => toggle(p)} className="size-4"
-                        aria-label={`${TYPE_LABELS[type]} : ${channel === 'email' ? 'par e-mail' : 'dans SysMaster'}`} />
+                        aria-label={`${TYPE_LABELS[type]} : ${CHANNEL_LABELS[channel]}`} />
                     </td>
                   );
                 })}
