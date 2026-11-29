@@ -40,6 +40,8 @@ export const LIMITS = {
   organizationInvitation: { bucket: 'org-invitation', limit: 20, windowS: 600 },
   /** Envoyer des invitations (jusqu'à 200 adresses par appel) : limite l'envoi d'e-mails en masse. */
   organizationInvite: { bucket: 'org-invite', limit: 30, windowS: 3600 },
+  /** Commencer un test de positionnement : chaque test tire des questions de la banque des examens. */
+  placement: { bucket: 'placement', limit: 10, windowS: 3600 },
   /** Enregistrer ou retirer un téléphone pour les notifications push. */
   pushDevice: { bucket: 'push-device', limit: 20, windowS: 600 },
   /** Désabonnement par lien d'e-mail, sans connexion : empêche d'essayer des jetons en masse. */

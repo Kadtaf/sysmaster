@@ -58,11 +58,15 @@ La double authentification (application TOTP) et les passkeys se gèrent dans **
 
 La progression d'un parcours tient compte des leçons partagées : une leçon validée dans un cours compte pour tous les parcours qui le contiennent.
 
+### Test de positionnement (`/positionnement`)
+
+Vous ne savez pas par où commencer ? Choisissez un domaine et répondez à une douzaine de questions, de la plus simple à la plus pointue (30 minutes au plus). Si vous ne savez pas, laissez la question vide : deviner fausserait le résultat. Vous obtenez le niveau à travailler, les parcours et cours qui vous correspondent et la certification à viser. Vous pouvez repasser le test quand vous voulez ; seul le dernier résultat de chaque domaine est gardé.
+
 ### Tableau de bord (`/tableau-de-bord`)
 
 - **Niveau et XP**, avec la distance jusqu'au niveau suivant (de « Curieux » à « Maître système »).
 - **Série** : le nombre de jours consécutifs où vous avez appris quelque chose, et votre record. La date se calcule dans votre fuseau horaire.
-- **Que faire ensuite ?** : la prochaine leçon de chaque parcours en cours.
+- **Que faire ensuite ?** : la prochaine leçon de chaque parcours en cours. Sans parcours en cours, le parcours conseillé par votre test de positionnement, ou une invitation à le passer.
 - **Points forts / À renforcer** : vos compétences selon les leçons validées.
 - **Badges** obtenus, et ceux qui restent à obtenir.
 

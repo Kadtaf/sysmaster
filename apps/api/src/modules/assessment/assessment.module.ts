@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
 import { BillingModule } from '../billing/billing.module';
 import { CertificateRenderer, CertificateSigner, CertificationRepository } from './application/certification-ports';
 import { PdfLibCertificateRenderer } from './infrastructure/certificate-pdf';
@@ -10,14 +11,22 @@ import { PgCertificationRepository } from './infrastructure/pg-certification.rep
 import { PgQuizRepository } from './infrastructure/pg-quiz.repository';
 import { CertificationController } from './interface/certification.controller';
 import { QuizController } from './interface/quiz.controller';
+import { PlacementRepository } from './application/placement-ports';
+import { MyPlacementResultsHandler } from './application/placement.queries';
+import { PlacementService } from './application/placement.service';
+import { PgPlacementRepository } from './infrastructure/pg-placement.repository';
+import { PlacementController } from './interface/placement.controller';
 
-/** Évaluation : quiz d'entraînement publiés depuis le back-office, examens de certification et certificats signés. */
+/** Évaluation : quiz d'entraînement, test de positionnement, examens de certification et certificats signés. */
 @Module({
-  imports: [BillingModule],
-  controllers: [QuizController, CertificationController],
+  imports: [CqrsModule, BillingModule],
+  controllers: [QuizController, CertificationController, PlacementController],
   providers: [
     PracticeService,
     CertificationService,
+    PlacementService,
+    MyPlacementResultsHandler,
+    { provide: PlacementRepository, useClass: PgPlacementRepository },
     { provide: QuizRepository, useClass: PgQuizRepository },
     { provide: CertificationRepository, useClass: PgCertificationRepository },
     { provide: CertificateSigner, useClass: Ed25519Signer },

@@ -38,6 +38,7 @@ const PUBLIC = [
   '/tarifs',
   '/organisation/acheter',
   '/confidentialite',
+  '/positionnement',
   '/connexion',
   '/notifications/desabonnement?token=jeton-de-test',
   '/organisation/invitation?token=jeton-de-test-inconnu-0000000000',
@@ -62,6 +63,7 @@ test.describe('apprenant connecté', () => {
     '/compte',
     '/abonnement',
     '/notifications',
+    '/positionnement',
     '/assistant',
     '/communaute/nouveau',
     '/communaute/groupes',
@@ -87,6 +89,20 @@ test.describe('apprenant connecté', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await expectNoViolations(page, `quiz corrigé [${colorScheme}]`);
+    }
+  });
+
+  test('test de positionnement rendu', async ({ page }) => {
+    await page.goto('/positionnement', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Commencer le test' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: /questions/ })).toBeFocused();
+    await expectNoViolations(page, 'positionnement : questions');
+    for (const group of await page.locator('ol > li').all()) await group.locator('input').first().check();
+    await page.getByRole('button', { name: 'Voir mon niveau' }).click();
+    await expect(page.locator('#placement-result')).toBeFocused();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectNoViolations(page, `positionnement : résultat [${colorScheme}]`);
     }
   });
 });

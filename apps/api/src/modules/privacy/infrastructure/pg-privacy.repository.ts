@@ -39,6 +39,8 @@ const EXPORT: [string, string][] = [
               JOIN assessment.quizzes q ON q.id = a.quiz_id WHERE a.user_id = $1`],
   ['examens', `SELECT certification_code, started_at, deadline_at, submitted_at, score, passed, answers, integrity
                  FROM assessment.exam_sessions WHERE user_id = $1`],
+  ['testsPositionnement', `SELECT platform, started_at, submitted_at, level, by_level, answers
+                             FROM assessment.placement_tests WHERE user_id = $1 ORDER BY started_at`],
   ['certificats', `SELECT serial, certification_code, holder_name, issued_at, expires_at, revoked_at, revoke_reason, score
                      FROM assessment.certificates WHERE user_id = $1`],
   ['gamification', `SELECT total_xp, level, streak_days, longest_streak, lessons_completed, labs_solved, answers_accepted, show_in_leaderboard
@@ -244,6 +246,7 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('assessment.certificates', `DELETE FROM assessment.certificates WHERE user_id = $1`);
     await run('assessment.exam_sessions', `DELETE FROM assessment.exam_sessions WHERE user_id = $1`);
     await run('assessment.attempts', `DELETE FROM assessment.attempts WHERE user_id = $1`);
+    await run('assessment.placement_tests', `DELETE FROM assessment.placement_tests WHERE user_id = $1`);
 
     await run('gamification.user_stats', `DELETE FROM gamification.user_stats WHERE user_id = $1`);
     await run('gamification.user_badges', `DELETE FROM gamification.user_badges WHERE user_id = $1`);

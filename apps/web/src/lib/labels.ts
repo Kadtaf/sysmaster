@@ -1,4 +1,4 @@
-import type { Difficulty, LabCategory, RiskLevel } from '@sysmaster/contracts';
+import type { Difficulty, LabCategory, Platform, RiskLevel } from '@sysmaster/contracts';
 
 export const difficultyLabel: Record<Difficulty, string> = {
   beginner: 'Débutant',
@@ -134,4 +134,10 @@ export const licenceStateLabel: Record<string, string> = {
   active: 'Licence en cours',
   expired: 'Licence terminée',
   not_started: 'Licence pas encore commencée',
+};
+
+export const platformLabel: Record<Platform, string> = {
+  windows: 'Windows', linux: 'Linux', macos: 'macOS', ios: 'iOS', ipados: 'iPadOS', android: 'Android',
+  network: 'Réseau', cloud: 'Cloud', security: 'Cybersécurité', devops: 'DevOps', docker: 'Docker',
+  kubernetes: 'Kubernetes', postgresql: 'PostgreSQL', mysql: 'MySQL', software: 'Logiciels', cross_platform: 'Multiplateforme',
 };

@@ -23,6 +23,8 @@ export default async function PathsPage() {
       <h1 className="text-3xl font-bold">Parcours métiers</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         Chaque parcours est progressif : vous ne passez à une notion qu&apos;une fois ses prérequis compris.
+        {' '}Vous ne savez pas par où commencer ?{' '}
+        <Link href="/positionnement" className="link">Passez le test de positionnement</Link>.
       </p>
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         {(paths ?? []).map((p) => (
