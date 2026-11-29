@@ -21,6 +21,24 @@ export default function CourseScreen() {
         <Badge>{platformLabel[course.platform] ?? course.platform}</Badge>
         <Badge>{difficultyLabel[course.difficulty]}</Badge>
       </Row>
+      {/* Absent d'une copie hors ligne enregistrée avant cette version. */}
+      {(course.prerequisites ?? []).length > 0 && (
+        <Card>
+          <Title level={2}>Avant ce cours</Title>
+          <Body muted>Un conseil, pas une obligation : ce cours s’appuie sur ces notions.</Body>
+          {course.prerequisites.map((p) => (
+            <Card
+              key={p.slug}
+              onPress={() => router.navigate(`/cours/${p.slug}`)}
+              label={[p.title, p.completed ? 'terminé' : null, p.skills.map((s) => s.name).join(', ')].filter(Boolean).join(', ')}
+            >
+              <Body style={{ fontWeight: '600' }}>{p.title}</Body>
+              <Body muted>{p.skills.map((s) => s.name).join(', ')}</Body>
+              {p.completed && <Row><Badge>Terminé</Badge></Row>}
+            </Card>
+          ))}
+        </Card>
+      )}
       {course.modules.map((m, mi) => (
         <Card key={m.title}>
           <Title level={2}>Module {mi + 1} · {m.title}</Title>

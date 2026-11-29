@@ -5,9 +5,10 @@ import type { CourseDetail } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { LessonStatusIcon } from '@/components/lesson-status-icon';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import { CheckCircle2 } from 'lucide-react';
+import { Card, CardDescription } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
-import { difficultyLabel, lessonTypeLabel } from '@/lib/labels';
+import { difficultyLabel, lessonTypeLabel, platformLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function CoursePage({ params }: Props) {
         <h1 className="text-3xl font-bold">{course.title}</h1>
         <p className="mt-2 max-w-3xl text-lg text-muted-foreground">{course.summary}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{course.platform}</Badge>
+          <Badge>{platformLabel[course.platform]}</Badge>
           <Badge>{difficultyLabel[course.difficulty]}</Badge>
         </div>
         {!token && (
@@ -44,6 +45,27 @@ export default async function CoursePage({ params }: Props) {
           </p>
         )}
       </header>
+
+      {course.prerequisites.length > 0 && (
+        <section aria-labelledby="prerequis">
+          <Card>
+            <h2 id="prerequis" className="text-lg font-semibold">Avant ce cours</h2>
+            <CardDescription>
+              Ce cours s’appuie sur des notions vues ailleurs. Ce n’est qu’un conseil : vous pouvez commencer quand vous voulez.
+            </CardDescription>
+            <ul className="mt-3 space-y-2">
+              {course.prerequisites.map((p) => (
+                <li key={p.slug} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {p.completed && <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />}
+                  <Link href={`/cours/${p.slug}`} className="link">{p.title}</Link>
+                  {p.completed === true && <span className="text-xs text-muted-foreground">terminé</span>}
+                  <span className="text-xs text-muted-foreground">({p.skills.map((s) => s.name).join(', ')})</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
 
       {course.modules.map((m, mi) => (
         <section key={m.title} aria-labelledby={`module-${mi}`}>

@@ -110,7 +110,7 @@ test.describe('apprenant connecté', () => {
 test.describe('mentor, auteur et relecteur', () => {
   test.use({ storageState: stateFile('mentor') });
 
-  for (const url of ['/editorial', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
+  for (const url of ['/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
 });

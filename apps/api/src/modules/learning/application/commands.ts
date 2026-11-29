@@ -1,6 +1,7 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import type { CompleteLessonResult, EnrollmentDto } from '@sysmaster/contracts';
+import type { CompleteLessonResult, EnrollmentDto, SkillNodeDto } from '@sysmaster/contracts';
+import { findCycle } from '../domain/prerequisites';
 import { assertCanComplete, LessonLockedError } from '../domain/progression';
 import { AcademyRepository, flattenLessons } from './ports';
 
@@ -50,5 +51,28 @@ export class CompleteLessonHandler implements ICommandHandler<CompleteLessonComm
       next: next ? { slug: next.slug, title: next.title } : null,
       enrollments: await this.repo.enrollmentsOf(userId),
     };
+  }
+}
+
+export class SetSkillPrerequisitesCommand {
+  constructor(readonly code: string, readonly requires: string[], readonly actorId: string) {}
+}
+
+/** Modifier le graphe de compétences : codes connus, pas de boucle (sinon « à faire avant » serait impossible à suivre). */
+@CommandHandler(SetSkillPrerequisitesCommand)
+export class SetSkillPrerequisitesHandler implements ICommandHandler<SetSkillPrerequisitesCommand, SkillNodeDto> {
+  constructor(private readonly repo: AcademyRepository) {}
+
+  async execute({ code, requires, actorId }: SetSkillPrerequisitesCommand): Promise<SkillNodeDto> {
+    const graph = await this.repo.skillGraph();
+    const known = new Set(graph.map((s) => s.code));
+    if (!known.has(code)) throw new NotFoundException(`Compétence « ${code} » introuvable`);
+    const wanted = [...new Set(requires)].sort();
+    const unknown = wanted.filter((r) => !known.has(r));
+    if (unknown.length) throw new BadRequestException(`Compétences inconnues : ${unknown.join(', ')}`);
+    const cycle = findCycle(code, wanted, await this.repo.skillEdges());
+    if (cycle) throw new ConflictException(`Boucle de prérequis : ${cycle.join(' → ')}`);
+    await this.repo.setSkillPrerequisites(code, wanted, actorId);
+    return (await this.repo.skillGraph()).find((s) => s.code === code)!;
   }
 }

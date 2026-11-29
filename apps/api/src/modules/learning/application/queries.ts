@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { CourseDetail, EnrollmentDto, LearningPathDetail, LearningPathSummary, LessonDetail } from '@sysmaster/contracts';
+import type { CourseDetail, EnrollmentDto, SkillNodeDto, LearningPathDetail, LearningPathSummary, LessonDetail } from '@sysmaster/contracts';
+import { coursePrerequisites } from '../domain/prerequisites';
 import { lessonStates } from '../domain/progression';
 import { AcademyRepository, flattenLessons, NextLesson, SkillProgress } from './ports';
 
@@ -56,12 +57,23 @@ export class GetCourseHandler implements IQueryHandler<GetCourseQuery, CourseDet
     const states = userId
       ? new Map(lessonStates(lessons, await this.repo.completedLessonIds(userId, lessons.map((l) => l.id))).map((s) => [s.id, s.status]))
       : null;
-    const { id: _id, modules, ...rest } = outline;
+    const { id, modules, ...rest } = outline;
+    const [edges, catalog, graph] = await Promise.all([this.repo.skillEdges(), this.repo.courseSkills(), this.repo.skillGraph()]);
+    const self = catalog.find((c) => c.id === id) ?? { id, slug: rest.slug, title: rest.title, skills: new Map<string, number>() };
+    const before = coursePrerequisites(self, edges, catalog);
+    const done = userId ? await this.repo.completedCourses(userId, before.map((p) => p.id)) : null;
+    const names = new Map(graph.map((s) => [s.code, s.name]));
     return {
       ...rest,
       modules: modules.map((m) => ({
         title: m.title,
         lessons: m.lessons.map((l) => ({ ...l, status: states?.get(l.id) ?? null })),
+      })),
+      prerequisites: before.map((p) => ({
+        slug: p.slug,
+        title: p.title,
+        skills: p.skills.map((code) => ({ code, name: names.get(code) ?? code })),
+        completed: done ? done.has(p.id) : null,
       })),
     };
   }
@@ -134,5 +146,15 @@ export class NextLessonsHandler implements IQueryHandler<NextLessonsQuery, NextL
   constructor(private readonly repo: AcademyRepository) {}
   execute({ userId }: NextLessonsQuery) {
     return this.repo.nextLessons(userId);
+  }
+}
+
+export class SkillGraphQuery {}
+
+@QueryHandler(SkillGraphQuery)
+export class SkillGraphHandler implements IQueryHandler<SkillGraphQuery, SkillNodeDto[]> {
+  constructor(private readonly repo: AcademyRepository) {}
+  execute() {
+    return this.repo.skillGraph();
   }
 }

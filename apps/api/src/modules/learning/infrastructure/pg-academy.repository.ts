@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { EnrollmentDto, LearningPathSummary, LessonCompletedV1, PathCompletedV1 } from '@sysmaster/contracts';
+import type { EnrollmentDto, LearningPathSummary, LessonCompletedV1, PathCompletedV1, SkillNodeDto } from '@sysmaster/contracts';
 import type { PoolClient } from 'pg';
 import { Database } from '../../../shared/database.module';
 import { AcademyRepository, CourseOutline, NextLesson, PathRecord, SkillProgress } from '../application/ports';
+import type { CourseSkills, SkillEdge } from '../domain/prerequisites';
 import { progressPct } from '../domain/progression';
 
 const DIFFICULTY_ORDER = `array_position(ARRAY['beginner','intermediate','advanced','expert'], p.difficulty::text)`;
@@ -287,5 +288,68 @@ export class PgAcademyRepository extends AcademyRepository {
         );
       }
     }
+  }
+
+  async skillGraph(): Promise<SkillNodeDto[]> {
+    const { rows } = await this.db.query<SkillNodeDto & Record<string, unknown>>(
+      `SELECT s.code, s.name, s.platform::text AS platform,
+              COALESCE((SELECT array_agg(r.code ORDER BY r.code) FROM skills.prerequisites p JOIN skills.skills r ON r.id = p.requires_skill
+                         WHERE p.skill_id = s.id), '{}') AS requires,
+              (SELECT count(*)::int FROM learning.lesson_skills ls JOIN learning.lessons l ON l.id = ls.lesson_id
+                 JOIN learning.modules m ON m.id = l.module_id JOIN learning.courses co ON co.id = m.course_id
+                WHERE ls.skill_id = s.id AND co.status = 'published') AS "lessonCount"
+         FROM skills.skills s ORDER BY s.platform, s.code`,
+    );
+    return rows;
+  }
+
+  async skillEdges(): Promise<SkillEdge[]> {
+    const { rows } = await this.db.query<{ skill: string; requires: string }>(
+      `SELECT s.code AS skill, r.code AS requires FROM skills.prerequisites p
+         JOIN skills.skills s ON s.id = p.skill_id JOIN skills.skills r ON r.id = p.requires_skill`,
+    );
+    return rows;
+  }
+
+  async courseSkills(): Promise<CourseSkills[]> {
+    const { rows } = await this.db.query<{ id: string; slug: string; title: string; code: string; n: number }>(
+      `SELECT co.id, co.slug, co.title, s.code, count(*)::int AS n
+         FROM learning.courses co JOIN learning.modules m ON m.course_id = co.id JOIN learning.lessons l ON l.module_id = m.id
+         JOIN learning.lesson_skills ls ON ls.lesson_id = l.id JOIN skills.skills s ON s.id = ls.skill_id
+        WHERE co.status = 'published' GROUP BY co.id, co.slug, co.title, s.code`,
+    );
+    const byId = new Map<string, CourseSkills>();
+    for (const r of rows) {
+      const c = byId.get(r.id) ?? { id: r.id, slug: r.slug, title: r.title, skills: new Map<string, number>() };
+      c.skills.set(r.code, r.n);
+      byId.set(r.id, c);
+    }
+    return [...byId.values()];
+  }
+
+  async completedCourses(userId: string, courseIds: string[]): Promise<Set<string>> {
+    if (!courseIds.length) return new Set();
+    const { rows } = await this.db.query<{ id: string }>(
+      `SELECT m.course_id AS id FROM learning.modules m JOIN learning.lessons l ON l.module_id = m.id
+         LEFT JOIN learning.lesson_progress p ON p.lesson_id = l.id AND p.user_id = $1 AND p.status = 'completed'
+        WHERE m.course_id = ANY($2::uuid[]) GROUP BY m.course_id HAVING count(*) = count(p.lesson_id)`,
+      [userId, courseIds],
+    );
+    return new Set(rows.map((r) => r.id));
+  }
+
+  async setSkillPrerequisites(code: string, requires: string[], actorId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(`SELECT id FROM skills.skills WHERE code = $1 FOR UPDATE`, [code]);
+      await tx.query(`DELETE FROM skills.prerequisites WHERE skill_id = $1`, [rows[0]!.id]);
+      await tx.query(
+        `INSERT INTO skills.prerequisites (skill_id, requires_skill) SELECT $1, id FROM skills.skills WHERE code = ANY($2::text[])`,
+        [rows[0]!.id, requires],
+      );
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata) VALUES ($1, 'skills.prerequisites', 'skill', $2, $3)`,
+        [actorId, code, JSON.stringify({ requires })],
+      );
+    });
   }
 }

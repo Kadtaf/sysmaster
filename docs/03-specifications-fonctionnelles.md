@@ -41,7 +41,7 @@ Règle qui s'applique à **toutes** les fonctionnalités affichant une commande,
 
 ### 2.2 Académie (Learning) — Phase 2
 
-> **Livré (PR académie)** : parcours, cours, leçons Markdown, inscription, validation **dans l'ordre** (une leçon verrouillée indique laquelle faire d'abord), progression par parcours, événement `learning.lesson.completed.v1`. Les leçons restent **lisibles sans compte** ; seule la validation exige une connexion. **Livré ensuite** : test de positionnement (`/positionnement`, voir ci-dessous) et recommandations du tableau de bord. Reste à faire : prérequis entre cours (graphe de compétences).
+> **Livré (PR académie)** : parcours, cours, leçons Markdown, inscription, validation **dans l'ordre** (une leçon verrouillée indique laquelle faire d'abord), progression par parcours, événement `learning.lesson.completed.v1`. Les leçons restent **lisibles sans compte** ; seule la validation exige une connexion. **Livré ensuite** : test de positionnement (`/positionnement`, voir ci-dessous) et recommandations du tableau de bord. Prérequis entre cours livrés eux aussi : déduits du graphe de compétences (`skills.prerequisites`), affichés en tête de chaque cours (web et mobile) comme un conseil, réglables par les relecteurs dans `/editorial/competences`.
 
 - 6 carrières cibles : technicien, administrateur système, ingénieur systèmes, cloud, cybersécurité, DevOps.
 - Parcours → cours → modules → leçons (lecture, vidéo, interactif, lab, quiz, étude de cas).

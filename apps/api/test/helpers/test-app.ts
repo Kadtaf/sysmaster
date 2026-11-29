@@ -10,6 +10,13 @@ import { JoseTokenVerifier } from '../../src/modules/iam/infrastructure/jose-tok
 
 const ISSUER = 'http://test-idp/realms/sysmaster';
 
+/**
+ * Tâches de fond coupées : les suites e2e tournent en parallèle sur la même base, et le relais
+ * outbox ou l'envoi des push d'une autre suite prendraient les événements de celle-ci (sans ses
+ * abonnés de test, ni son faux service Expo). Chaque test les déclenche lui-même (drain, run).
+ */
+for (const key of ['OUTBOX_RELAY_INTERVAL_MS', 'PUSH_INTERVAL_MS', 'MAIL_INTERVAL_MS', 'PRIVACY_JOB_INTERVAL_MS']) process.env[key] ??= '0';
+
 /** Application de test avec un émetteur de jetons local (pas besoin de Keycloak). */
 export async function createTestApp(customize: (b: TestingModuleBuilder) => TestingModuleBuilder = (b) => b) {
   const keys = await generateKeyPair('RS256');
