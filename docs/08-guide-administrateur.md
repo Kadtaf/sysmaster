@@ -178,6 +178,24 @@ Comportement :
 - **Désabonnement** : lien signé dans chaque e-mail, plus les en-têtes `List-Unsubscribe` et `List-Unsubscribe-Post` pour le bouton des messageries. Seul ce type d'e-mail est coupé, pour cette personne.
 - **Compte supprimé entre-temps** : l'e-mail est abandonné. La trace des e-mails est effacée après 90 jours.
 
+### Notifications push
+
+Les notifications sur téléphone sont **fermées tant que `PUSH_ENABLED` n'est pas `true`** : l'application l'indique dans l'onglet Compte, et aucune notification push n'est préparée.
+
+Elles passent par le service de notifications d'Expo, qui relaie vers Apple (APNs) et Google (FCM). Pour les ouvrir :
+
+1. **Prérequis** : l'application publiée par EAS Build, avec son projet Expo (voir le README, « Comptes Apple et Google »). Sans identifiant de projet, l'application ne peut pas obtenir de jeton et le dit.
+2. **Identifiants d'envoi** : chez Expo, ajoutez la clé APNs (Apple Developer → Keys, droit « Apple Push Notifications service ») et le compte de service FCM v1 (Firebase → Paramètres du projet → Comptes de service). `eas credentials` guide pas à pas.
+3. **API** : `PUSH_ENABLED=true` (Helm : `push.enabled: true`). Si la « sécurité renforcée des notifications » est activée dans le projet Expo, ajoutez aussi `EXPO_ACCESS_TOKEN` (jeton d'accès Expo) dans `sysmaster-secrets`.
+4. **RGPD** : Expo, Apple et Google sont des sous-traitants à déclarer ; la politique de confidentialité les mentionne déjà.
+
+Comportement :
+
+- **Activation** : par la personne, dans l'application (Compte → Activer les notifications). Le téléphone est enregistré dans `notification.push_devices` (jeton Expo, plateforme, dates). Un même téléphone passé à un autre compte change de propriétaire.
+- **Contenu** : le titre de la notification et le lien interne, rien d'autre (ni nom, ni titre de sujet, ni message).
+- **Envoi** : toutes les 15 s (`PUSH_INTERVAL_MS`), une notification par transaction, à tous les téléphones de la personne (10 au plus). Service injoignable ou limite de débit : nouvel essai à 1 min, 5 min, 30 min, 2 h, puis abandon. Téléphone inconnu du service (application désinstallée) : jeton oublié aussitôt.
+- **Conservation** : la trace des envois est effacée après 30 jours, un téléphone sans nouvelles de l'application après 9 mois. L'export RGPD liste les téléphones (plateforme et dates, sans le jeton) ; l'effacement du compte les supprime.
+
 ### Licences d'organisation
 
 Les licences (entreprise, centre de formation, école, université) se vendent **sur devis** ou **en ligne** (voir « Achat en ligne » plus bas). Une fois le devis signé :

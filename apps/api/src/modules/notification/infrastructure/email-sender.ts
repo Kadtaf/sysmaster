@@ -47,7 +47,7 @@ export class EmailSender implements OnApplicationBootstrap, OnApplicationShutdow
         const e = await this.repo.nextEmail(tx, now, MAX_EMAIL_ATTEMPTS);
         if (!e) return null;
         if (!e.to) {
-          await this.repo.emailDropped(tx, e.id); // compte supprimé entre-temps : rien à envoyer
+          await this.repo.drop(tx, e.id); // compte supprimé entre-temps : rien à envoyer
           return false;
         }
         const token = unsubscribeToken(e.userId, e.type, this.mailer.linkSecret);
@@ -64,13 +64,13 @@ export class EmailSender implements OnApplicationBootstrap, OnApplicationShutdow
               'Auto-Submitted': 'auto-generated',
             },
           });
-          await this.repo.emailSent(tx, e.id);
+          await this.repo.markSent(tx, e.id);
           return true;
         } catch (err) {
           const attempts = e.attempts + 1;
           // Jamais l'adresse dans le journal : seulement l'identifiant de la notification.
           this.logger.warn(`E-mail ${e.id} non envoyé (essai ${attempts}/${MAX_EMAIL_ATTEMPTS}) : ${(err as Error).name}`);
-          await this.repo.emailFailed(tx, e.id, attempts, nextAttemptAt(attempts, now));
+          await this.repo.markFailed(tx, e.id, attempts, nextAttemptAt(attempts, now));
           return false;
         }
       });

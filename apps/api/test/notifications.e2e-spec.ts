@@ -103,7 +103,7 @@ describeDb('Notifications (e2e)', () => {
     await relay.drain();
     await new Promise((r) => setTimeout(r, 200));
     await relay.drain();
-    expect((await author.as(http().get('/api/v1/me/notifications')).expect(200)).body).toEqual({ items: [], unread: 0, emailEnabled: false });
+    expect((await author.as(http().get('/api/v1/me/notifications')).expect(200)).body).toEqual({ items: [], unread: 0, emailEnabled: false, pushEnabled: false });
   });
 
   it('mentorat : demande pour le mentor, acceptation pour l’apprenant', async () => {

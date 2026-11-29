@@ -45,6 +45,11 @@ site:
   privacyContact: "" # adresse de contact RGPD
   salesContact: ""   # adresse e-mail du contact commercial (/tarifs, licences)
 
+# Notifications push vers l'application mobile, par le service Expo (docs/08 §3). EXPO_ACCESS_TOKEN,
+# facultatif, va dans le secret existant.
+push:
+  enabled: false
+
 # Paiement (docs/08 §Paiement). Les clés vont dans le secret existant (STRIPE_SECRET_KEY,
 # STRIPE_WEBHOOK_SECRET) ; sans elles, le paiement reste fermé.
 billing:

@@ -62,6 +62,8 @@ const EXPORT: [string, string][] = [
   ['avisAssistant', `SELECT message_id, rating, comment, created_at FROM ai.feedback WHERE user_id = $1`],
   ['notifications', `SELECT channel, type, payload, read_at, created_at FROM notification.notifications WHERE user_id = $1`],
   ['preferencesNotifications', `SELECT type, channel, enabled FROM notification.preferences WHERE user_id = $1`],
+  // Le jeton désigne l'application sur un téléphone : on dit lequel (plateforme, dates), sans le jeton lui-même.
+  ['telephonesNotifications', `SELECT platform, created_at, last_seen_at FROM notification.push_devices WHERE user_id = $1 ORDER BY created_at`],
   ['contributionsEditoriales', `SELECT id, kind, status, submitted_at, reviewed_at, created_at FROM editorial.revisions WHERE author_id = $1`],
   // Paiement : aucune donnée de carte (Stripe la garde) ; montants, états et dates seulement.
   ['abonnements', `SELECT s.plan_code, s.status, s.current_period_end, s.cancel_at_period_end, s.created_at
@@ -256,6 +258,7 @@ export class PgPrivacyRepository extends PrivacyRepository {
 
     await run('notification.notifications', `DELETE FROM notification.notifications WHERE user_id = $1`);
     await run('notification.preferences', `DELETE FROM notification.preferences WHERE user_id = $1`);
+    await run('notification.push_devices', `DELETE FROM notification.push_devices WHERE user_id = $1`);
 
     // Invitations reçues (à l'adresse) ; celles envoyées ou acceptées par la personne perdent leur auteur.
     await run('iam.organization_invitations', `DELETE FROM iam.organization_invitations WHERE email = (SELECT email FROM iam.users WHERE id = $1)`);
@@ -292,6 +295,8 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('iam.organization_invitations', `DELETE FROM iam.organization_invitations
                                                 WHERE coalesce(accepted_at, revoked_at, expires_at) < $1`, at(RETENTION_DAYS.organizationInvitations));
     await run('notification.notifications.email', `DELETE FROM notification.notifications WHERE channel = 'email' AND created_at < $1`, at(RETENTION_DAYS.notificationEmails));
+    await run('notification.notifications.push', `DELETE FROM notification.notifications WHERE channel = 'push' AND created_at < $1`, at(RETENTION_DAYS.pushNotifications));
+    await run('notification.push_devices', `DELETE FROM notification.push_devices WHERE last_seen_at < $1`, at(RETENTION_DAYS.pushDevices));
     await run('assessment.exam_sessions.integrity', `UPDATE assessment.exam_sessions SET integrity = '{}'
                                                       WHERE started_at < $1 AND integrity <> '{}'`, at(RETENTION_DAYS.examIntegrity));
     await run('labs.instances.transcript', `UPDATE labs.instances SET transcript = '[]'

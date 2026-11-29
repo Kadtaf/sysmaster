@@ -5,6 +5,8 @@ import { ApiClient } from '../api';
 import { ContentCache, MemoryStore } from '../cache';
 import { config } from '../config';
 import { FileStore } from '../file-store';
+import { PushRegistration } from '../push';
+import { nativeNotifications } from '../push-native';
 import { KeycloakEndpoint } from './keycloak';
 import { secureStore } from './secure-store';
 import { SessionManager } from './session';
@@ -25,6 +27,7 @@ interface AuthValue {
   profile: Profile | null;
   api: ApiClient;
   cache: ContentCache;
+  push: PushRegistration;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   error: string | null;
@@ -45,22 +48,26 @@ function createServices() {
   const cache = new ContentCache(store);
   const session = new SessionManager(secureStore, new KeycloakEndpoint(config.issuer, config.clientId));
   const api = new ApiClient({ baseUrl: config.apiUrl, cache, accessToken: (o) => session.accessToken(o) });
-  return { cache, session, api };
+  const push = new PushRegistration(api, secureStore, nativeNotifications);
+  return { cache, session, api, push };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [{ cache, session, api }] = useState(createServices);
+  const [{ cache, session, api, push }] = useState(createServices);
   const [status, setStatus] = useState<Status>('loading');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     try {
-      setProfile((await api.get<Profile>('/me')).data);
+      const me = (await api.get<Profile>('/me')).data;
+      setProfile(me);
+      // Notifications push : rafraîchies pour ce compte, ou retirées à celui d'avant (session expirée).
+      void push.afterSignIn(me.id).catch(() => undefined);
     } catch {
       setProfile(null);
     }
-  }, [api]);
+  }, [api, push]);
 
   useEffect(() => {
     const off = session.onChange((signedIn) => {
@@ -111,13 +118,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, loadProfile]);
 
   const signOut = useCallback(async () => {
+    // Avant de révoquer la session : retirer ce téléphone des notifications du compte.
+    await push.disable().catch(() => undefined);
     await session.signOut();
     await cache.clear();
-  }, [session, cache]);
+  }, [session, cache, push]);
 
   const value = useMemo(
-    () => ({ status, profile, api, cache, signIn, signOut, error }),
-    [status, profile, api, cache, signIn, signOut, error],
+    () => ({ status, profile, api, cache, push, signIn, signOut, error }),
+    [status, profile, api, cache, push, signIn, signOut, error],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,5 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+import { PushSettings } from '../../components/push-settings';
 import { Body, Button, Card, Screen, Title } from '../../components/ui';
 import { useAuth } from '../../lib/auth/auth-context';
 import { config } from '../../lib/config';
@@ -25,6 +26,8 @@ export default function Account() {
           {error && <Body accessibilityRole="alert">{error}</Body>}
         </Card>
       )}
+
+      {status === 'signedIn' && <PushSettings />}
 
       <Title level={2}>Hors connexion</Title>
       <Body muted>

@@ -67,6 +67,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 | [3. Contact commercial](#3-contact-commercial) | Lien de devis sur `/tarifs` et les licences | `SALES_CONTACT` | « [adresse de contact commercial à renseigner] » |
 | [4. Éditeur et RGPD](#4-éditeur-et-contact-rgpd) | Mentions de `/confidentialite` | `LEGAL_NAME`, `PRIVACY_CONTACT` | « [… à renseigner] » sur la page |
 | [5. Apple et Google](#5-comptes-apple-et-google-application-mobile) | Publication de l'application sur les stores | Comptes Expo, Apple, Google | L'application se lance en build de développement |
+| [Notifications push](#notifications-push) | Notifications sur téléphone | `PUSH_ENABLED` | Notifications dans l'application et par e-mail seulement |
 
 Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
 
@@ -124,6 +125,12 @@ L'application se teste dès maintenant sans aucun compte : `pnpm --filter @sysma
 4. **Adresses de production** : figées dans l'application au moment du build. Ajoutez-les dans `apps/mobile/eas.json`, au profil `production` : `"env": { "EXPO_PUBLIC_API_URL": "https://api.votre-domaine.fr/api/v1", "EXPO_PUBLIC_OIDC_ISSUER": "https://auth.votre-domaine.fr/realms/sysmaster", "EXPO_PUBLIC_WEB_URL": "https://votre-domaine.fr" }`, en HTTPS obligatoirement.
 5. **Construire et publier** : `eas build --profile preview --platform android` donne un APK à installer pour essayer ; `eas build --profile production --platform all` puis `eas submit --platform all` envoie aux stores, qui relisent l'application avant publication. EAS demande les identifiants Apple et Google à la première fois et garde les certificats de signature.
 6. **Fiches des stores** : description, captures d'écran, et le lien vers la politique de confidentialité (`https://votre-domaine.fr/confidentialite`). Pour les questionnaires de confidentialité (« App Privacy » chez Apple, « Sécurité des données » chez Google) : e-mail, nom et contenus envoyés par l'utilisateur sont collectés pour le fonctionnement du service, aucun suivi publicitaire, aucune donnée vendue, et la suppression du compte se fait depuis le site.
+
+### Notifications push
+
+Elles demandent l'application publiée (point 5 ci-dessus), car un téléphone ne reçoit de jeton qu'avec un projet Expo. Ensuite : ajoutez chez Expo la clé APNs d'Apple et le compte de service Firebase de Google (`eas credentials` guide pas à pas), puis `PUSH_ENABLED=true` dans `.env`. Le détail est dans le [guide administrateur](docs/08-guide-administrateur.md#notifications-push).
+
+**Vérifier** : dans l'application, onglet Compte, « Activer les notifications », puis faites-vous envoyer une notification (réponse à un de vos sujets depuis un autre compte). Elle arrive en moins de 15 secondes, avec son titre seulement ; la toucher ouvre la page.
 
 ### Autres réglages facultatifs
 

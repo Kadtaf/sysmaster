@@ -1241,6 +1241,10 @@ export const RETENTION_DAYS = {
   labTranscripts: 365,
   /** Trace des e-mails de notification (envoyés ou abandonnés). */
   notificationEmails: 90,
+  /** Trace des notifications push (envoyées ou abandonnées). */
+  pushNotifications: 30,
+  /** Téléphone qui ne s'est plus manifesté (application désinstallée, appareil perdu). */
+  pushDevices: 270,
   /** Commandes de licence en ligne jamais payées (abandonnées ou expirées). */
   unpaidSeatOrders: 90,
   /** Factures et achats d'examens : pièces comptables, gardées dix ans (Code de commerce, art. L123-22), même après effacement du compte. */
@@ -1381,8 +1385,11 @@ export interface RedirectDto {
 /** Ce qui peut déclencher une notification ; chacun se coupe dans Mon compte → Notifications. */
 export const NOTIFICATION_TYPES = ['community_reply', 'answer_accepted', 'mentorship', 'certificate_issued', 'editorial_review'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
-/** Canaux livrés. L'e-mail ne part que si un serveur d'envoi est configuré (docs/08 §3). */
-export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
+/**
+ * Canaux livrés. L'e-mail ne part que si un serveur d'envoi est configuré (docs/08 §3), la notification
+ * push que si l'envoi est ouvert (PUSH_ENABLED) et que la personne l'a activée sur un téléphone.
+ */
+export const NOTIFICATION_CHANNELS = ['in_app', 'email', 'push'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
 export interface NotificationDto {
@@ -1401,7 +1408,21 @@ export interface NotificationListDto {
   unread: number;
   /** L'envoi par e-mail est configuré sur cette plateforme. */
   emailEnabled: boolean;
+  /** L'envoi de notifications push est ouvert sur cette plateforme. */
+  pushEnabled: boolean;
 }
+
+/**
+ * Téléphone qui reçoit les notifications push : jeton du service Expo (il désigne l'application sur
+ * cet appareil, pas la personne). Enregistré quand la personne active les notifications dans l'application.
+ */
+export const PUSH_PLATFORMS = ['ios', 'android'] as const;
+export const PushDeviceSchema = z.object({
+  token: z.string().max(200).regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$/, 'Jeton de notification invalide.'),
+  platform: z.enum(PUSH_PLATFORMS),
+});
+export type PushDeviceInput = z.infer<typeof PushDeviceSchema>;
+export const PushDeviceRemoveSchema = PushDeviceSchema.pick({ token: true });
 
 export interface NotificationPreferenceDto {
   type: NotificationType;

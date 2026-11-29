@@ -79,6 +79,10 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: SMTP_URL, optional: true } }
             - name: MAIL_LINK_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: MAIL_LINK_SECRET, optional: true } }
+            # Notifications push par le service Expo (facultatif, docs/08 §3 « Notifications push »).
+            - { name: PUSH_ENABLED, value: {{ .Values.push.enabled | default false | quote }} }
+            - name: EXPO_ACCESS_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: EXPO_ACCESS_TOKEN, optional: true } }
             {{- range $k, $v := .Values.api.extraEnv }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
