@@ -104,6 +104,22 @@ services:
       # Certificats signés avec la clé de DÉVELOPPEMENT, sauf si CERT_SIGNING_KEY est fournie.
       CERT_SIGNING_KEY: ${CERT_SIGNING_KEY:-}
       CERT_ALLOW_DEV_KEY: "true"
+      # Pile de développement : l'image est construite en mode production, qui refuse de démarrer avec
+      # les secrets « dev-only » ci-dessus. Ici, on garde ces secrets connus et on désactive ce contrôle.
+      NODE_ENV: ${NODE_ENV:-development}
+      # Réglages à fournir (README) : lus dans .env, vides par défaut, la fonction reste alors fermée.
+      PUBLIC_WEB_URL: http://localhost:3000
+      PUBLIC_API_URL: http://localhost:4000/api/v1
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICES: ${STRIPE_PRICES:-}
+      STRIPE_AUTOMATIC_TAX: ${STRIPE_AUTOMATIC_TAX:-false}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_LINK_SECRET: ${MAIL_LINK_SECRET:-}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/sysmaster
     ports: ["4000:4000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -142,6 +158,10 @@ services:
       KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/sysmaster
       KEYCLOAK_CLIENT_ID: sysmaster-web
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-dev-only-web-secret}
+      # Coordonnées de l'éditeur (README, « Réglages à fournir ») : lues dans .env, vides par défaut.
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      PRIVACY_CONTACT: ${PRIVACY_CONTACT:-}
+      SALES_CONTACT: ${SALES_CONTACT:-}
     ports: ["3000:3000"]
     depends_on:
       api: { condition: service_healthy }

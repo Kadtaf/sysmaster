@@ -46,6 +46,9 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: NEXTAUTH_SECRET } }
             - name: KEYCLOAK_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: KEYCLOAK_CLIENT_SECRET } }
+            - { name: LEGAL_NAME, value: {{ .Values.site.legalName | default "" | quote }} }
+            - { name: PRIVACY_CONTACT, value: {{ .Values.site.privacyContact | default "" | quote }} }
+            - { name: SALES_CONTACT, value: {{ .Values.site.salesContact | default "" | quote }} }
             {{- range $k, $v := .Values.web.extraEnv }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}

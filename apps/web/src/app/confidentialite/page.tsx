@@ -2,12 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ERASURE_GRACE_DAYS, RETENTION_DAYS } from '@sysmaster/contracts';
 import { Card, CardTitle } from '@/components/ui/card';
+import { legalName, privacyContact } from '@/lib/site-info';
 
 export const metadata: Metadata = { title: 'Confidentialité et données personnelles' };
-
-// Identité de l'éditeur : à renseigner au déploiement (docs/08 §RGPD). Tant qu'elle manque, la page le dit.
-const editor = process.env.NEXT_PUBLIC_LEGAL_NAME ?? '[raison sociale et adresse de l’éditeur à renseigner]';
-const contact = process.env.NEXT_PUBLIC_PRIVACY_CONTACT ?? '[adresse de contact RGPD à renseigner]';
+// Identité de l'éditeur lue à chaque requête : elle se renseigne au déploiement, sans reconstruire l'image.
+export const dynamic = 'force-dynamic';
 
 const years = (days: number) => (days % 365 === 0 ? `${days / 365} an${days >= 730 ? 's' : ''}` : `${Math.round(days / 30)} mois`);
 
@@ -26,6 +25,9 @@ const retention: [string, string][] = [
 ];
 
 export default function PrivacyPage() {
+  // Tant qu'elle manque (docs/08 §RGPD), la page le dit.
+  const editor = legalName() ?? '[raison sociale et adresse de l’éditeur à renseigner]';
+  const contact = privacyContact() ?? '[adresse de contact RGPD à renseigner]';
   return (
     <article className="prose-sm max-w-3xl space-y-6">
       <h1 className="text-3xl font-bold">Confidentialité et données personnelles</h1>

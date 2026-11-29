@@ -3,7 +3,7 @@
 Apprendre, comprendre, diagnostiquer, réparer, pratiquer, se certifier, devenir autonome.
 Windows, Linux, macOS, iOS, iPadOS, Android, réseaux, cloud, cybersécurité, DevOps, Docker, Kubernetes, PostgreSQL, MySQL, développement.
 
-> **Phase 1 : architecture et socle.** Ce dépôt contient la conception complète et un socle qui fonctionne de bout en bout : base de connaissances, moteur de diagnostic v1 et catalogue des parcours. La suite est planifiée dans la [feuille de route](docs/05-feuille-de-route.md).
+> Académie, fiches commandes, diagnostic, assistant IA, labs simulés, examens et certificats, communauté, abonnements et licences, notifications, application mobile. Ce qui est livré et ce qui reste est suivi dans la [feuille de route](docs/05-feuille-de-route.md). Avant une mise en service, voir [Réglages à fournir](#réglages-à-fournir).
 
 ## Documentation
 
@@ -56,6 +56,82 @@ pnpm dev            # API sur :4000, web sur :3000
 
 Les tests de bout en bout de l'API (`apps/api/test`) s'exécutent quand `DATABASE_URL` est défini et que la base est migrée et alimentée. Sinon ils sont ignorés ; la CI les exécute toujours.
 
+## Réglages à fournir
+
+La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui en dépend reste **fermée proprement** (aucun paiement possible, aucun e-mail envoyé, un texte « à renseigner » à la place des coordonnées) et rien ne casse. Ils s'ajoutent tous **sans toucher au code**, dans `.env` en local (puis on relance) ou dans le secret et les valeurs Helm en déploiement. Les modes d'emploi complets sont dans le [guide administrateur](docs/08-guide-administrateur.md) ; voici ce qu'il faut préparer et comment vérifier que ça marche en local.
+
+| Réglage | Ce qu'il ouvre | Variables | Fermé sans lui |
+|---|---|---|---|
+| [1. Stripe](#1-stripe-paiement) | Abonnements, examens payants, achat de sièges | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES` | Offres affichées « Bientôt disponible », examens gratuits, licences sur devis |
+| [2. SMTP](#2-smtp-e-mails) | E-mails de notification | `SMTP_URL`, `MAIL_FROM`, `MAIL_LINK_SECRET` | Notifications seulement dans l'application |
+| [3. Contact commercial](#3-contact-commercial) | Lien de devis sur `/tarifs` et les licences | `SALES_CONTACT` | « [adresse de contact commercial à renseigner] » |
+| [4. Éditeur et RGPD](#4-éditeur-et-contact-rgpd) | Mentions de `/confidentialite` | `LEGAL_NAME`, `PRIVACY_CONTACT` | « [… à renseigner] » sur la page |
+| [5. Apple et Google](#5-comptes-apple-et-google-application-mobile) | Publication de l'application sur les stores | Comptes Expo, Apple, Google | L'application se lance en build de développement |
+
+Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
+
+### 1. Stripe (paiement)
+
+**À créer** : un compte Stripe. Commencez en **mode test** (clés `sk_test_…`, cartes de test, aucun vrai débit) ; on passe en mode réel à la fin en remplaçant les mêmes variables.
+
+1. **Clé** : *Développeurs → Clés API*. Une clé restreinte suffit, avec l'écriture sur Customers, Checkout Sessions, Customer portal, Subscriptions et Refunds. Elle va dans `STRIPE_SECRET_KEY`.
+2. **Abonnements** : créez un produit « Premium » et un produit « Pro », chacun avec un prix mensuel récurrent **de même montant** que la page `/tarifs` (9,99 € et 19,99 € TTC). Copiez les identifiants `price_…` dans `STRIPE_PRICES=premium:price_…,pro:price_…`.
+3. **Portail client** : *Paramètres → Billing → Portail client* : autorisez le changement de carte, la résiliation et le passage d'une offre à l'autre.
+4. **Webhook** : en local, installez la [CLI Stripe](https://docs.stripe.com/stripe-cli), puis `stripe login` et `stripe listen --forward-to localhost:4000/api/v1/billing/webhook`. Elle affiche un secret `whsec_…` : mettez-le dans `STRIPE_WEBHOOK_SECRET` et laissez la commande tourner pendant les essais. En production, déclarez plutôt le point d'accès dans le tableau de bord, avec la liste d'événements du [guide administrateur](docs/08-guide-administrateur.md#paiement-stripe).
+5. **Examens** : aucun prix à créer, SysMaster calcule le montant à partir du prix de la certification.
+6. **Sièges** : aucun prix à créer non plus. Fixez le prix d'un siège pour 12 mois sur `/admin/organisations` (connecté en `admin@sysmaster.local`), pour chaque type de structure. Laissé vide, un type reste sur devis.
+7. **TVA** (facultatif) : activez Stripe Tax, puis `STRIPE_AUTOMATIC_TAX=true`.
+
+**Vérifier en local** : connecté en `alice@sysmaster.local`, `/tarifs` → Premium → payez avec la carte `4242 4242 4242 4242` (date future, n'importe quel code). Au retour, `/abonnement` affiche Premium, et le terminal de `stripe listen` montre les événements reçus avec la réponse `200`. Faites de même pour un examen (`/certifications`) et pour l'achat de sièges (`/organisation/acheter`).
+
+### 2. SMTP (e-mails)
+
+**Pour essayer sans prestataire** : `docker compose up -d mailpit`, puis dans `.env` `SMTP_URL=smtp://localhost:1025` (ou `smtp://mailpit:1025` si l'API tourne aussi dans Docker), `MAIL_FROM=SysMaster <notifications@sysmaster.local>` et `MAIL_LINK_SECRET=` suivi du résultat de `openssl rand -hex 32`. Les e-mails s'affichent sur http://localhost:8025, sans rien envoyer à l'extérieur.
+
+**Pour de vrais envois** : un prestataire SMTP, de préférence hébergé dans l'Union européenne (Brevo, Mailjet, Scaleway TEM…), déclaré comme sous-traitant dans le registre RGPD.
+
+1. Authentifiez votre domaine d'envoi chez le prestataire (enregistrements SPF, DKIM puis DMARC), sinon les e-mails arriveront en indésirables.
+2. `SMTP_URL=smtps://utilisateur:mot-de-passe@smtp.exemple.com:465` (identifiants fournis par le prestataire).
+3. `MAIL_FROM=SysMaster <notifications@votre-domaine.fr>`, une adresse du domaine authentifié.
+4. `MAIL_LINK_SECRET` : `openssl rand -hex 32`. Il signe les liens de désabonnement ; le changer invalide ceux déjà envoyés.
+
+Les trois vont ensemble : en production, l'API refuse de démarrer s'il en manque un.
+
+**Vérifier en local** : connecté en `alice@sysmaster.local`, obtenez une notification (une réponse à l'un de vos sujets sur `/communaute`, par exemple, écrite depuis un autre compte). L'e-mail arrive dans les 30 secondes, avec un lien de désabonnement qui fonctionne.
+
+### 3. Contact commercial
+
+`SALES_CONTACT=commercial@votre-domaine.fr` : une adresse e-mail, affichée sur `/tarifs`, sur `/organisation/acheter` et sur la page d'une organisation, pour les devis, les commandes de plus de 50 sièges et les bons de commande.
+
+**Vérifier** : `/tarifs`, carte « Licences » : l'adresse apparaît en lien `mailto:`.
+
+### 4. Éditeur et contact RGPD
+
+- `LEGAL_NAME` : raison sociale, forme juridique et adresse du siège, par exemple `SysMaster SAS, 1 rue Exemple, 75001 Paris`.
+- `PRIVACY_CONTACT` : l'adresse qui reçoit les demandes sur les données personnelles (celle du délégué à la protection des données s'il y en a un).
+
+Avec des espaces, entourez la valeur de guillemets dans `.env` : `LEGAL_NAME="SysMaster SAS, 1 rue Exemple, 75001 Paris"`.
+
+**Vérifier** : `/confidentialite`, carte « Responsable du traitement », et la ligne « Opposition, limitation, questions » de la section « Vos droits ».
+
+### 5. Comptes Apple et Google (application mobile)
+
+L'application se teste dès maintenant sans aucun compte : `pnpm --filter @sysmaster/mobile exec expo run:android` sur un émulateur ou un téléphone branché (voir le [guide administrateur](docs/08-guide-administrateur.md#application-mobile)). Les comptes ne servent qu'à **produire les binaires signés et les publier**.
+
+1. **Expo** (gratuit) : un compte sur [expo.dev](https://expo.dev), qui construit les binaires (EAS Build). `npm i -g eas-cli`, `eas login`, puis `cd apps/mobile && eas init` relie le projet au compte (il ajoute l'identifiant du projet dans `app.json`).
+2. **Apple Developer Program** (99 $ par an, au nom de la structure : il faut un numéro D-U-N-S) : nécessaire pour iOS et iPadOS. Créez l'app dans App Store Connect avec l'identifiant `ai.sysmaster.app`.
+3. **Google Play Console** (25 $, une fois) : nécessaire pour Android. Créez l'app avec le nom de paquet `ai.sysmaster.app`.
+4. **Adresses de production** : figées dans l'application au moment du build. Ajoutez-les dans `apps/mobile/eas.json`, au profil `production` : `"env": { "EXPO_PUBLIC_API_URL": "https://api.votre-domaine.fr/api/v1", "EXPO_PUBLIC_OIDC_ISSUER": "https://auth.votre-domaine.fr/realms/sysmaster", "EXPO_PUBLIC_WEB_URL": "https://votre-domaine.fr" }`, en HTTPS obligatoirement.
+5. **Construire et publier** : `eas build --profile preview --platform android` donne un APK à installer pour essayer ; `eas build --profile production --platform all` puis `eas submit --platform all` envoie aux stores, qui relisent l'application avant publication. EAS demande les identifiants Apple et Google à la première fois et garde les certificats de signature.
+6. **Fiches des stores** : description, captures d'écran, et le lien vers la politique de confidentialité (`https://votre-domaine.fr/confidentialite`). Pour les questionnaires de confidentialité (« App Privacy » chez Apple, « Sécurité des données » chez Google) : e-mail, nom et contenus envoyés par l'utilisateur sont collectés pour le fonctionnement du service, aucun suivi publicitaire, aucune donnée vendue, et la suppression du compte se fait depuis le site.
+
+### Autres réglages facultatifs
+
+- **Assistant avec Claude** : `AI_LLM=claude`, `ANTHROPIC_API_KEY` (service payant, facturé à l'usage) et un vrai `AI_SERVICE_TOKEN` (`openssl rand -hex 32`), que le service IA exige alors. Sans eux, l'assistant donne des réponses factices, ce qui suffit pour tester l'interface.
+- **Suppression automatique du compte Keycloak** à l'effacement d'un compte : `KEYCLOAK_ADMIN_CLIENT_ID` et `KEYCLOAK_ADMIN_CLIENT_SECRET` (voir le [guide administrateur, §8](docs/08-guide-administrateur.md#8-rgpd)).
+- **Connexion Google, Microsoft ou GitHub** : voir [06 — Authentification](docs/06-authentification.md).
+- **Production** : remplacez tous les secrets de développement (`NEXTAUTH_SECRET`, `AI_SERVICE_TOKEN`, mots de passe Keycloak et base…), voir [06, « Production : à changer impérativement »](docs/06-authentification.md#production--à-changer-impérativement).
+
 ## À essayer
 
 1. **Diagnostic** : `/diagnostic`, cliquez « Utiliser l'exemple », analysez. Ajoutez ensuite `Event ID 41 Kernel-Power` dans le journal : l'alimentation remonte (d'environ 12 % à 25 %) sans dépasser la surchauffe, car « il chauffe » reste un indice fort. Retirez « et il chauffe » de la description : l'alimentation passe alors en tête. L'explication de chaque cause dit pourquoi.
@@ -70,7 +146,8 @@ Les tests de bout en bout de l'API (`apps/api/test`) s'exécutent quand `DATABAS
 apps/web        Next.js 15, React 19, Tailwind 4, shadcn/ui, Framer Motion
 apps/api        NestJS 11, monolithe modulaire DDD/hexagonal, CQRS (@nestjs/cqrs), outbox
 packages/contracts  Types et schémas zod partagés
-services/ai     Service IA FastAPI (Phase 3, conception seulement)
+apps/mobile     Application Android et iOS (Expo, React Native)
+services/ai     Service IA FastAPI (assistant, RAG, agents)
 db/             Migrations SQL et données de démo
 infra/          Dockerfiles, script de migration
 ```

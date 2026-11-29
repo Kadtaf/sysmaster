@@ -4,6 +4,7 @@ import type { LicenceOfferDto, OrganizationDetailDto, OrganizationProgressDto } 
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
+import { salesContact } from '@/lib/site-info';
 import { OrganisationView } from './organisation-view';
 
 export const dynamic = 'force-dynamic';
@@ -30,5 +31,5 @@ export default async function OrganisationPage({ params, searchParams }: Props) 
     throw e;
   }
   if (!org || !me) notFound();
-  return <OrganisationView org={org} progress={progress} myId={me.id} offer={offer} payment={paiement ?? null} />;
+  return <OrganisationView org={org} progress={progress} myId={me.id} offer={offer} payment={paiement ?? null} salesEmail={salesContact()} />;
 }

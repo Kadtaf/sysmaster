@@ -9,6 +9,7 @@ import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { formatPrice } from '@/lib/billing';
 import { CheckoutButton } from './checkout-button';
 import { SalesContact } from '@/components/sales-contact';
+import { salesContact } from '@/lib/site-info';
 import { buttonVariants } from '@/components/ui/button';
 
 export const dynamic = 'force-dynamic';
@@ -116,7 +117,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               <Link href="/organisation/acheter" className={buttonVariants()}>Acheter des sièges</Link>
             )}
             <p className="text-sm">
-              Devis, plus de {catalog.onlineSeatMax} sièges, SSO ou bon de commande : <SalesContact />
+              Devis, plus de {catalog.onlineSeatMax} sièges, SSO ou bon de commande : <SalesContact email={salesContact()} />
             </p>
           </div>
         </Card>
