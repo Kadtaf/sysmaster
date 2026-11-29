@@ -13,7 +13,7 @@ const field = 'mt-1 w-28 rounded-md border bg-card p-2 text-sm font-normal focus
 const longDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'long' });
 
 /** Renouveler la licence ou ajouter des sièges, payé par Stripe (gestionnaires). */
-export function LicencePurchase({ orgId, offer, endsAt }: { orgId: string; offer: LicenceOfferDto; endsAt: string | null }) {
+export function LicencePurchase({ orgId, offer, endsAt, salesEmail }: { orgId: string; offer: LicenceOfferDto; endsAt: string | null; salesEmail: string | null }) {
   const { data: session } = useSession();
   const [renewSeats, setRenewSeats] = useState(String(offer.renew.minSeats));
   const [addSeats, setAddSeats] = useState('1');
@@ -24,7 +24,7 @@ export function LicencePurchase({ orgId, offer, endsAt }: { orgId: string; offer
     return (
       <Card>
         <CardTitle>Licence</CardTitle>
-        <CardDescription>Pour ajouter des sièges ou prolonger la licence, écrivez-nous : <SalesContact subject="Licence SysMaster : sièges ou prolongation" />.</CardDescription>
+        <CardDescription>Pour ajouter des sièges ou prolonger la licence, écrivez-nous : <SalesContact email={salesEmail} subject="Licence SysMaster : sièges ou prolongation" />.</CardDescription>
       </Card>
     );
   }
@@ -51,7 +51,7 @@ export function LicencePurchase({ orgId, offer, endsAt }: { orgId: string; offer
         <CardTitle>Licence</CardTitle>
         <CardDescription>
           {formatPrice(offer.unitPriceCents, offer.currency)} TTC par siège et par an, payé par Stripe.
-          Au-delà de {offer.maxSeats} sièges par commande : <SalesContact subject="Licence SysMaster : devis" />.
+          Au-delà de {offer.maxSeats} sièges par commande : <SalesContact email={salesEmail} subject="Licence SysMaster : devis" />.
         </CardDescription>
       </div>
 

@@ -6,6 +6,7 @@ import { SalesContact } from '@/components/sales-contact';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
+import { salesContact } from '@/lib/site-info';
 import { BuyLicenceForm } from './buy-licence-form';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export default async function BuyLicencePage({ searchParams }: { searchParams: P
         <Card>
           <CardTitle>Licences sur devis</CardTitle>
           <CardDescription>
-            L’achat en ligne n’est pas encore ouvert. Pour un devis, écrivez-nous : <SalesContact />.
+            L’achat en ligne n’est pas encore ouvert. Pour un devis, écrivez-nous : <SalesContact email={salesContact()} />.
           </CardDescription>
         </Card>
       ) : (
@@ -46,7 +47,7 @@ export default async function BuyLicencePage({ searchParams }: { searchParams: P
       )}
       <p className="text-sm text-muted-foreground">
         Plus de {catalog.onlineSeatMax} sièges, connexion unique (SSO), paiement sur bon de commande ou mandat administratif :
-        demandez un devis à <SalesContact />.
+        demandez un devis à <SalesContact email={salesContact()} />.
       </p>
     </div>
   );

@@ -39,6 +39,12 @@ api:
 mail:
   from: ""   # ex. "SysMaster <notifications@sysmaster.example.com>"
 
+# Coordonnées de l'éditeur affichées par le site (README, « Réglages à fournir ») ; vides : texte à compléter.
+site:
+  legalName: ""      # raison sociale et adresse, page /confidentialite
+  privacyContact: "" # adresse de contact RGPD
+  salesContact: ""   # adresse e-mail du contact commercial (/tarifs, licences)
+
 # Paiement (docs/08 §Paiement). Les clés vont dans le secret existant (STRIPE_SECRET_KEY,
 # STRIPE_WEBHOOK_SECRET) ; sans elles, le paiement reste fermé.
 billing:

@@ -32,8 +32,9 @@ function CopyLink({ link }: { link: string }) {
   );
 }
 
-export function OrganisationView({ org, progress, myId, offer, payment }: {
+export function OrganisationView({ org, progress, myId, offer, payment, salesEmail }: {
   org: OrganizationDetailDto; progress: OrganizationProgressDto | null; myId: string; offer: LicenceOfferDto | null; payment: string | null;
+  salesEmail: string | null;
 }) {
   const { data: session } = useSession();
   const token = session?.accessToken;
@@ -115,7 +116,7 @@ export function OrganisationView({ org, progress, myId, offer, payment }: {
         </p>
       )}
       {payment === 'annule' && <p role="status" className="rounded-md border p-3 text-sm">Paiement annulé : rien n’a été débité.</p>}
-      {org.canManage && offer && <LicencePurchase orgId={org.id} offer={offer} endsAt={org.licence.endsAt} />}
+      {org.canManage && offer && <LicencePurchase orgId={org.id} offer={offer} endsAt={org.licence.endsAt} salesEmail={salesEmail} />}
 
       {org.canManage && (
         <Card className="space-y-4">
