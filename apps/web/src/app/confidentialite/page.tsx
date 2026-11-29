@@ -138,7 +138,9 @@ export default function PrivacyPage() {
           L’application Android et iOS utilise la même connexion et le même compte que le site. Sur le téléphone, elle garde
           seulement le jeton qui maintient votre connexion, dans le trousseau sécurisé du système, et les parcours, leçons et
           fiches que vous avez consultés, pour les relire sans réseau (avec l’état de vos leçons). Votre profil et votre tableau de bord ne sont pas copiés sur
-          l’appareil. La déconnexion efface ces deux éléments ; vous pouvez aussi effacer les contenus depuis l’onglet Compte.
+          l’appareil. Le diagnostic et l’assistant y fonctionnent comme sur le site : vos descriptions, journaux et questions
+          sont envoyés au serveur et conservés selon les durées ci-dessus, mais jamais copiés sur le téléphone. La déconnexion
+          efface ces deux éléments ; vous pouvez aussi effacer les contenus depuis l’onglet Compte.
           L’application ne contient aucun outil de mesure d’audience ni de publicité.
         </p>
       </Card>

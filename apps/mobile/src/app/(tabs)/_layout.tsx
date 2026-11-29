@@ -25,6 +25,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('home-outline') }} />
       <Tabs.Screen name="academie" options={{ title: 'Académie', tabBarIcon: icon('school-outline') }} />
       <Tabs.Screen name="commandes" options={{ title: 'Commandes', tabBarIcon: icon('terminal-outline') }} />
+      <Tabs.Screen name="depannage" options={{ title: 'Dépanner', tabBarIcon: icon('construct-outline') }} />
       <Tabs.Screen name="compte" options={{ title: 'Compte', tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
   );
