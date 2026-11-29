@@ -56,6 +56,8 @@ La double authentification (application TOTP) et les passkeys se gèrent dans **
 2. Lisez une leçon, puis cliquez sur **J'ai compris, valider la leçon**. Avant de valider, demandez-vous si vous sauriez expliquer *pourquoi* on procède ainsi, et quel est le principal risque.
 3. Les leçons se valident **dans l'ordre**. Si une leçon s'appuie sur une autre que vous n'avez pas encore validée, la plateforme vous indique laquelle faire d'abord. Vous pouvez quand même la lire.
 
+En tête d'un cours, l'encadré **Avant ce cours** liste les cours qui enseignent les notions sur lesquelles il s'appuie, et indique ceux que vous avez terminés. C'est un conseil : vous pouvez commencer le cours quand vous voulez.
+
 La progression d'un parcours tient compte des leçons partagées : une leçon validée dans un cours compte pour tous les parcours qui le contiennent.
 
 ### Test de positionnement (`/positionnement`)

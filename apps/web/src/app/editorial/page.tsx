@@ -70,6 +70,10 @@ export default async function EditorialPage() {
           publication (par exemple : une fiche explique pourquoi, quand, les risques et les alternatives ; une modification de
           règle de diagnostic est rejouée sur des cas de référence).
         </p>
+        <p className="mt-2 text-sm">
+          <Link href="/editorial/competences" className="link">Graphe de compétences</Link> : ce qu’il vaut mieux connaître
+          avant chaque compétence, d’où les prérequis affichés sur les cours.
+        </p>
       </div>
 
       {canWrite && <NewRevision />}

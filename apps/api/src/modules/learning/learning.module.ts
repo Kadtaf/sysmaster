@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
-import { CompleteLessonHandler, EnrollHandler } from './application/commands';
+import { CompleteLessonHandler, EnrollHandler, SetSkillPrerequisitesHandler } from './application/commands';
 import { AcademyRepository } from './application/ports';
 import {
-  GetCourseHandler, GetLessonHandler, GetPathHandler, ListPathsHandler, MyEnrollmentsHandler, NextLessonsHandler, SkillProgressHandler,
+  GetCourseHandler, GetLessonHandler, GetPathHandler, ListPathsHandler, MyEnrollmentsHandler, NextLessonsHandler, SkillGraphHandler, SkillProgressHandler,
 } from './application/queries';
 import { ContentPublishedConsumer } from './infrastructure/content-published.consumer';
 import { PgAcademyRepository } from './infrastructure/pg-academy.repository';
@@ -15,7 +15,7 @@ import { LearningController } from './interface/learning.controller';
   controllers: [LearningController],
   providers: [
     ListPathsHandler, GetPathHandler, GetCourseHandler, GetLessonHandler, MyEnrollmentsHandler, SkillProgressHandler, NextLessonsHandler,
-    EnrollHandler, CompleteLessonHandler,
+    SkillGraphHandler, EnrollHandler, CompleteLessonHandler, SetSkillPrerequisitesHandler,
     PgAcademyRepository,
     { provide: AcademyRepository, useExisting: PgAcademyRepository },
     ContentPublishedConsumer,

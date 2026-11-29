@@ -1,4 +1,5 @@
-import type { EnrollmentDto, LearningPathSummary, LessonType, Difficulty, Platform } from '@sysmaster/contracts';
+import type { EnrollmentDto, LearningPathSummary, LessonType, Difficulty, Platform, SkillNodeDto } from '@sysmaster/contracts';
+import type { CourseSkills, SkillEdge } from '../domain/prerequisites';
 
 export interface PathRecord extends LearningPathSummary {
   id: string;
@@ -67,6 +68,16 @@ export abstract class AcademyRepository {
    * learning.lesson.completed.v1 dans la même transaction. Sans effet si déjà validée.
    */
   abstract recordCompletion(userId: string, lessonId: string, courseId: string): Promise<{ alreadyCompleted: boolean }>;
+
+  /** Référentiel de compétences, avec leurs prérequis et le nombre de leçons publiées qui les enseignent. */
+  abstract skillGraph(): Promise<SkillNodeDto[]>;
+  abstract skillEdges(): Promise<SkillEdge[]>;
+  /** Compétences enseignées par chaque cours publié. */
+  abstract courseSkills(): Promise<CourseSkills[]>;
+  /** Cours dont l'utilisateur a validé toutes les leçons. */
+  abstract completedCourses(userId: string, courseIds: string[]): Promise<Set<string>>;
+  /** Remplace les prérequis d'une compétence et l'inscrit au journal d'audit (même transaction). */
+  abstract setSkillPrerequisites(code: string, requires: string[], actorId: string): Promise<void>;
 }
 
 export const flattenLessons = (outline: CourseOutline): OutlineLesson[] => outline.modules.flatMap((m) => m.lessons);

@@ -1,13 +1,15 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
-  CompleteLessonResult, CourseDetail, EnrollmentDto, LearningPathDetail, LearningPathSummary, LessonDetail,
+  CompleteLessonResult, CourseDetail, EnrollmentDto, LearningPathDetail, LearningPathSummary, LessonDetail, SkillNodeDto,
 } from '@sysmaster/contracts';
+import { SkillPrerequisitesSchema } from '@sysmaster/contracts';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
-import { CurrentUser, OptionalAuth, Public } from '../../iam/interface/auth.decorators';
-import { CompleteLessonCommand, EnrollCommand } from '../application/commands';
-import { GetCourseQuery, GetLessonQuery, GetPathQuery, ListPathsQuery, MyEnrollmentsQuery } from '../application/queries';
+import { CurrentUser, OptionalAuth, Public, Roles } from '../../iam/interface/auth.decorators';
+import { parse } from '../../editorial/application/editorial.service';
+import { CompleteLessonCommand, EnrollCommand, SetSkillPrerequisitesCommand } from '../application/commands';
+import { GetCourseQuery, GetLessonQuery, GetPathQuery, ListPathsQuery, MyEnrollmentsQuery, SkillGraphQuery } from '../application/queries';
 
 @ApiTags('learning')
 @ApiBearerAuth()
@@ -67,5 +69,19 @@ export class LearningController {
   @ApiOperation({ summary: 'Parcours suivis par l\'utilisateur connecté' })
   mine(@CurrentUser() user: AuthenticatedUser): Promise<EnrollmentDto[]> {
     return this.queries.execute(new MyEnrollmentsQuery(user.id));
+  }
+
+  @Get('learning/skills')
+  @Public()
+  @ApiOperation({ summary: 'Graphe de compétences : prérequis de chaque compétence et leçons qui l\'enseignent' })
+  skills(): Promise<SkillNodeDto[]> {
+    return this.queries.execute(new SkillGraphQuery());
+  }
+
+  @Put('learning/skills/:code/prerequisites')
+  @Roles('reviewer', 'admin')
+  @ApiOperation({ summary: 'Remplacer les prérequis d\'une compétence (relecteurs) ; 409 si cela crée une boucle' })
+  setPrerequisites(@Param('code') code: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser): Promise<SkillNodeDto> {
+    return this.commands.execute(new SetSkillPrerequisitesCommand(code, parse(SkillPrerequisitesSchema, body).requires, user.id));
   }
 }

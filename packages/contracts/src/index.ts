@@ -180,6 +180,11 @@ export interface CourseDetail {
   difficulty: Difficulty;
   isPremium: boolean;
   modules: { title: string; lessons: LessonRef[] }[];
+  /**
+   * À connaître avant ce cours, déduit du graphe de compétences (conseil, rien n'est verrouillé).
+   * `completed` : cours terminé par l'apprenant connecté, null sans compte.
+   */
+  prerequisites: { slug: string; title: string; skills: { code: string; name: string }[]; completed: boolean | null }[];
 }
 
 export interface LessonDetail extends LessonRef {
@@ -1379,6 +1384,22 @@ export type CheckoutInput = z.infer<typeof CheckoutSchema>;
 export interface RedirectDto {
   url: string;
 }
+
+// --- Graphe de compétences (docs/03 §2.2) -----------------------------------------
+
+export interface SkillNodeDto {
+  code: string;
+  name: string;
+  platform: Platform;
+  /** Codes des compétences à connaître avant. */
+  requires: string[];
+  /** Nombre de leçons publiées qui l'enseignent. */
+  lessonCount: number;
+}
+
+export const SkillPrerequisitesSchema = z.object({
+  requires: z.array(z.string().trim().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/, 'code de compétence attendu')).max(20),
+});
 
 // --- Test de positionnement (docs/03 §2.2) ---------------------------------------
 
