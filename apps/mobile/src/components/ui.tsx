@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NotFoundError, OfflineError, SignInRequiredError } from '../lib/api';
 import { useTheme } from '../lib/theme';
@@ -9,12 +9,15 @@ export function Screen({ children, onRefresh, refreshing = false }: { children: 
   const t = useTheme();
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: t.background }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.screen}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} accessibilityLabel="Actualiser" /> : undefined}
       >
         {children}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -55,8 +58,8 @@ export function Card({ children, onPress, label, hint }: { children: ReactNode; 
   );
 }
 
-export function Button({ title, onPress, disabled, variant = 'primary', busy }: {
-  title: string; onPress: () => void; disabled?: boolean; variant?: 'primary' | 'secondary'; busy?: boolean;
+export function Button({ title, onPress, disabled, variant = 'primary', busy, selected }: {
+  title: string; onPress: () => void; disabled?: boolean; variant?: 'primary' | 'secondary'; busy?: boolean; selected?: boolean;
 }) {
   const t = useTheme();
   const primary = variant === 'primary';
@@ -65,7 +68,7 @@ export function Button({ title, onPress, disabled, variant = 'primary', busy }: 
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
+      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy), selected }}
       style={({ pressed }) => ({
         minHeight: 48,
         paddingHorizontal: 18,
@@ -90,6 +93,70 @@ export function Badge({ children }: { children: ReactNode }) {
   return (
     <View style={{ borderColor: t.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, alignSelf: 'flex-start' }}>
       <Text style={{ color: t.text, fontSize: 13 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Bloc de code. Sélectionnable seulement si la règle P-2 autorise la copie de la commande. */
+export function Code({ children, selectable = true }: { children: string; selectable?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ backgroundColor: t.code, borderRadius: 8, padding: 12 }}>
+      <Text selectable={selectable} style={{ fontFamily: 'monospace', color: t.text, fontSize: 14, lineHeight: 20 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Champ de saisie avec son libellé visible, lu aussi par le lecteur d'écran. */
+export function Field({ label, hint, mono, ...input }: TextInputProps & { label: string; hint?: string; mono?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        placeholderTextColor={t.muted}
+        textAlignVertical="top"
+        {...input}
+        style={{
+          minHeight: input.multiline ? 96 : 48, borderWidth: 2, borderColor: t.border, borderRadius: 10, padding: 12,
+          color: t.text, fontSize: mono ? 14 : 16, fontFamily: mono ? 'monospace' : undefined,
+        }}
+      />
+      {hint && <Text style={{ color: t.muted, fontSize: 14 }}>{hint}</Text>}
+    </View>
+  );
+}
+
+/** Choix exclusif sous forme de boutons (plateforme, niveau). */
+export function Choice<V extends string>({ label, options, value, onChange }: {
+  label: string; options: readonly { value: V; label: string }[]; value: V; onChange: (v: V) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => onChange(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={o.label}
+              style={{
+                minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 2,
+                borderColor: t.primary, backgroundColor: on ? t.primary : 'transparent',
+              }}
+            >
+              <Text style={{ color: on ? t.onPrimary : t.primary, fontSize: 15, fontWeight: '600' }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

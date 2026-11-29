@@ -341,5 +341,5 @@ Sans `STAGING_KUBECONFIG`, la CD publie les images et s'arrête là, avec une no
 Ces sujets sont prévus dans la [feuille de route](05-feuille-de-route.md) :
 
 - invitation par domaine et SSO par organisation ;
-- application mobile : diagnostic et assistant, notifications push, binaires signés et publication sur les stores ;
+- application mobile : notifications push, binaires signés et publication sur les stores ;
 - production (promotion manuelle des images testées, déploiement progressif) et traces OpenTelemetry.

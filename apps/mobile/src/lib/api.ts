@@ -9,6 +9,8 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 export class OfflineError extends Error {}
+/** Délai dépassé : traité comme une absence de réseau (copie locale si elle existe). */
+export class TimeoutError extends OfflineError {}
 
 export interface ApiResult<T> {
   data: T;
@@ -46,15 +48,21 @@ export class ApiClient {
     return { data, offlineSince: null };
   }
 
-  async post<T>(path: string, body?: unknown): Promise<T> {
-    const res = await this.send(path, 'POST', body);
+  /** Jamais mis en cache : réponses de l'assistant et diagnostics ne sont pas copiés sur le téléphone. */
+  async post<T>(path: string, body?: unknown, options: { timeoutMs?: number } = {}): Promise<T> {
+    const res = await this.send(path, 'POST', body, options.timeoutMs);
     return (await this.read(res, path)) as T;
   }
 
-  private async send(path: string, method: string, body?: unknown, retried = false): Promise<Response> {
+  async put<T = null>(path: string, body?: unknown): Promise<T> {
+    const res = await this.send(path, 'PUT', body);
+    return (await this.read(res, path)) as T;
+  }
+
+  private async send(path: string, method: string, body?: unknown, timeoutMs?: number, retried = false): Promise<Response> {
     const token = await this.options.accessToken(retried ? { force: true } : undefined).catch(() => null);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 15_000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs ?? this.options.timeoutMs ?? 15_000);
     let res: Response;
     try {
       res = await this.http(`${this.options.baseUrl}${path}`, {
@@ -68,12 +76,13 @@ export class ApiClient {
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
+      if (controller.signal.aborted) throw new TimeoutError('SysMaster n’a pas répondu à temps.');
       throw new OfflineError('Pas de connexion à SysMaster.');
     } finally {
       clearTimeout(timer);
     }
     // Jeton refusé (expiré entre-temps, clés tournées) : un seul nouvel essai avec un jeton rafraîchi.
-    if (res.status === 401 && token && !retried) return this.send(path, method, body, true);
+    if (res.status === 401 && token && !retried) return this.send(path, method, body, timeoutMs, true);
     return res;
   }
 

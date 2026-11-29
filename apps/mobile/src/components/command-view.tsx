@@ -1,22 +1,12 @@
 import type { CommandDetail } from '@sysmaster/contracts';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { difficultyLabel, platformLabel, riskLabel } from '../lib/labels';
-import { useTheme } from '../lib/theme';
-import { Badge, Body, Button, Card, Row, Title } from './ui';
-
-function Code({ children }: { children: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ backgroundColor: t.code, borderRadius: 8, padding: 12 }}>
-      <Text selectable style={{ fontFamily: 'monospace', color: t.text, fontSize: 14, lineHeight: 20 }}>{children}</Text>
-    </View>
-  );
-}
+import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
 
 /**
  * Fiche commande. Règle P-2 : une commande dangereuse reste masquée tant que l'utilisateur n'a pas
- * confirmé avoir lu ses risques ; l'application ne propose pas de copie (l'utilisateur tape la commande).
+ * confirmé avoir lu ses risques ; le texte n'est sélectionnable (donc copiable) que si la fiche l'autorise.
  */
 export function CommandView({ command }: { command: CommandDetail }) {
   const [risksRead, setRisksRead] = useState(!command.maskedUntilRisksRead);
@@ -51,12 +41,12 @@ export function CommandView({ command }: { command: CommandDetail }) {
       {risksRead ? (
         <>
           <Title level={2}>Syntaxe</Title>
-          <Code>{command.syntax}</Code>
+          <Code selectable={command.copyAllowed}>{command.syntax}</Code>
           {command.examples.length > 0 && <Title level={2}>Exemples</Title>}
           {command.examples.map((e) => (
             <Card key={e.title}>
               <Body style={{ fontWeight: '700' }}>{e.title}</Body>
-              <Code>{e.code}</Code>
+              <Code selectable={command.copyAllowed}>{e.code}</Code>
               <Body muted>{e.explanation}</Body>
             </Card>
           ))}
