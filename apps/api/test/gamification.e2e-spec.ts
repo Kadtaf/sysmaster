@@ -60,7 +60,10 @@ describeDb('Gamification et relais d\'événements (e2e)', () => {
     // Nouvel inscrit : on lui propose de choisir un parcours.
     const empty = await dashboard();
     expect(empty.gamification).toMatchObject({ totalXp: 0, level: 1, streakDays: 0 });
-    expect(empty.recommendations).toEqual([expect.objectContaining({ kind: 'start', href: '/parcours' })]);
+    expect(empty.recommendations).toEqual([
+      expect.objectContaining({ kind: 'start', href: '/positionnement' }),
+      expect.objectContaining({ kind: 'start', href: '/parcours' }),
+    ]);
 
     await auth(http().post(`/api/v1/learning/paths/${PATH}/enroll`)).expect(200);
     await auth(http().post(`/api/v1/learning/lessons/${L.systemctl}/complete`)).expect(200);

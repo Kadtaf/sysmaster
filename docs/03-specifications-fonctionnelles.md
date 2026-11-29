@@ -41,11 +41,12 @@ Règle qui s'applique à **toutes** les fonctionnalités affichant une commande,
 
 ### 2.2 Académie (Learning) — Phase 2
 
-> **Livré (PR académie)** : parcours, cours, leçons Markdown, inscription, validation **dans l'ordre** (une leçon verrouillée indique laquelle faire d'abord), progression par parcours, événement `learning.lesson.completed.v1`. Les leçons restent **lisibles sans compte** ; seule la validation exige une connexion. Reste à faire : test de positionnement, recommandations, prérequis entre cours (graphe de compétences).
+> **Livré (PR académie)** : parcours, cours, leçons Markdown, inscription, validation **dans l'ordre** (une leçon verrouillée indique laquelle faire d'abord), progression par parcours, événement `learning.lesson.completed.v1`. Les leçons restent **lisibles sans compte** ; seule la validation exige une connexion. **Livré ensuite** : test de positionnement (`/positionnement`, voir ci-dessous) et recommandations du tableau de bord. Reste à faire : prérequis entre cours (graphe de compétences).
 
 - 6 carrières cibles : technicien, administrateur système, ingénieur systèmes, cloud, cybersécurité, DevOps.
 - Parcours → cours → modules → leçons (lecture, vidéo, interactif, lab, quiz, étude de cas).
 - Progression **progressive** : une leçon peut exiger des compétences préalables (graphe `skills.prerequisites`). Un test de positionnement permet de sauter ce qui est déjà maîtrisé.
+- **Test de positionnement** (livré) : l'apprenant choisit un domaine (Linux, Windows, réseau…) ; 3 questions relues par niveau de difficulté, du débutant à l'expert, tirées au hasard dans la banque des quiz et examens, 30 minutes pour répondre. Un niveau est acquis à 60 % de bonnes réponses, et seulement si les niveaux en dessous le sont aussi. Le résultat donne le niveau à travailler, jusqu'à 3 parcours, les cours du domaine (ceux d'un niveau acquis sont signalés « à survoler ») et 2 certifications. Les corrections ne sont pas montrées, car les questions servent aussi aux examens. Le dernier résultat de chaque domaine est conservé ; un domaine n'est proposé qu'avec au moins 4 questions sur 2 niveaux.
 - Recommandations : après un diagnostic, un quiz raté ou un lab échoué, la plateforme propose les leçons qui comblent la lacune.
 
 **Critères** : un débutant qui termine le parcours technicien a validé toutes les compétences du référentiel WIN-TECH.

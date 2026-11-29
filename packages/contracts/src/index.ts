@@ -1380,6 +1380,48 @@ export interface RedirectDto {
   url: string;
 }
 
+// --- Test de positionnement (docs/03 §2.2) ---------------------------------------
+
+/** Questions tirées par niveau de difficulté (du plus facile au plus difficile). */
+export const PLACEMENT_PER_LEVEL = 3;
+/** Taux de bonnes réponses à partir duquel un niveau est considéré comme acquis. */
+export const PLACEMENT_MASTERY = 0.6;
+/** Durée pour répondre, après quoi le test est à recommencer. */
+export const PLACEMENT_TIME_LIMIT_S = 30 * 60;
+
+export interface PlacementTopicDto {
+  platform: Platform;
+  questionCount: number;
+}
+
+export const PlacementStartSchema = z.object({ platform: z.enum(PLATFORMS) });
+
+export interface PlacementSessionDto {
+  id: string;
+  platform: Platform;
+  expiresAt: string;
+  questions: { id: string; type: 'single' | 'multiple'; difficulty: Difficulty; promptMd: string; choices: { id: string; text: string }[] }[];
+}
+
+export const PlacementSubmissionSchema = z.object({
+  answers: z.record(z.string().uuid(), z.array(z.string().regex(/^[a-f]$/)).max(6)),
+});
+
+export interface PlacementResultDto {
+  id: string;
+  platform: Platform;
+  /** Plus haut niveau acquis (tous les niveaux en dessous aussi), ou null : on part du début. */
+  level: Difficulty | null;
+  /** Niveau à travailler maintenant. */
+  target: Difficulty;
+  byLevel: { level: Difficulty; correct: number; total: number }[];
+  /** Les bonnes réponses ne sont pas montrées : les questions servent aussi aux examens de certification. */
+  paths: { slug: string; title: string; difficulty: Difficulty }[];
+  courses: { slug: string; title: string; difficulty: Difficulty; mastered: boolean }[];
+  certifications: { code: string; title: string; level: Difficulty }[];
+  submittedAt: string;
+}
+
 // --- Notifications (docs/03 §2.9) ----------------------------------------------
 
 /** Ce qui peut déclencher une notification ; chacun se coupe dans Mon compte → Notifications. */
