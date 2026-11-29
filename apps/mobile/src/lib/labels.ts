@@ -31,10 +31,8 @@ export const lessonStatusLabel: Record<LessonStatus, string> = {
   locked: 'Verrouillée',
 };
 
-export const platformLabel: Partial<Record<Platform, string>> = {
-  windows: 'Windows',
-  linux: 'Linux',
-  macos: 'macOS',
-  network: 'Réseau',
-  cross_platform: 'Multiplateforme',
+export const platformLabel: Record<Platform, string> = {
+  windows: 'Windows', linux: 'Linux', macos: 'macOS', ios: 'iOS', ipados: 'iPadOS', android: 'Android',
+  network: 'Réseau', cloud: 'Cloud', security: 'Cybersécurité', devops: 'DevOps', docker: 'Docker',
+  kubernetes: 'Kubernetes', postgresql: 'PostgreSQL', mysql: 'MySQL', software: 'Logiciels', cross_platform: 'Multiplateforme',
 };

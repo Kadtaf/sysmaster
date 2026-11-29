@@ -170,4 +170,4 @@ Les fonctions suivantes sont prévues dans la [feuille de route](05-feuille-de-r
 - l'enrichissement de l'assistant (documentation officielle, réponses en continu, diagnostic à partir de journaux) ;
 - les labs sur de vraies machines isolées (Phase 4) ;
 - les examens des autres certifications, le partage de labs et de scripts et les offres payantes (Phase 5) ;
-- la publication de l'application mobile sur les stores (Phase 6). Elle propose déjà l'académie, les fiches commandes, le diagnostic et l'assistant (onglet Dépanner), avec la même connexion que le site.
+- la publication de l'application mobile sur les stores (Phase 6). Elle propose déjà l'académie (test de positionnement compris), les fiches commandes, le diagnostic et l'assistant (onglet Dépanner), avec la même connexion que le site.

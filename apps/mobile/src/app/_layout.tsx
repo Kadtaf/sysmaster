@@ -46,6 +46,7 @@ function Navigator() {
       <Stack.Screen name="commandes/[slug]" options={{ title: 'Fiche commande' }} />
       <Stack.Screen name="assistant" options={{ title: 'Assistant' }} />
       <Stack.Screen name="diagnostic" options={{ title: 'Diagnostic' }} />
+      <Stack.Screen name="positionnement" options={{ title: 'Test de positionnement' }} />
     </Stack>
   );
 }

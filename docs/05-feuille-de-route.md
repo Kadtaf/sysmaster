@@ -82,7 +82,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 
 ## Phase 6 — Applications
 
-- 🟡 Mobile Android, iOS, iPadOS (React Native + Expo) : ✅ connexion Keycloak (PKCE, trousseau), tableau de bord, académie (parcours, cours, leçons, validation), fiches commandes, hors ligne partiel, diagnostic et assistant, notifications push (service Expo, fermé sans configuration). ⏳ Binaires signés et publication sur les stores (comptes Apple et Google à fournir).
+- 🟡 Mobile Android, iOS, iPadOS (React Native + Expo) : ✅ connexion Keycloak (PKCE, trousseau), tableau de bord, académie (parcours, cours, leçons, validation, prérequis, test de positionnement), fiches commandes, hors ligne partiel, diagnostic et assistant, notifications push (service Expo, fermé sans configuration). ⏳ Binaires signés et publication sur les stores (comptes Apple et Google à fournir).
 - Desktop macOS et Windows (Tauri) intégrant l'agent de collecte.
 
 ## Phase 7 — Échelle internationale
