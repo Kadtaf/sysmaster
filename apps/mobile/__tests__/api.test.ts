@@ -67,6 +67,7 @@ describe('appRouteFor', () => {
   it('traduit les liens du tableau de bord en écrans de l’application', () => {
     expect(appRouteFor('/parcours')).toBe('/academie');
     expect(appRouteFor('/cours/linux-cli/navigation')).toBe('/cours/linux-cli/navigation');
+    expect(appRouteFor('/positionnement')).toBe('/positionnement');
     expect(appRouteFor('/labs/x')).toBeNull();
   });
 });

@@ -106,6 +106,7 @@ export class ApiClient {
 
 /** Les recommandations du tableau de bord pointent vers des pages web : leur équivalent dans l'application. */
 export function appRouteFor(href: string): string | null {
+  if (href === '/positionnement') return href;
   const m = /^\/(parcours|cours|commandes)(\/[^?#]*)?$/.exec(href);
   if (!m) return null;
   if (m[1] === 'parcours' && !m[2]) return '/academie';

@@ -11,6 +11,10 @@ export default function Academy() {
     <Screen onRefresh={q.reload} refreshing={q.loading && Boolean(q.data)}>
       <Title>Parcours</Title>
       <OfflineBanner since={q.offlineSince} />
+      <Card onPress={() => router.navigate('/positionnement')} label="Test de positionnement" hint="Estimer votre niveau et trouver le bon parcours">
+        <Body style={{ fontWeight: '700' }}>Vous ne savez pas par où commencer ?</Body>
+        <Body muted>Passez le test de positionnement : quelques questions, et les parcours adaptés à votre niveau.</Body>
+      </Card>
       {q.loading && !q.data && <Loading />}
       {q.error && <ErrorView error={q.error} onRetry={q.reload} />}
       {q.data?.map((p) => (
