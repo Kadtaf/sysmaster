@@ -37,6 +37,9 @@ export class OfflineStripe extends StripeGateway {
     this.calls.push({ method: 'refundPayment', args: paymentIntentId });
     if (this.failing) throw new Error('Stripe injoignable (simulé)');
   }
+  override async ensureCoupon(o: Parameters<StripeGateway['ensureCoupon']>[0]) {
+    this.calls.push({ method: 'ensureCoupon', args: o });
+  }
   override async createPortal(customerId: string, returnUrl: string) {
     this.calls.push({ method: 'createPortal', args: { customerId, returnUrl } });
     return 'https://billing.stripe.test/p/session_1';

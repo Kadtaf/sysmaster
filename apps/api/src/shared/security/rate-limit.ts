@@ -36,6 +36,8 @@ export const LIMITS = {
   privacyExport: { bucket: 'privacy-export', limit: 5, windowS: 3600 },
   /** Ouvrir une page de paiement ou le portail Stripe : chaque appel crée une session chez Stripe. */
   billing: { bucket: 'billing', limit: 10, windowS: 600 },
+  /** Vérification de code promo : assez pour une faute de frappe, trop peu pour deviner des codes. */
+  couponCheck: { bucket: 'coupon-check', limit: 10, windowS: 3600 },
   /** Lire ou accepter une invitation d'organisation par son jeton : empêche d'essayer des jetons en masse. */
   organizationInvitation: { bucket: 'org-invitation', limit: 20, windowS: 600 },
   /** Envoyer des invitations (jusqu'à 200 adresses par appel) : limite l'envoi d'e-mails en masse. */

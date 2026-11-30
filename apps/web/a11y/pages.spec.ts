@@ -118,4 +118,5 @@ test.describe('mentor, auteur et relecteur', () => {
 test.describe('administrateur', () => {
   test.use({ storageState: stateFile('admin') });
   test('/admin/organisations', async ({ page }) => auditPage(page, '/admin/organisations'));
+  test('/admin/codes-promo', async ({ page }) => auditPage(page, '/admin/codes-promo'));
 });

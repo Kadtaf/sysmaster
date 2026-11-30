@@ -1,9 +1,10 @@
+import type { Coupon } from '../domain/coupons';
 import type { BillingInvoiceDto, SubscriptionStatus } from '@sysmaster/contracts';
 import type { SubscriptionState } from '../domain/billing';
 
 /** Événement Stripe ramené à ce qui compte pour la plateforme. */
 export type BillingEvent =
-  | { kind: 'checkout_completed'; customerId: string; userId: string | null }
+  | { kind: 'checkout_completed'; customerId: string; userId: string | null; /** Code promo SysMaster appliqué (métadonnée). */ couponId: string | null }
   | {
       kind: 'subscription';
       subscriptionId: string;
@@ -60,7 +61,13 @@ export abstract class PaymentGateway {
   abstract priceFor(plan: string): string | null;
   abstract planForPrice(priceId: string): string | null;
   abstract createCustomer(userId: string): Promise<string>;
-  abstract createCheckout(opts: { customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string }): Promise<string>;
+  /** `coupon` : remise Stripe à appliquer (code promo SysMaster), notée aussi dans les métadonnées. */
+  abstract createCheckout(opts: {
+    customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string;
+    coupon?: { id: string; stripeCouponId: string };
+  }): Promise<string>;
+  /** Crée la remise Stripe d'un code promo si elle n'existe pas encore (idempotent). */
+  abstract ensureCoupon(o: { stripeCouponId: string; code: string; percentOff: number; months: number }): Promise<void>;
   abstract createPortal(customerId: string, returnUrl: string): Promise<string>;
   /** Paiement unique d'un examen (montant calculé ici, remise comprise). Renvoie l'adresse et l'identifiant de session. */
   abstract createExamCheckout(o: {
@@ -150,7 +157,22 @@ export abstract class BillingRepository {
   abstract markExamRefunded(paymentIntentId: string): Promise<void>;
   /** Une suppression du compte est demandée : on ne fait plus payer. */
   abstract erasureScheduled(userId: string): Promise<boolean>;
-  abstract createExamPurchase(p: { userId: string; code: string; listPriceCents: number; discountPct: number; amountCents: number; currency: string }): Promise<string>;
+  /**
+   * `couponId`/`couponPct` : code promo appliqué. `free` : montant nul (code à 100 %), l'achat est payé
+   * tout de suite et l'utilisation du code notée dans la même transaction.
+   */
+  abstract createExamPurchase(p: {
+    userId: string; code: string; listPriceCents: number; discountPct: number; amountCents: number; currency: string;
+    couponId?: string | null; couponPct?: number; free?: boolean;
+  }): Promise<string>;
+  abstract findCoupon(code: string): Promise<Coupon | null>;
+  abstract couponUsedBy(couponId: string, userId: string): Promise<boolean>;
+  abstract setStripeCouponId(couponId: string, stripeCouponId: string): Promise<void>;
+  abstract stripeCouponIdOf(couponId: string): Promise<string | null>;
+  abstract coupons(): Promise<(Coupon & { createdAt: Date })[]>;
+  /** null si le code existe déjà. */
+  abstract createCoupon(c: Omit<Coupon, 'id' | 'redemptions' | 'active'>, adminId: string): Promise<string | null>;
+  abstract updateCoupon(id: string, patch: { active?: boolean; expiresAt?: Date | null; maxRedemptions?: number | null }, adminId: string): Promise<boolean>;
   abstract attachCheckout(purchaseId: string, checkoutSessionId: string): Promise<void>;
   /** Achat payé et pas encore utilisé pour cette certification. */
   abstract hasUnusedExamPurchase(userId: string, code: string): Promise<boolean>;

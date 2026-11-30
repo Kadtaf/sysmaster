@@ -156,7 +156,16 @@ Comportement :
 - **Examens** : une tentative payée par examen, au prix de la certification moins la remise de l'offre, calculée par SysMaster (aucun prix à créer dans Stripe). Le paiement n'est proposé que si l'examen peut être passé tout de suite (prérequis, labs, délai après échec), pour ne jamais faire payer pour rien. La tentative est consommée quand l'examen démarre ; reprendre un examen en cours ne coûte rien. Un remboursement total avant usage (depuis le tableau de bord Stripe) annule la tentative ; après usage, l'historique reste. Les achats sont dans `billing.exam_purchases`.
 - **Suppression de compte** : voir §8. Tant qu'une suppression est demandée, tout nouveau paiement est refusé (409).
 
-Pas encore livré : coupons propres à SysMaster (les codes promo Stripe fonctionnent déjà au paiement), affiliation, marketplace. Les licences par siège sont décrites au § Licences d'organisation.
+**Codes promo** (`/admin/codes-promo`, lien depuis Mon compte, réservé aux administrateurs) :
+
+- Un code a un pourcentage (1 à 100), un ou deux usages (abonnement, examens), un nombre de mois remisés pour l'abonnement, et, au choix, une date de fin et un nombre maximum d'utilisations.
+- **Une utilisation par compte**, comptée quand le paiement aboutit (webhook Stripe) : deux paiements lancés au même moment peuvent dépasser le plafond d'une unité.
+- **Abonnement** : au premier usage, une remise Stripe `sysmaster-<code>` est créée (durée : les mois choisis). Quand un code SysMaster est saisi, les codes promo créés dans le tableau de bord Stripe ne sont pas proposés en plus ; sans code SysMaster, ils restent acceptés au paiement.
+- **Examen** : la remise s'ajoute à celle de l'offre (Premium −20 %, puis le code). À 100 %, l'examen est offert : la tentative est disponible tout de suite, sans passer par Stripe.
+- Après création, seuls la fin, le plafond et l'activation se modifient (« Désactiver » coupe le code aussitôt), car la remise Stripe ne peut plus changer : pour un autre pourcentage, créez un autre code. Création et modifications sont inscrites au journal d'audit (`billing.coupon_created`, `billing.coupon_updated`).
+- La vérification d'un code est limitée à 10 essais par heure et par personne, pour qu'on ne puisse pas deviner des codes.
+
+Pas encore livré : affiliation, marketplace. Les licences par siège sont décrites au § Licences d'organisation.
 
 ### E-mails de notification
 

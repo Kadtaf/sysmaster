@@ -51,7 +51,7 @@ export default function PrivacyPage() {
           <li><strong>Apprentissage</strong> (parcours, leçons, quiz, tests de positionnement, labs, examens, certificats) : suivre votre progression et délivrer des certificats vérifiables. Base légale : exécution du service.</li>
           <li><strong>Assistant et diagnostic</strong> (questions, descriptions, journaux collés) : vous répondre. Ne collez pas de mots de passe ni de données de tiers. Base légale : exécution du service.</li>
           <li><strong>Communauté</strong> (sujets, réponses, messages de groupe et de mentorat, signalements) : permettre l’entraide et la modérer. Base légale : exécution du service et intérêt légitime (modération).</li>
-          <li><strong>Paiement</strong> (offre souscrite, factures, examens achetés, montants) : encaisser et tenir la comptabilité. Base légale : exécution du contrat et obligation légale (conservation des pièces comptables).</li>
+          <li><strong>Paiement</strong> (offre souscrite, factures, examens achetés, codes promo utilisés, montants) : encaisser et tenir la comptabilité. Base légale : exécution du contrat et obligation légale (conservation des pièces comptables).</li>
           <li><strong>Sécurité</strong> (journal d’audit, signaux d’intégrité des examens) : prévenir la fraude et les abus. Base légale : intérêt légitime.</li>
           <li>
             <strong>Organisations</strong> (licence d’entreprise, d’école ou de centre de formation) : quand vous acceptez une invitation,

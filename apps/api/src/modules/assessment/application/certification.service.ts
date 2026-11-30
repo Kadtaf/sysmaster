@@ -39,7 +39,7 @@ export class CertificationService {
   }
 
   /** Paiement d'une tentative : seulement si l'examen pourrait être passé tout de suite (pas de paiement pour rien). */
-  async purchase(user: AuthenticatedUser, code: string): Promise<RedirectDto> {
+  async purchase(user: AuthenticatedUser, code: string, couponCode?: string): Promise<RedirectDto> {
     const c = await this.repo.find(code);
     if (!c) throw new NotFoundException('Certification introuvable');
     if (!this.signer.ready) throw new ServiceUnavailableException('Les certifications ne sont pas encore ouvertes sur cette plateforme.');
@@ -47,7 +47,7 @@ export class CertificationService {
     if (state.openSessions.has(code)) throw new ConflictException('Un examen est déjà en cours pour cette certification.');
     const e = this.eligibilityFor(c, state);
     if (!e.eligible) throw new ForbiddenException({ message: 'Vous ne pouvez pas passer cet examen pour le moment.', reasons: e.reasons });
-    return this.billing.purchaseExam(user.id, { code: c.code, title: c.title, listPriceCents: c.priceCents });
+    return this.billing.purchaseExam(user.id, { code: c.code, title: c.title, listPriceCents: c.priceCents }, couponCode);
   }
 
   /** Ouvre l'examen, ou reprend la session en cours (même tirage, même échéance). */
