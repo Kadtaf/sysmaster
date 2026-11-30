@@ -1,0 +1,495 @@
+// Fiches commandes Linux, deuxième lot : texte, copies, accès distant, paquets et stockage.
+// Mêmes exigences P-1 que le premier lot (vérifiées par apps/api/test/contenu.spec.ts).
+const man = (page, section = 1) => ({
+  title: `${page}(${section})`,
+  url: `https://man7.org/linux/man-pages/man${section}/${page}.${section}.html`,
+  publisher: 'man7.org',
+});
+
+export default [
+  {
+    slug: 'linux-grep', name: 'grep', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Affiche les lignes d’un fichier ou d’un flux qui contiennent un motif (texte ou expression régulière).',
+    history: 'Écrite par Ken Thompson en 1973 pour Unix Version 4. Son nom vient de la commande g/re/p de l’éditeur ed : « global, regular expression, print ».',
+    internals: 'grep lit son entrée ligne par ligne et compare chaque ligne à un automate construit à partir du motif. GNU grep combine plusieurs algorithmes (Boyer-Moore pour les chaînes fixes, automate fini pour les expressions) afin de rester rapide sur de gros fichiers.',
+    syntax: 'grep [options] motif [fichier…]',
+    why: 'Un journal de plusieurs millions de lignes ne se lit pas : on y cherche l’erreur, l’adresse IP ou l’identifiant de requête qui intéresse. grep isole en une seconde les lignes utiles.',
+    whenToUse: 'Pour filtrer un fichier, une sortie de commande (avec |) ou une arborescence (-r). Pour des journaux systemd, journalctl -g filtre directement à la source. Pour transformer le texte, utiliser sed ou awk.',
+    context: 'Disponible partout. Il faut seulement le droit de lecture sur les fichiers parcourus ; les fichiers illisibles produisent des erreurs sans arrêter la recherche.',
+    riskLevel: 'none',
+    risks: [{ level: 'none', text: 'Lecture seule. Attention seulement au contenu affiché : un grep sur des fichiers de configuration peut faire apparaître des mots de passe à l’écran.' }],
+    bestPractices: [
+      'Mettre le motif entre apostrophes pour que le shell ne l’interprète pas.',
+      'Utiliser -F pour une chaîne fixe (adresse IP, chemin) : les points ne sont alors plus des jokers.',
+      'Ajouter -n pour les numéros de ligne et -C 3 pour voir le contexte autour de chaque résultat.',
+      'Dans un script, tester le code de retour : 0 trouvé, 1 rien trouvé, 2 erreur.',
+    ],
+    commonErrors: [
+      { error: 'grep: répertoire : Is a directory', cause: 'Un répertoire a été donné sans l’option récursive.', fix: 'Ajouter -r (ou -R pour suivre les liens symboliques) : grep -rn "motif" /etc/monapp.' },
+      { error: 'Trop de résultats pour une adresse IP comme 10.0.0.1', cause: 'Le point est un joker en expression régulière : 10.0.0.1 correspond aussi à 10a0b0c1 ou 10.0.0.12.', fix: 'Utiliser grep -Fw "10.0.0.1" : chaîne fixe et mot entier.' },
+    ],
+    parameters: [
+      { flag: '-i', description: 'Ignore la casse.', riskLevel: 'none' },
+      { flag: '-r', description: 'Parcourt récursivement les répertoires.', riskLevel: 'none' },
+      { flag: '-n', description: 'Affiche le numéro de chaque ligne trouvée.', riskLevel: 'none' },
+      { flag: '-v', description: 'Inverse : affiche les lignes qui ne correspondent pas.', riskLevel: 'none' },
+      { flag: '-E', description: 'Expressions régulières étendues (alternatives avec |, groupes).', riskLevel: 'none' },
+      { flag: '-F', description: 'Motif pris littéralement, sans expression régulière.', riskLevel: 'none' },
+      { flag: '-C N', description: 'Affiche N lignes de contexte avant et après chaque résultat.', riskLevel: 'none' },
+      { flag: '-c', description: 'Compte les lignes trouvées au lieu de les afficher.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Retrouver les erreurs 500 d’un serveur web', code: 'grep -n \' 500 \' /var/log/nginx/access.log | tail -20', explanation: 'Les espaces autour de 500 évitent de trouver une taille de réponse de 1500 octets ; tail garde les plus récentes.', isRealCase: true },
+      { title: 'Quel fichier de configuration définit ce port ?', code: 'grep -rn --include=\'*.conf\' \'listen 8080\' /etc/nginx', explanation: '-r parcourt l’arborescence, --include limite aux fichiers .conf, -n donne la ligne à corriger.', isRealCase: false },
+    ],
+    alternatives: [
+      { slug: 'linux-journalctl', note: 'Pour filtrer les journaux systemd directement à la source (journalctl -g motif).' },
+      { slug: 'linux-find', note: 'Pour chercher des fichiers par nom ou par date plutôt que par contenu.' },
+    ],
+    sources: [man('grep')],
+  },
+
+  {
+    slug: 'linux-tail', name: 'tail', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Affiche la fin d’un fichier et, avec -f, suit en direct les lignes qui s’y ajoutent.',
+    history: 'Apparue dans Unix Version 7 (1979). L’option -F de GNU coreutils suit un fichier même quand il est remplacé par la rotation des journaux.',
+    internals: 'Sur un fichier ordinaire, tail se place près de la fin (lseek) et remonte jusqu’au nombre de lignes demandé, sans lire tout le fichier. Avec -f, il surveille les ajouts via inotify quand c’est possible, sinon en relisant à intervalle régulier.',
+    syntax: 'tail [options] [fichier…]',
+    why: 'Les événements récents sont à la fin d’un journal. Suivre le journal en direct pendant qu’on reproduit un problème montre exactement ce que le service écrit à ce moment-là.',
+    whenToUse: 'Pour voir les dernières lignes d’un journal texte ou observer un service pendant un test. Pour un service géré par systemd, journalctl -u service -f fait la même chose avec plus de filtres.',
+    context: 'Disponible partout. Les journaux de /var/log demandent souvent les droits root ou l’appartenance au groupe adm.',
+    riskLevel: 'none',
+    risks: [{ level: 'none', text: 'Lecture seule : tail ne modifie pas le fichier suivi.' }],
+    bestPractices: [
+      'Préférer -F à -f pour un journal soumis à rotation (logrotate) : tail rouvre le nouveau fichier.',
+      'Combiner avec grep --line-buffered pour suivre seulement les lignes utiles.',
+      'Quitter le suivi avec Ctrl+C : cela n’arrête que tail, pas le service.',
+    ],
+    commonErrors: [
+      { error: 'Plus rien ne s’affiche après minuit avec tail -f', cause: 'La rotation a renommé le fichier ; tail -f continue de suivre l’ancien.', fix: 'Utiliser tail -F, qui suit le nom du fichier et non son descripteur.' },
+    ],
+    parameters: [
+      { flag: '-n N', description: 'Affiche les N dernières lignes (10 par défaut). -n +N commence à la ligne N.', riskLevel: 'none' },
+      { flag: '-f', description: 'Suit le fichier et affiche les nouvelles lignes au fil de l’eau.', riskLevel: 'none' },
+      { flag: '-F', description: 'Comme -f, mais rouvre le fichier s’il est remplacé ou recréé.', riskLevel: 'none' },
+      { flag: '--pid=PID', description: 'Avec -f, s’arrête quand le processus indiqué se termine.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Observer les erreurs d’un serveur web pendant un test', code: 'sudo tail -F /var/log/nginx/error.log | grep --line-buffered -i error', explanation: '-F survit à la rotation ; --line-buffered fait afficher chaque ligne filtrée immédiatement au lieu de les accumuler.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-journalctl', note: 'Pour les services gérés par systemd : journalctl -u service -f.' },
+      { slug: 'linux-grep', note: 'Pour chercher dans tout le fichier, pas seulement à la fin.' },
+    ],
+    sources: [man('tail')],
+  },
+
+  {
+    slug: 'linux-cp', name: 'cp', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Copie des fichiers et des répertoires.',
+    history: 'Présente dès la première version d’Unix (1971). GNU coreutils a ajouté --backup, --reflink et l’option -a pour les sauvegardes.',
+    internals: 'cp ouvre la source, crée ou tronque la destination puis recopie les données (avec copy_file_range ou des clones légers sur les systèmes de fichiers qui le permettent). Sans -p ou -a, la copie appartient à l’utilisateur qui la lance et prend des dates neuves.',
+    syntax: 'cp [options] source… destination',
+    why: 'Faire une copie de sécurité d’un fichier avant de le modifier est le réflexe qui permet de revenir en arrière en une commande.',
+    whenToUse: 'Pour une copie locale ponctuelle, notamment avant d’éditer une configuration. Pour synchroniser de gros volumes ou copier vers une autre machine, utiliser rsync.',
+    context: 'Disponible partout. Il faut lire la source et pouvoir écrire dans le répertoire de destination.',
+    riskLevel: 'medium',
+    risks: [
+      { level: 'medium', text: 'Par défaut, cp écrase la destination sans prévenir : un fichier existant de même nom est perdu.' },
+      { level: 'low', text: 'Sans -a, les droits et le propriétaire d’origine ne sont pas conservés : une configuration copiée peut devenir illisible pour son service.' },
+    ],
+    bestPractices: [
+      'Avant de modifier un fichier : cp -a fichier fichier.bak-$(date +%F).',
+      'Ajouter -i (demande avant d’écraser) ou -n (n’écrase jamais) quand la destination existe peut-être.',
+      'Utiliser -a pour copier une arborescence en gardant droits, propriétaires, dates et liens.',
+    ],
+    commonErrors: [
+      { error: 'cp: -r not specified; omitting directory', cause: 'Un répertoire a été donné sans l’option récursive.', fix: 'Ajouter -r, ou mieux -a pour conserver les attributs.' },
+      { error: 'Le service ne démarre plus après la copie de sa configuration', cause: 'La copie appartient à root avec des droits par défaut ; le service ne peut plus la lire.', fix: 'Recopier avec -a, ou corriger avec chown et chmod en se référant à l’original.' },
+    ],
+    parameters: [
+      { flag: '-a', description: 'Mode archive : récursif, conserve droits, propriétaires, dates et liens symboliques.', riskLevel: 'low' },
+      { flag: '-r', description: 'Copie récursive des répertoires.', riskLevel: 'low' },
+      { flag: '-i', description: 'Demande confirmation avant d’écraser.', riskLevel: 'none' },
+      { flag: '-n', description: 'N’écrase jamais un fichier existant.', riskLevel: 'none' },
+      { flag: '--backup=numbered', description: 'Garde une copie numérotée de chaque fichier écrasé.', riskLevel: 'none' },
+      { flag: '-v', description: 'Affiche chaque fichier copié.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Sauvegarder une configuration avant de la modifier', code: 'sudo cp -a /etc/ssh/sshd_config /etc/ssh/sshd_config.bak-$(date +%F)', explanation: '-a garde propriétaire et droits ; la date dans le nom permet de garder plusieurs versions. En cas d’erreur, il suffit de recopier dans l’autre sens.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-rsync', note: 'Pour de gros volumes, des copies répétées ou une autre machine : rsync ne recopie que ce qui a changé.' },
+      { slug: 'linux-tar', note: 'Pour emporter une arborescence en un seul fichier archive.' },
+    ],
+    sources: [man('cp')],
+  },
+
+  {
+    slug: 'linux-mv', name: 'mv', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Déplace ou renomme des fichiers et des répertoires.',
+    history: 'Présente dès la première version d’Unix (1971). Renommer et déplacer sont la même opération : changer le chemin d’un fichier.',
+    internals: 'Sur un même système de fichiers, mv appelle rename() : seule l’entrée de répertoire change, c’est instantané et atomique. Entre deux systèmes de fichiers, mv copie puis supprime la source, ce qui peut être long et laisser une copie partielle en cas d’interruption.',
+    syntax: 'mv [options] source… destination',
+    why: 'Renommer une configuration pour la désactiver, archiver un journal ou remplacer un fichier de façon atomique (on écrit à côté, puis on renomme).',
+    whenToUse: 'Pour renommer ou réorganiser des fichiers. Pour garder l’original, utiliser cp. Pour envoyer de gros volumes sur un autre disque ou une autre machine, rsync est plus sûr.',
+    context: 'Il faut le droit d’écriture sur le répertoire source et sur le répertoire de destination (pas forcément sur le fichier lui-même).',
+    riskLevel: 'medium',
+    risks: [
+      { level: 'medium', text: 'mv écrase la destination sans prévenir si elle existe déjà.' },
+      { level: 'medium', text: 'Une faute de frappe dans la destination déplace le fichier ailleurs ou le renomme : le service qui l’attendait ne le trouve plus.' },
+    ],
+    bestPractices: [
+      'Ajouter -i ou -n quand la destination peut exister.',
+      'Terminer une destination de type répertoire par / : mv fichier /srv/archives/ échoue si le répertoire n’existe pas, au lieu de créer un fichier nommé archives.',
+      'Pour remplacer un fichier lu par un service, écrire la nouvelle version à côté puis la renommer : le service ne voit jamais un fichier à moitié écrit.',
+    ],
+    commonErrors: [
+      { error: 'mv: cannot move: Permission denied', cause: 'Il manque le droit d’écriture sur le répertoire source ou de destination.', fix: 'Vérifier avec ls -ld sur les deux répertoires ; utiliser sudo seulement s’il s’agit de fichiers système.' },
+    ],
+    parameters: [
+      { flag: '-i', description: 'Demande confirmation avant d’écraser.', riskLevel: 'none' },
+      { flag: '-n', description: 'N’écrase jamais un fichier existant.', riskLevel: 'none' },
+      { flag: '-b', description: 'Garde une copie de sauvegarde (suffixe ~) du fichier écrasé.', riskLevel: 'none' },
+      { flag: '-v', description: 'Affiche chaque déplacement.', riskLevel: 'none' },
+      { flag: '-t répertoire', description: 'Indique le répertoire de destination en premier (pratique avec xargs).', riskLevel: 'low' },
+    ],
+    examples: [
+      { title: 'Désactiver un site nginx sans le supprimer', code: 'sudo mv -n /etc/nginx/conf.d/ancien.conf /etc/nginx/conf.d/ancien.conf.disabled && sudo nginx -t && sudo systemctl reload nginx', explanation: 'nginx ne charge que les fichiers .conf ; le renommage désactive le site et reste réversible. nginx -t vérifie la configuration avant le rechargement.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-cp', note: 'Pour garder l’original.' },
+      { slug: 'linux-rsync', note: 'Pour déplacer de gros volumes vers un autre disque avec reprise possible (--remove-source-files).' },
+    ],
+    sources: [man('mv'), man('rename', 2)],
+  },
+
+  {
+    slug: 'linux-rsync', name: 'rsync', platform: 'linux', shell: 'bash', difficulty: 'intermediate', requiresAdmin: false,
+    summary: 'Synchronise des fichiers en local ou vers une autre machine, en ne transférant que les différences.',
+    history: 'Créé par Andrew Tridgell et Paul Mackerras en 1996. Son algorithme de somme glissante est devenu la base de nombreux outils de sauvegarde.',
+    internals: 'rsync compare taille et date de modification (ou une somme de contrôle avec -c). Pour un fichier modifié, il découpe la version distante en blocs, calcule des sommes glissantes et n’envoie que les blocs absents. À distance, il passe par SSH par défaut.',
+    syntax: 'rsync [options] source… destination   (distant : utilisateur@hôte:chemin)',
+    why: 'Copier 200 Go une fois, puis seulement ce qui a changé ; reprendre un transfert interrompu ; garder un miroir fidèle d’un répertoire. C’est l’outil standard des sauvegardes et migrations de serveurs.',
+    whenToUse: 'Pour les gros volumes, les copies répétées ou entre machines. Pour une copie unique d’un petit fichier, cp ou scp suffisent.',
+    context: 'rsync doit être installé des deux côtés pour une copie distante, avec un accès SSH. Conserver les propriétaires (-a lancé en root) demande les droits root sur la destination.',
+    riskLevel: 'high',
+    risks: [
+      { level: 'low', text: 'Sans --delete, rsync ajoute et met à jour mais ne supprime rien.' },
+      { level: 'high', text: 'Avec --delete, tout ce qui n’existe pas dans la source est supprimé de la destination. Une source vide ou mal saisie vide la destination.' },
+      { level: 'medium', text: 'La barre oblique finale change le sens : src/ copie le contenu, src copie le dossier lui-même. Une erreur crée une arborescence imbriquée ou, avec --delete, efface des données.' },
+    ],
+    bestPractices: [
+      'Toujours faire un essai avec -n (--dry-run) et -v avant un --delete.',
+      'Vérifier la barre oblique finale de la source à chaque fois.',
+      'Utiliser -a pour conserver droits, dates et liens, et -h --info=progress2 pour suivre l’avancement.',
+      'Pour une sauvegarde, préférer --backup --backup-dir ou des instantanés à un simple miroir avec --delete.',
+    ],
+    commonErrors: [
+      { error: 'La destination contient /srv/data/data/… au lieu de /srv/data/…', cause: 'La source a été écrite sans barre oblique finale : rsync a copié le dossier lui-même dans la destination.', fix: 'Écrire la source avec une barre oblique finale (rsync -a src/ dest/) et supprimer le niveau en trop après vérification.' },
+      { error: 'rsync: connection unexpectedly closed (code 12)', cause: 'rsync n’est pas installé sur la machine distante, ou la connexion SSH échoue.', fix: 'Tester d’abord ssh utilisateur@hôte, puis installer rsync sur la machine distante.' },
+    ],
+    parameters: [
+      { flag: '-a', description: 'Mode archive : récursif, conserve droits, dates, liens, propriétaires (en root).', riskLevel: 'low' },
+      { flag: '-n', description: 'Simulation : affiche ce qui serait fait, sans rien changer.', riskLevel: 'none' },
+      { flag: '-v', description: 'Affiche les fichiers traités.', riskLevel: 'none' },
+      { flag: '-z', description: 'Compresse les données pendant le transfert réseau.', riskLevel: 'none' },
+      { flag: '--delete', description: 'Supprime de la destination ce qui n’existe plus dans la source.', riskLevel: 'high' },
+      { flag: '--exclude=motif', description: 'Ignore les fichiers correspondant au motif.', riskLevel: 'none' },
+      { flag: '--partial', description: 'Garde les fichiers partiellement transférés pour reprendre plus vite.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Migrer un site vers un nouveau serveur, en deux passes', code: 'rsync -avhn /srv/www/ admin@nouveau:/srv/www/\n# relire, puis copie réelle :\nrsync -avh --info=progress2 /srv/www/ admin@nouveau:/srv/www/\n# juste avant la bascule, dernière passe courte :\nrsync -avh --delete /srv/www/ admin@nouveau:/srv/www/', explanation: 'La simulation montre ce qui partira. La première copie est longue ; la dernière ne transfère que les changements, ce qui réduit l’interruption au moment de la bascule.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-cp', note: 'Pour une copie locale ponctuelle.' },
+      { slug: 'linux-tar', note: 'Pour produire une archive unique à conserver ou à envoyer.' },
+    ],
+    sources: [{ title: 'rsync(1)', url: 'https://download.samba.org/pub/rsync/rsync.1', publisher: 'rsync (Samba)' }],
+  },
+
+  {
+    slug: 'linux-ssh', name: 'ssh', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Ouvre une session chiffrée sur une machine distante, ou y exécute une commande.',
+    history: 'Créé en 1995 par Tatu Ylönen pour remplacer telnet et rsh, qui faisaient circuler les mots de passe en clair. OpenSSH, issu d’OpenBSD (1999), est l’implémentation de référence.',
+    internals: 'Le client négocie un échange de clés (Diffie-Hellman), vérifie l’empreinte du serveur dans ~/.ssh/known_hosts, puis authentifie l’utilisateur par clé publique ou mot de passe. Toute la suite de la session (terminal, commandes, tunnels) passe dans le canal chiffré.',
+    syntax: 'ssh [options] [utilisateur@]hôte [commande]',
+    why: 'Administrer un serveur à distance sans exposer ses identifiants. C’est aussi le transport de rsync, scp et git.',
+    whenToUse: 'Pour toute administration à distance d’une machine Linux ou d’un équipement réseau. Pour copier des fichiers, rsync passe par SSH.',
+    context: 'Le serveur doit exécuter sshd et être joignable (port 22 par défaut). L’accès dépend du compte distant et de sa configuration ; aucun droit local particulier n’est requis.',
+    riskLevel: 'medium',
+    risks: [
+      { level: 'none', text: 'Se connecter ne modifie rien ; ce sont les commandes lancées ensuite qui comptent.' },
+      { level: 'medium', text: 'Accepter une empreinte d’hôte inconnue sans la vérifier expose à une attaque de l’intercepteur (« man in the middle »).' },
+      { level: 'medium', text: 'Le transfert d’agent (-A) permet à un administrateur de la machine distante d’utiliser vos clés tant que la session est ouverte.' },
+    ],
+    bestPractices: [
+      'Utiliser une clé (ssh-keygen -t ed25519) protégée par une phrase de passe plutôt qu’un mot de passe.',
+      'Vérifier l’empreinte annoncée à la première connexion avec l’administrateur du serveur.',
+      'Préférer ProxyJump (-J) au transfert d’agent pour passer par un bastion.',
+      'Regrouper hôtes, utilisateurs et ports dans ~/.ssh/config plutôt que de les retaper.',
+    ],
+    commonErrors: [
+      { error: 'WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!', cause: 'La clé du serveur ne correspond plus à celle enregistrée : serveur réinstallé, adresse réattribuée, ou interception.', fix: 'Vérifier auprès de l’administrateur que le changement est attendu, puis retirer l’ancienne clé avec ssh-keygen -R hôte.' },
+      { error: 'Permission denied (publickey)', cause: 'Le serveur n’accepte que les clés et aucune clé valable n’a été présentée (mauvaise clé, droits trop ouverts, clé absente de authorized_keys).', fix: 'Relancer avec -v pour voir les clés essayées ; vérifier chmod 600 sur la clé privée et le contenu de ~/.ssh/authorized_keys côté serveur.' },
+    ],
+    parameters: [
+      { flag: '-p port', description: 'Port du serveur si ce n’est pas 22.', riskLevel: 'none' },
+      { flag: '-i clé', description: 'Clé privée à utiliser.', riskLevel: 'none' },
+      { flag: '-J bastion', description: 'Passe par une machine intermédiaire (ProxyJump).', riskLevel: 'none' },
+      { flag: '-L local:hôte:port', description: 'Tunnel : un port local redirigé vers un service accessible depuis le serveur.', riskLevel: 'low' },
+      { flag: '-A', description: 'Transfère l’agent SSH vers la machine distante.', riskLevel: 'medium' },
+      { flag: '-v', description: 'Mode verbeux, pour diagnostiquer une connexion qui échoue.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Lancer un diagnostic sans ouvrir de session interactive', code: 'ssh admin@web01 \'systemctl --failed; df -h /\'', explanation: 'La commande entre apostrophes s’exécute sur le serveur et sa sortie revient localement : pratique pour vérifier plusieurs serveurs à la suite.', isRealCase: true },
+      { title: 'Atteindre une base de données privée par un tunnel', code: 'ssh -N -L 5433:db.interne:5432 admin@bastion\n# puis, dans un autre terminal :\npsql -h localhost -p 5433 -U lecteur appdb', explanation: 'Le port 5433 local est relié au port 5432 de db.interne via le bastion ; la base n’est jamais exposée sur Internet. -N n’ouvre pas de shell.', isRealCase: false },
+    ],
+    alternatives: [
+      { slug: 'linux-rsync', note: 'Pour copier des fichiers à travers SSH.' },
+    ],
+    sources: [{ title: 'ssh(1)', url: 'https://man.openbsd.org/ssh.1', publisher: 'OpenBSD' }],
+  },
+
+  {
+    slug: 'linux-curl', name: 'curl', platform: 'linux', shell: 'bash', difficulty: 'intermediate', requiresAdmin: false,
+    summary: 'Envoie des requêtes HTTP (et d’autres protocoles) et affiche la réponse : idéal pour tester une API ou un site.',
+    history: 'Créé par Daniel Stenberg en 1998 (d’abord appelé httpget). La bibliothèque libcurl est aujourd’hui embarquée dans des milliards d’appareils.',
+    internals: 'curl résout le nom, ouvre la connexion TCP, négocie TLS en vérifiant le certificat, envoie la requête puis écrit le corps de la réponse sur la sortie standard. -v affiche chaque étape, ce qui en fait un outil de diagnostic.',
+    syntax: 'curl [options] URL',
+    why: 'Savoir si un service répond, avec quel code et en combien de temps, sans navigateur ni cache. Le détail de la poignée de main TLS et des en-têtes explique la plupart des erreurs « le site ne marche pas ».',
+    whenToUse: 'Pour tester un point d’accès HTTP, vérifier un certificat ou une redirection, appeler une API dans un script. Pour la résolution de noms seule, utiliser dig ; pour la connectivité réseau brute, ping et ss.',
+    context: 'Disponible presque partout (et sous Windows 10 et plus récents). Aucun droit particulier.',
+    riskLevel: 'high',
+    risks: [
+      { level: 'none', text: 'Une requête GET de lecture ne modifie rien côté client.' },
+      { level: 'medium', text: 'Les requêtes POST, PUT ou DELETE agissent sur le service distant comme n’importe quel client.' },
+      { level: 'medium', text: '-k désactive la vérification du certificat : on ne sait plus à qui on parle, et les identifiants envoyés peuvent être interceptés.' },
+      { level: 'high', text: 'curl URL | sh exécute un script téléchargé sans l’avoir lu, avec vos droits (ou ceux de root avec sudo).' },
+    ],
+    bestPractices: [
+      'Télécharger un script d’installation dans un fichier, le lire, puis l’exécuter.',
+      'Utiliser -fsS dans les scripts : échec sur code HTTP d’erreur, silence sauf erreurs.',
+      'Ne pas mettre de jeton sur la ligne de commande (visible dans ps et l’historique) : utiliser -H @fichier ou une variable lue depuis un fichier.',
+      'Ne pas laisser -k dans un script : corriger le certificat ou passer --cacert.',
+    ],
+    commonErrors: [
+      { error: 'curl: (60) SSL certificate problem: unable to get local issuer certificate', cause: 'Le certificat est signé par une autorité inconnue (certificat interne, chaîne incomplète côté serveur).', fix: 'Fournir l’autorité avec --cacert fichier.pem, ou faire compléter la chaîne sur le serveur ; ne pas contourner avec -k.' },
+      { error: 'curl: (7) Failed to connect … Connection refused', cause: 'L’hôte répond mais aucun service n’écoute sur ce port.', fix: 'Vérifier sur le serveur que le service tourne et écoute (ss -ltnp), et le port demandé.' },
+    ],
+    parameters: [
+      { flag: '-I', description: 'Ne demande que les en-têtes (requête HEAD).', riskLevel: 'none' },
+      { flag: '-v', description: 'Affiche la connexion, la négociation TLS et les en-têtes échangés.', riskLevel: 'none' },
+      { flag: '-L', description: 'Suit les redirections.', riskLevel: 'none' },
+      { flag: '-o fichier', description: 'Écrit la réponse dans un fichier.', riskLevel: 'low' },
+      { flag: '-X méthode', description: 'Choisit la méthode HTTP (POST, PUT, DELETE…).', riskLevel: 'medium' },
+      { flag: '-k', description: 'N’effectue pas la vérification du certificat TLS.', riskLevel: 'medium' },
+      { flag: '-w format', description: 'Affiche des mesures après la requête (code, durées).', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Mesurer où se perd le temps d’une requête lente', code: 'curl -o /dev/null -sS -w \'dns %{time_namelookup}s  tcp %{time_connect}s  tls %{time_appconnect}s  1er octet %{time_starttransfer}s  total %{time_total}s  code %{http_code}\\n\' https://exemple.fr/', explanation: 'Si le DNS prend 2 s, le problème n’est pas le serveur web ; si le premier octet arrive tard, c’est l’application qui est lente.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-dig', note: 'Pour isoler un problème de résolution de nom.' },
+      { slug: 'linux-ss', note: 'Pour vérifier côté serveur qu’un service écoute bien sur le port.' },
+    ],
+    sources: [{ title: 'curl.1 the man page', url: 'https://curl.se/docs/manpage.html', publisher: 'curl' }],
+  },
+
+  {
+    slug: 'linux-sudo', name: 'sudo', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Exécute une commande avec les droits d’un autre utilisateur, root le plus souvent, selon des règles définies par l’administrateur.',
+    history: 'Créé en 1980 à l’université de Buffalo ; maintenu par Todd C. Miller depuis les années 1990. Il remplace l’usage d’une session root permanente.',
+    internals: 'sudo est un programme setuid root. Il lit /etc/sudoers (et /etc/sudoers.d), vérifie que l’utilisateur a le droit de lancer cette commande, demande son mot de passe (gardé en cache quelques minutes), journalise l’appel puis exécute la commande sous l’identité cible.',
+    syntax: 'sudo [options] commande',
+    why: 'Travailler en utilisateur ordinaire et n’élever ses droits que pour la commande qui en a besoin. Chaque élévation est tracée, ce qui permet de savoir qui a fait quoi.',
+    whenToUse: 'Pour une commande d’administration précise (installer un paquet, redémarrer un service). Pas pour « réparer » un Permission denied dans son propre répertoire : la cause est alors ailleurs.',
+    context: 'L’utilisateur doit être autorisé dans sudoers (souvent via le groupe sudo ou wheel).',
+    riskLevel: 'high',
+    risks: [
+      { level: 'high', text: 'Toute commande lancée avec sudo a les pleins pouvoirs : une erreur de chemin ou de frappe touche le système entier.' },
+      { level: 'medium', text: 'sudo -i ou sudo su ouvre un shell root durable : les commandes suivantes ne sont plus individuellement tracées et le risque d’erreur augmente.' },
+      { level: 'high', text: 'Modifier /etc/sudoers directement : une erreur de syntaxe peut bloquer tout accès sudo.' },
+    ],
+    bestPractices: [
+      'Préfixer seulement la commande qui en a besoin, jamais tout un pipeline par habitude.',
+      'Éditer les règles avec visudo, qui vérifie la syntaxe avant d’enregistrer.',
+      'Pour écrire un fichier protégé, utiliser sudo tee fichier plutôt que sudo echo … > fichier (la redirection est faite par votre shell, sans droits).',
+      'Consulter ses droits avec sudo -l.',
+    ],
+    commonErrors: [
+      { error: 'utilisateur is not in the sudoers file. This incident will be reported.', cause: 'Le compte n’a aucune règle sudo.', fix: 'Demander à un administrateur de l’ajouter au groupe prévu (usermod -aG sudo utilisateur) ; la tentative est journalisée.' },
+      { error: 'bash: /etc/fichier: Permission denied avec sudo echo … > /etc/fichier', cause: 'La redirection > est faite par votre shell non privilégié, pas par sudo.', fix: 'echo … | sudo tee /etc/fichier > /dev/null' },
+    ],
+    parameters: [
+      { flag: '-l', description: 'Liste les commandes autorisées pour l’utilisateur.', riskLevel: 'none' },
+      { flag: '-u utilisateur', description: 'Exécute sous un autre compte que root (par exemple postgres).', riskLevel: 'medium' },
+      { flag: '-i', description: 'Ouvre un shell de connexion de l’utilisateur cible.', riskLevel: 'high' },
+      { flag: '-e fichier', description: 'Édite un fichier protégé avec votre éditeur (sudoedit).', riskLevel: 'medium' },
+      { flag: '-k', description: 'Oublie le mot de passe en cache.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Lancer une commande en tant que compte de service', code: 'sudo -u postgres psql -c \'SELECT version();\'', explanation: 'psql s’exécute sous le compte postgres, qui a les droits sur la base, sans ouvrir de session root.', isRealCase: false },
+      { title: 'Ajouter une ligne à un fichier système', code: 'echo \'net.ipv4.ip_forward = 1\' | sudo tee /etc/sysctl.d/90-routage.conf', explanation: 'tee s’exécute avec les droits root et écrit le fichier ; echo reste un processus ordinaire.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-chown', note: 'Quand un fichier devrait simplement appartenir à votre compte ou au service.' },
+      { slug: 'linux-chmod', note: 'Quand un droit précis manque, plutôt que de tout passer en root.' },
+    ],
+    sources: [{ title: 'sudo(8)', url: 'https://www.sudo.ws/docs/man/sudo.man/', publisher: 'sudo.ws' }],
+  },
+
+  {
+    slug: 'linux-lsblk', name: 'lsblk', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Liste les disques, partitions et volumes avec leur taille, leur type et leur point de montage, sous forme d’arbre.',
+    history: 'Ajoutée à util-linux en 2010. Elle remplace la lecture manuelle de /proc/partitions et de fdisk -l pour un simple inventaire.',
+    internals: 'lsblk lit /sys/block et la base udev : il ne touche pas aux disques eux-mêmes, ce qui le rend sûr et rapide.',
+    syntax: 'lsblk [options] [périphérique…]',
+    why: 'Avant de formater, monter ou agrandir quoi que ce soit, il faut savoir quel disque est lequel. Confondre /dev/sdb et /dev/sdc est l’erreur qui efface les mauvaises données.',
+    whenToUse: 'Pour identifier un disque ajouté, vérifier la taille d’une partition ou l’empilement LVM et chiffrement. Pour l’espace libre d’un système de fichiers monté, utiliser df.',
+    context: 'Disponible sur toutes les distributions récentes. Aucun droit nécessaire pour l’inventaire ; certaines colonnes (UUID) peuvent demander root.',
+    riskLevel: 'none',
+    risks: [{ level: 'none', text: 'Lecture seule : lsblk ne modifie aucun disque.' }],
+    bestPractices: [
+      'Utiliser lsblk -f pour voir aussi le système de fichiers, le label et l’UUID.',
+      'Se fier à la taille, au modèle et au numéro de série (lsblk -o NAME,SIZE,MODEL,SERIAL) plutôt qu’au nom sdX, qui peut changer au démarrage.',
+      'Référencer les disques par UUID dans /etc/fstab.',
+    ],
+    commonErrors: [
+      { error: 'Le nouveau disque n’apparaît pas', cause: 'Sur une machine virtuelle, le noyau n’a pas encore vu le disque ajouté à chaud.', fix: 'Relancer la détection du bus (echo "- - -" | sudo tee /sys/class/scsi_host/host*/scan) ou redémarrer, puis relancer lsblk.' },
+    ],
+    parameters: [
+      { flag: '-f', description: 'Affiche système de fichiers, label, UUID et espace utilisé.', riskLevel: 'none' },
+      { flag: '-o colonnes', description: 'Choisit les colonnes (NAME, SIZE, TYPE, MOUNTPOINTS, MODEL, SERIAL…).', riskLevel: 'none' },
+      { flag: '-p', description: 'Affiche les chemins complets (/dev/sda1).', riskLevel: 'none' },
+      { flag: '-d', description: 'Disques seuls, sans leurs partitions.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Identifier le disque qui vient d’être ajouté', code: 'lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL', explanation: 'Le nouveau disque est celui de la bonne taille, sans partition ni point de montage : c’est lui, et lui seul, qu’on partitionnera.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-df', note: 'Pour l’espace libre des systèmes de fichiers montés.' },
+      { slug: 'linux-mount', note: 'Pour monter un volume une fois identifié.' },
+    ],
+    sources: [man('lsblk', 8)],
+  },
+
+  {
+    slug: 'linux-mount', name: 'mount', platform: 'linux', shell: 'bash', difficulty: 'intermediate', requiresAdmin: true,
+    summary: 'Attache un système de fichiers (disque, partage réseau, image) à un répertoire de l’arborescence, ou liste les montages.',
+    history: 'Présente dès les premiers Unix : une arborescence unique où chaque disque est « monté » sur un répertoire. La version Linux fait partie d’util-linux.',
+    internals: 'mount appelle mount() (ou la nouvelle API fsopen/fsmount) : le noyau associe le système de fichiers au répertoire cible, qui masque alors son ancien contenu. Les montages permanents sont décrits dans /etc/fstab, lu au démarrage.',
+    syntax: 'sudo mount [-t type] [-o options] périphérique répertoire',
+    why: 'Rendre accessible un disque ajouté, un partage NFS ou une image ; ou remonter un système de fichiers en lecture seule pour le protéger pendant une réparation.',
+    whenToUse: 'Pour monter ponctuellement ou tester une ligne avant de l’écrire dans /etc/fstab. Pour lister ce qui est monté de façon lisible, findmnt ou df -h sont plus clairs.',
+    context: 'Monter demande root (sauf entrées fstab marquées user). Le répertoire cible doit exister.',
+    riskLevel: 'high',
+    risks: [
+      { level: 'none', text: 'mount sans argument ne fait que lister.' },
+      { level: 'medium', text: 'Monter sur un répertoire non vide masque son contenu : un service peut alors écrire au mauvais endroit, ou paraître avoir perdu ses fichiers.' },
+      { level: 'high', text: 'Une entrée erronée dans /etc/fstab peut empêcher la machine de démarrer.' },
+    ],
+    bestPractices: [
+      'Après avoir modifié /etc/fstab, lancer sudo mount -a puis findmnt --verify avant tout redémarrage.',
+      'Ajouter nofail aux disques non indispensables (disques de données, partages réseau) pour que leur absence ne bloque pas le démarrage.',
+      'Désigner les volumes par UUID=… dans fstab.',
+      'Monter en lecture seule (-o ro) un disque à examiner ou à récupérer.',
+    ],
+    commonErrors: [
+      { error: 'mount: wrong fs type, bad option, bad superblock', cause: 'Type de système de fichiers erroné, outil client manquant (nfs-common, cifs-utils) ou volume endommagé.', fix: 'Vérifier le type avec lsblk -f, installer le paquet client, consulter dmesg pour le détail.' },
+      { error: 'Démarrage bloqué en mode d’urgence après modification de fstab', cause: 'Une ligne de /etc/fstab désigne un volume absent ou une option invalide.', fix: 'Dans le shell d’urgence, remonter / en écriture (mount -o remount,rw /), corriger ou commenter la ligne, puis redémarrer.' },
+    ],
+    parameters: [
+      { flag: '-t type', description: 'Type de système de fichiers (ext4, xfs, nfs, cifs…).', riskLevel: 'low' },
+      { flag: '-o ro', description: 'Montage en lecture seule.', riskLevel: 'none' },
+      { flag: '-o remount,rw', description: 'Remonte un système déjà monté avec d’autres options.', riskLevel: 'medium' },
+      { flag: '-a', description: 'Monte tout ce que décrit /etc/fstab (sert aussi de test).', riskLevel: 'medium' },
+      { flag: '--bind', description: 'Rend un répertoire visible à un second emplacement.', riskLevel: 'medium' },
+    ],
+    examples: [
+      { title: 'Ajouter un disque de données de façon permanente et sûre', code: 'sudo mkdir -p /srv/data\nsudo blkid /dev/sdb1   # relever l’UUID\necho \'UUID=…  /srv/data  ext4  defaults,nofail  0 2\' | sudo tee -a /etc/fstab\nsudo mount -a && findmnt /srv/data', explanation: 'L’UUID ne change pas si le disque change de nom. nofail évite un blocage au démarrage. mount -a teste la ligne tout de suite plutôt qu’au prochain redémarrage.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-lsblk', note: 'Pour identifier le bon volume avant de le monter.' },
+      { slug: 'linux-df', note: 'Pour voir l’espace des volumes montés.' },
+    ],
+    sources: [man('mount', 8), man('fstab', 5)],
+  },
+
+  {
+    slug: 'linux-free', name: 'free', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: false,
+    summary: 'Affiche la mémoire vive et l’espace d’échange (swap) : total, utilisé, disponible.',
+    history: 'Fait partie de procps depuis le début des années 1990. La colonne « available » a été ajoutée en 2014 pour corriger une lecture trompeuse de « free ».',
+    internals: 'free lit /proc/meminfo. La colonne available est l’estimation du noyau de la mémoire utilisable sans recourir au swap : mémoire libre plus caches récupérables.',
+    syntax: 'free [options]',
+    why: 'Savoir si une lenteur ou un arrêt de processus vient d’un manque de mémoire. Linux utilise la mémoire libre comme cache disque : une colonne free proche de zéro est normale, c’est available qui compte.',
+    whenToUse: 'Pour un premier coup d’œil à la mémoire. Pour savoir quel processus la consomme, utiliser ps ou top ; pour un arrêt brutal, chercher « Out of memory » dans le journal.',
+    context: 'Disponible partout, sans droits particuliers. Dans un conteneur, free affiche souvent la mémoire de l’hôte, pas la limite du conteneur.',
+    riskLevel: 'none',
+    risks: [{ level: 'none', text: 'Lecture seule.' }],
+    bestPractices: [
+      'Lire la colonne available, pas free.',
+      'Utiliser -h pour des unités lisibles.',
+      'Si le swap est très utilisé et available faible, chercher le processus responsable avant d’ajouter de la mémoire.',
+    ],
+    commonErrors: [
+      { error: '« Il ne reste que 200 Mo de libre ! »', cause: 'Lecture de la colonne free, qui exclut le cache disque.', fix: 'Regarder available : c’est la mémoire réellement utilisable. Le cache est libéré automatiquement si besoin.' },
+    ],
+    parameters: [
+      { flag: '-h', description: 'Unités lisibles (Mi, Gi).', riskLevel: 'none' },
+      { flag: '-s N', description: 'Rafraîchit toutes les N secondes.', riskLevel: 'none' },
+      { flag: '-w', description: 'Sépare buffers et cache en deux colonnes.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Le serveur a-t-il manqué de mémoire ?', code: 'free -h\njournalctl -k -g \'Out of memory\' --since \'-24h\'', explanation: 'free montre l’état actuel ; le journal du noyau indique si l’OOM killer a tué un processus dans les dernières 24 heures, et lequel.', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-ps', note: 'Pour trouver les processus qui consomment la mémoire (ps aux --sort=-rss).' },
+      { slug: 'linux-journalctl', note: 'Pour retrouver les arrêts par manque de mémoire.' },
+    ],
+    sources: [man('free'), man('proc_meminfo', 5)],
+  },
+
+  {
+    slug: 'linux-apt', name: 'apt', platform: 'linux', shell: 'bash', difficulty: 'beginner', requiresAdmin: true,
+    summary: 'Installe, met à jour et supprime des logiciels sur Debian, Ubuntu et leurs dérivées.',
+    history: 'APT (Advanced Package Tool) est apparu dans Debian en 1998. La commande apt, plus conviviale, a été ajoutée en 2014 pour regrouper apt-get et apt-cache.',
+    internals: 'apt télécharge les index des dépôts configurés (/etc/apt/sources.list.d), vérifie leurs signatures, calcule les dépendances, télécharge les paquets .deb puis les fait installer par dpkg.',
+    syntax: 'sudo apt <update|upgrade|install|remove|purge|autoremove> [paquet…]',
+    why: 'Installer un logiciel avec ses dépendances, recevoir les correctifs de sécurité et désinstaller proprement, depuis des sources signées.',
+    whenToUse: 'Pour tout logiciel disponible dans les dépôts de la distribution. Dans un script, préférer apt-get, dont la sortie est stable. Sur Red Hat ou Fedora, l’équivalent est dnf.',
+    context: 'Debian, Ubuntu et dérivées. Les opérations qui modifient le système demandent root ; apt search et apt show n’en ont pas besoin.',
+    riskLevel: 'high',
+    risks: [
+      { level: 'none', text: 'apt list, search et show sont en lecture seule.' },
+      { level: 'medium', text: 'Une mise à jour peut redémarrer des services ou changer de version un logiciel dont dépend une application.' },
+      { level: 'high', text: 'apt remove ou autoremove peut emporter des dépendances dont un autre logiciel a besoin ; relisez la liste avant de confirmer.' },
+      { level: 'high', text: 'Ajouter un dépôt tiers donne à son éditeur le pouvoir d’installer n’importe quoi en root.' },
+    ],
+    bestPractices: [
+      'Toujours lancer apt update avant install ou upgrade.',
+      'Lire la liste des paquets supprimés avant de répondre oui.',
+      'Simuler avec -s sur un serveur important.',
+      'N’ajouter que des dépôts officiels d’éditeurs, avec leur clé dans /etc/apt/keyrings.',
+    ],
+    commonErrors: [
+      { error: 'E: Could not get lock /var/lib/dpkg/lock-frontend', cause: 'Une autre installation (souvent les mises à jour automatiques) est en cours.', fix: 'Attendre qu’elle se termine (ps aux | grep -E \'apt|dpkg\') ; ne pas supprimer le verrou.' },
+      { error: 'E: Unable to locate package nom', cause: 'Index non rafraîchi, nom incorrect ou dépôt absent.', fix: 'sudo apt update, puis apt search nom pour retrouver le nom exact.' },
+    ],
+    parameters: [
+      { flag: 'update', description: 'Rafraîchit les index des dépôts (n’installe rien).', riskLevel: 'low' },
+      { flag: 'upgrade', description: 'Met à jour les paquets installés sans en supprimer.', riskLevel: 'medium' },
+      { flag: 'install paquet', description: 'Installe un paquet et ses dépendances.', riskLevel: 'medium' },
+      { flag: 'remove paquet', description: 'Désinstalle un paquet (garde sa configuration ; purge la supprime aussi).', riskLevel: 'high' },
+      { flag: '-s', description: 'Simule l’opération sans rien changer.', riskLevel: 'none' },
+      { flag: 'list --upgradable', description: 'Liste les paquets qui ont une mise à jour.', riskLevel: 'none' },
+    ],
+    examples: [
+      { title: 'Appliquer les correctifs de sécurité en contrôlant ce qui change', code: 'sudo apt update\napt list --upgradable\nsudo apt upgrade', explanation: 'On voit d’abord ce qui va changer ; upgrade ne supprime jamais de paquet. Ensuite, vérifier si un redémarrage est demandé (/var/run/reboot-required).', isRealCase: true },
+    ],
+    alternatives: [
+      { slug: 'linux-systemctl', note: 'Pour redémarrer ou vérifier un service après une mise à jour.' },
+    ],
+    sources: [{ title: 'apt(8)', url: 'https://manpages.debian.org/stable/apt/apt.8.fr.html', publisher: 'Debian' }],
+  },
+];

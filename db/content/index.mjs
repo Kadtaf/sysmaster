@@ -2,7 +2,9 @@
 // Ensuite, on le fait évoluer dans le back-office (/editorial), avec relecture : le seed ne
 // réécrit jamais un contenu déjà présent, pour ne pas écraser une modification relue.
 import commandsLinux from './commands-linux.mjs';
+import commandsLinux2 from './commands-linux-2.mjs';
 import commandsWindows from './commands-windows.mjs';
+import commandsWindows2 from './commands-windows-2.mjs';
 import coursesLinux from './courses-linux.mjs';
 import coursesWindows from './courses-windows.mjs';
 
@@ -16,7 +18,7 @@ export const skills = [
   { code: 'windows.disk', name: 'Disques et système de fichiers Windows', platform: 'windows' },
 ];
 
-export const commands = [...commandsLinux, ...commandsWindows];
+export const commands = [...commandsLinux, ...commandsLinux2, ...commandsWindows, ...commandsWindows2];
 export const courses = [...coursesLinux, ...coursesWindows];
 
 /** Ordre complet de chaque parcours (cours existants compris). */
