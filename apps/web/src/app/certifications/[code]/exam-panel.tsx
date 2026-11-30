@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import type { CertificationDto, ExamResultDto, ExamSessionDto, RedirectDto } from '@sysmaster/contracts';
+import type { CertificationDto, CouponCheckDto, ExamResultDto, ExamSessionDto, RedirectDto } from '@sysmaster/contracts';
+import { CouponField } from '@/components/coupon-field';
 import { formatPrice } from '@/lib/billing';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,9 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [result, setResult] = useState<ExamResultDto | null>(null);
   const [error, setError] = useState<{ message: string; reasons: string[] } | null>(null);
+  const [coupon, setCoupon] = useState<CouponCheckDto | null>(null);
+  // Même calcul que le serveur (qui refait la vérification) : remise de l'offre, puis code promo.
+  const price = coupon ? Math.max(0, Math.round((c.payment.amountCents * (100 - coupon.percentOff)) / 100)) : c.payment.amountCents;
   const [pending, startTransition] = useTransition();
   const integrity = useRef({ tabSwitches: 0, pastes: 0 });
   const submitted = useRef(false);
@@ -82,7 +86,7 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
     startTransition(async () => {
       setError(null);
       try {
-        const { url } = await apiRequest<RedirectDto>('POST', `/certifications/${c.code}/purchase`, session?.accessToken);
+        const { url } = await apiRequest<RedirectDto>('POST', `/certifications/${c.code}/purchase`, session?.accessToken, coupon ? { couponCode: coupon.code } : {});
         window.location.assign(url);
       } catch (e) {
         fail(e);
@@ -204,8 +208,11 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
       {!me.openSession && c.payment.required && !me.paid ? (
         <>
           <Button onClick={pay} disabled={pending || !me.eligible}>
-            {pending ? 'Ouverture du paiement…' : `Payer l’examen (${formatPrice(c.payment.amountCents)})`}
+            {pending ? 'Ouverture du paiement…'
+              : price === 0 ? 'Obtenir l’examen offert'
+              : `Payer l’examen (${formatPrice(price)})`}
           </Button>
+          <CouponField use="exam" onChange={setCoupon} />
           <p className="text-xs text-muted-foreground">
             Une tentative par paiement, à commencer quand vous voulez. Paiement par Stripe : SysMaster ne voit jamais votre carte.
           </p>

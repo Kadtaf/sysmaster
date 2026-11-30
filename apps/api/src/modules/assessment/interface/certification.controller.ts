@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  ExamSubmissionSchema, RevokeCertificateSchema,
+  ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
   type CertificateDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
@@ -44,10 +44,10 @@ export class CertificationController {
   @HttpCode(200)
   @RateLimit(LIMITS.billing)
   @ApiOperation({
-    summary: 'Page de paiement Stripe pour une tentative d’examen (remise de l’offre comprise). 403 si l’examen ne peut pas être passé maintenant, 409 si une tentative payée attend déjà, 503 si le paiement est fermé',
+    summary: 'Page de paiement Stripe pour une tentative d’examen (remise de l’offre et code promo { couponCode } compris ; à 100 % l’examen est offert sans paiement). 403 si l’examen ne peut pas être passé maintenant, 409 si une tentative payée attend déjà, 503 si le paiement est fermé',
   })
-  purchase(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string): Promise<RedirectDto> {
-    return this.certs.purchase(user, code);
+  purchase(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string, @Body() body: unknown): Promise<RedirectDto> {
+    return this.certs.purchase(user, code, parse(ExamPurchaseSchema, body ?? {}).couponCode);
   }
 
   @ApiBearerAuth()

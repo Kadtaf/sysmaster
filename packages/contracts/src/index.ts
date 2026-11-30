@@ -1378,7 +1378,51 @@ export interface BillingStatusDto {
   licence: { organization: string; plan: string; endsAt: string | null } | null;
 }
 
-export const CheckoutSchema = z.object({ plan: z.enum(SELF_SERVE_PLANS) });
+const couponCode = z.string().trim().max(40).optional();
+export const CheckoutSchema = z.object({ plan: z.enum(SELF_SERVE_PLANS), couponCode });
+/** Achat d'une tentative d'examen : code promo facultatif. */
+export const ExamPurchaseSchema = z.object({ couponCode });
+
+// --- Codes promo -------------------------------------------------------------------
+
+export const COUPON_USES = ['subscription', 'exam'] as const;
+export type CouponUse = (typeof COUPON_USES)[number];
+
+/** Ce qu'une personne voit d'un code valable (vérifié pour un usage). */
+export interface CouponCheckDto {
+  code: string;
+  percentOff: number;
+  appliesTo: CouponUse[];
+  /** Abonnement : nombre de mois remisés. */
+  subscriptionMonths: number;
+}
+
+export const CouponCreateSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, '3 à 32 lettres, chiffres, - ou _'),
+  percentOff: z.number().int().min(1).max(100),
+  appliesTo: z.array(z.enum(COUPON_USES)).min(1).max(2),
+  subscriptionMonths: z.number().int().min(1).max(36).default(1),
+  expiresAt: z.string().datetime().nullable().default(null),
+  maxRedemptions: z.number().int().min(1).max(1_000_000).nullable().default(null),
+});
+export type CouponCreateInput = z.infer<typeof CouponCreateSchema>;
+
+/** Seuls l'état, la fin et le plafond se modifient : la remise Stripe d'un code ne change plus. */
+export const CouponUpdateSchema = z.object({
+  active: z.boolean().optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+  maxRedemptions: z.number().int().min(1).max(1_000_000).nullable().optional(),
+});
+export type CouponUpdateInput = z.infer<typeof CouponUpdateSchema>;
+
+export interface AdminCouponDto extends CouponCheckDto {
+  id: string;
+  active: boolean;
+  expiresAt: string | null;
+  maxRedemptions: number | null;
+  redemptions: number;
+  createdAt: string;
+}
 export type CheckoutInput = z.infer<typeof CheckoutSchema>;
 
 export interface RedirectDto {

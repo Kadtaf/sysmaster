@@ -72,7 +72,9 @@ const EXPORT: [string, string][] = [
                      FROM billing.subscriptions s JOIN billing.customers c ON c.id = s.customer_id WHERE c.user_id = $1 ORDER BY s.created_at`],
   ['factures', `SELECT i.amount_cents, i.currency, i.status, i.issued_at, coalesce(i.hosted_url, i.pdf_url) AS url
                   FROM billing.invoices i JOIN billing.customers c ON c.id = i.customer_id WHERE c.user_id = $1 ORDER BY i.issued_at`],
-  ['achatsExamens', `SELECT certification_code, list_price_cents, discount_pct, amount_cents, currency, status, created_at, paid_at, consumed_at
+  ['codesPromo', `SELECT c.code, c.percent_off, r.kind, r.created_at FROM billing.coupon_redemptions r
+                    JOIN billing.coupons c ON c.id = r.coupon_id WHERE r.user_id = $1 ORDER BY r.created_at`],
+  ['achatsExamens', `SELECT certification_code, list_price_cents, discount_pct, coupon_pct, amount_cents, currency, status, created_at, paid_at, consumed_at
                        FROM billing.exam_purchases WHERE user_id = $1 ORDER BY created_at`],
   ['achatsLicences', `SELECT action, organization_kind, organization_name, seats, unit_price_cents, amount_cents, currency, status, created_at, paid_at
                        FROM billing.seat_purchases WHERE buyer_id = $1 ORDER BY created_at`],
@@ -261,6 +263,7 @@ export class PgPrivacyRepository extends PrivacyRepository {
 
     await run('notification.notifications', `DELETE FROM notification.notifications WHERE user_id = $1`);
     await run('notification.preferences', `DELETE FROM notification.preferences WHERE user_id = $1`);
+    await run('billing.coupon_redemptions', `DELETE FROM billing.coupon_redemptions WHERE user_id = $1`);
     await run('notification.push_devices', `DELETE FROM notification.push_devices WHERE user_id = $1`);
 
     // Invitations reçues (à l'adresse) ; celles envoyées ou acceptées par la personne perdent leur auteur.

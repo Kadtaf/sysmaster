@@ -2,7 +2,8 @@
 
 import { signIn, useSession } from 'next-auth/react';
 import { useState } from 'react';
-import type { RedirectDto } from '@sysmaster/contracts';
+import type { CouponCheckDto, RedirectDto } from '@sysmaster/contracts';
+import { CouponField } from '@/components/coupon-field';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiPost } from '@/lib/client-api';
 
@@ -11,6 +12,7 @@ export function CheckoutButton({ plan, label }: { plan: string; label: string })
   const { data: session, status } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<CouponCheckDto | null>(null);
 
   if (status !== 'loading' && !session?.accessToken) {
     return (
@@ -24,7 +26,7 @@ export function CheckoutButton({ plan, label }: { plan: string; label: string })
     setPending(true);
     setError(null);
     try {
-      const { url } = await apiPost<RedirectDto>('/me/billing/checkout', session?.accessToken, { plan });
+      const { url } = await apiPost<RedirectDto>('/me/billing/checkout', session?.accessToken, { plan, ...(coupon ? { couponCode: coupon.code } : {}) });
       window.location.assign(url);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Paiement indisponible pour le moment.');
@@ -37,6 +39,7 @@ export function CheckoutButton({ plan, label }: { plan: string; label: string })
       <Button className="w-full" onClick={go} disabled={pending || status === 'loading'}>
         {pending ? 'Ouverture du paiement…' : label}
       </Button>
+      <CouponField use="subscription" onChange={setCoupon} />
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );

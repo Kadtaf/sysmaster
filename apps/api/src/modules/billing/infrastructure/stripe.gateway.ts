@@ -67,7 +67,10 @@ export class StripeGateway extends PaymentGateway {
     return c.id;
   }
 
-  async createCheckout(o: { customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string }): Promise<string> {
+  async createCheckout(o: {
+    customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string;
+    coupon?: { id: string; stripeCouponId: string };
+  }): Promise<string> {
     const tax = this.settings.automaticTax;
     const s = await this.api().checkout.sessions.create({
       mode: 'subscription',
@@ -75,13 +78,27 @@ export class StripeGateway extends PaymentGateway {
       client_reference_id: o.userId,
       line_items: [{ price: o.priceId, quantity: 1 }],
       subscription_data: { metadata: { user_id: o.userId } },
-      allow_promotion_codes: true,
+      // Stripe n'accepte pas les deux : notre code promo, sinon ceux créés dans le tableau de bord Stripe.
+      ...(o.coupon
+        ? { discounts: [{ coupon: o.coupon.stripeCouponId }], metadata: { coupon_id: o.coupon.id } }
+        : { allow_promotion_codes: true }),
       success_url: o.successUrl,
       cancel_url: o.cancelUrl,
       ...(tax ? { automatic_tax: { enabled: true }, customer_update: { address: 'auto' as const }, billing_address_collection: 'required' as const } : {}),
     });
     if (!s.url) throw new ServiceUnavailableException('Stripe n’a pas renvoyé de page de paiement.');
     return s.url;
+  }
+
+  async ensureCoupon(o: { stripeCouponId: string; code: string; percentOff: number; months: number }): Promise<void> {
+    try {
+      await this.api().coupons.create({
+        id: o.stripeCouponId, name: o.code, percent_off: o.percentOff, duration: 'repeating', duration_in_months: o.months,
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'resource_already_exists') return;
+      throw err;
+    }
   }
 
   async createPortal(customerId: string, returnUrl: string): Promise<string> {
@@ -199,7 +216,7 @@ export function translate(e: Stripe.Event): BillingEvent | null {
       }
       const customerId = idOf(s.customer);
       return e.type === 'checkout.session.completed' && s.mode === 'subscription' && customerId
-        ? { kind: 'checkout_completed', customerId, userId: s.client_reference_id ?? null }
+        ? { kind: 'checkout_completed', customerId, userId: s.client_reference_id ?? null, couponId: s.metadata?.coupon_id ?? null }
         : null;
     }
     case 'charge.refunded': {

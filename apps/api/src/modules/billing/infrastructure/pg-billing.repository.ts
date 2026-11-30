@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import type { BillingInvoiceDto, SubscriptionStatus } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
 import { isStale } from '../domain/billing';
+import type { Coupon } from '../domain/coupons';
 import { LICENCE_MONTHS } from '../domain/seats';
 import {
   BillingEvent, BillingRepository, LicenceSnapshot, NewSeatPurchase, PlanRow, SeatLicence, StoredSubscription, VerifiedEvent,
@@ -165,13 +166,98 @@ export class PgBillingRepository extends BillingRepository {
     return rows.length > 0;
   }
 
-  async createExamPurchase(p: { userId: string; code: string; listPriceCents: number; discountPct: number; amountCents: number; currency: string }): Promise<string> {
-    const { rows } = await this.db.query<{ id: string }>(
-      `INSERT INTO billing.exam_purchases (user_id, certification_code, list_price_cents, discount_pct, amount_cents, currency)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [p.userId, p.code, p.listPriceCents, p.discountPct, p.amountCents, p.currency],
+  async createExamPurchase(p: {
+    userId: string; code: string; listPriceCents: number; discountPct: number; amountCents: number; currency: string;
+    couponId?: string | null; couponPct?: number; free?: boolean;
+  }): Promise<string> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        `INSERT INTO billing.exam_purchases (user_id, certification_code, list_price_cents, discount_pct, amount_cents, currency,
+                                             coupon_id, coupon_pct, status, paid_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN 'paid' ELSE 'pending' END, CASE WHEN $9 THEN now() END) RETURNING id`,
+        [p.userId, p.code, p.listPriceCents, p.discountPct, p.amountCents, p.currency, p.couponId ?? null, p.couponPct ?? 0, p.free === true],
+      );
+      if (p.free && p.couponId) await this.redeem(tx, p.couponId, p.userId, 'exam');
+      return rows[0].id;
+    });
+  }
+
+  private async redeem(tx: PoolClient, couponId: string, userId: string, kind: 'subscription' | 'exam') {
+    await tx.query(
+      `INSERT INTO billing.coupon_redemptions (coupon_id, user_id, kind) SELECT $1, $2, $3
+        WHERE EXISTS (SELECT 1 FROM billing.coupons WHERE id = $1) ON CONFLICT DO NOTHING`,
+      [couponId, userId, kind],
     );
-    return rows[0].id;
+  }
+
+  private static readonly COUPON = `SELECT c.*, (SELECT count(*)::int FROM billing.coupon_redemptions r WHERE r.coupon_id = c.id) AS redemptions
+                                      FROM billing.coupons c`;
+
+  private static toCoupon(r: Record<string, any>): Coupon & { createdAt: Date } {
+    return {
+      id: r.id, code: r.code, percentOff: r.percent_off, appliesTo: r.applies_to, subscriptionMonths: r.subscription_months,
+      expiresAt: r.expires_at, maxRedemptions: r.max_redemptions, active: r.active, redemptions: r.redemptions, createdAt: r.created_at,
+    };
+  }
+
+  async findCoupon(code: string): Promise<Coupon | null> {
+    const { rows } = await this.db.query<Record<string, any>>(`${PgBillingRepository.COUPON} WHERE c.code = $1`, [code]);
+    return rows[0] ? PgBillingRepository.toCoupon(rows[0]) : null;
+  }
+
+  async couponUsedBy(couponId: string, userId: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(`SELECT 1 FROM billing.coupon_redemptions WHERE coupon_id = $1 AND user_id = $2`, [couponId, userId]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async setStripeCouponId(couponId: string, stripeCouponId: string): Promise<void> {
+    await this.db.query(`UPDATE billing.coupons SET stripe_coupon_id = $2 WHERE id = $1`, [couponId, stripeCouponId]);
+  }
+
+  async stripeCouponIdOf(couponId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ stripe_coupon_id: string | null }>(`SELECT stripe_coupon_id FROM billing.coupons WHERE id = $1`, [couponId]);
+    return rows[0]?.stripe_coupon_id ?? null;
+  }
+
+  async coupons(): Promise<(Coupon & { createdAt: Date })[]> {
+    const { rows } = await this.db.query<Record<string, any>>(`${PgBillingRepository.COUPON} ORDER BY c.active DESC, c.created_at DESC`);
+    return rows.map(PgBillingRepository.toCoupon);
+  }
+
+  async createCoupon(c: Omit<Coupon, 'id' | 'redemptions' | 'active'>, adminId: string): Promise<string | null> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        `INSERT INTO billing.coupons (code, percent_off, applies_to, subscription_months, expires_at, max_redemptions, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (code) DO NOTHING RETURNING id`,
+        [c.code, c.percentOff, c.appliesTo, c.subscriptionMonths, c.expiresAt, c.maxRedemptions, adminId],
+      );
+      if (!rows[0]) return null;
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata) VALUES ($1, 'billing.coupon_created', 'coupon', $2, $3)`,
+        [adminId, c.code, JSON.stringify({ percentOff: c.percentOff, appliesTo: c.appliesTo, subscriptionMonths: c.subscriptionMonths })],
+      );
+      return rows[0].id;
+    });
+  }
+
+  async updateCoupon(id: string, patch: { active?: boolean; expiresAt?: Date | null; maxRedemptions?: number | null }, adminId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ code: string }>(
+        `UPDATE billing.coupons SET
+            active = CASE WHEN $2 THEN $3 ELSE active END,
+            expires_at = CASE WHEN $4 THEN $5::timestamptz ELSE expires_at END,
+            max_redemptions = CASE WHEN $6 THEN $7::int ELSE max_redemptions END
+          WHERE id = $1 RETURNING code`,
+        [id, patch.active !== undefined, patch.active ?? null, patch.expiresAt !== undefined, patch.expiresAt ?? null,
+         patch.maxRedemptions !== undefined, patch.maxRedemptions ?? null],
+      );
+      if (!rows[0]) return false;
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata) VALUES ($1, 'billing.coupon_updated', 'coupon', $2, $3)`,
+        [adminId, rows[0].code, JSON.stringify(patch)],
+      );
+      return true;
+    });
   }
 
   async attachCheckout(purchaseId: string, checkoutSessionId: string): Promise<void> {
@@ -250,6 +336,10 @@ export class PgBillingRepository extends BillingRepository {
     switch (ev.kind) {
       case 'checkout_completed': {
         await this.customerRow(tx, ev.customerId, ev.userId);
+        if (ev.couponId && /^[0-9a-f-]{36}$/i.test(ev.couponId)) {
+          const owner = await tx.query<{ user_id: string }>(`SELECT user_id FROM billing.customers WHERE stripe_customer_id = $1`, [ev.customerId]);
+          if (owner.rows[0]) await this.redeem(tx, ev.couponId, owner.rows[0].user_id, 'subscription');
+        }
         return;
       }
       case 'subscription': {
@@ -294,11 +384,13 @@ export class PgBillingRepository extends BillingRepository {
           return;
         }
         if (ev.outcome === 'paid' && (p.status === 'pending' || p.status === 'expired')) {
-          await tx.query(
+          const paid = await tx.query<{ user_id: string; coupon_id: string | null }>(
             `UPDATE billing.exam_purchases SET status = 'paid', paid_at = now(), stripe_checkout_session_id = $2,
-                    stripe_payment_intent_id = COALESCE($3, stripe_payment_intent_id) WHERE id = $1`,
+                    stripe_payment_intent_id = COALESCE($3, stripe_payment_intent_id) WHERE id = $1 RETURNING user_id, coupon_id`,
             [ev.purchaseId, ev.checkoutSessionId, ev.paymentIntentId],
           );
+          const bought = paid.rows[0];
+          if (bought?.coupon_id) await this.redeem(tx, bought.coupon_id, bought.user_id, 'exam');
         } else if (ev.outcome === 'pending') {
           await tx.query(`UPDATE billing.exam_purchases SET stripe_payment_intent_id = COALESCE($2, stripe_payment_intent_id) WHERE id = $1`, [ev.purchaseId, ev.paymentIntentId]);
         } else if ((ev.outcome === 'failed' || ev.outcome === 'expired') && p.status === 'pending') {

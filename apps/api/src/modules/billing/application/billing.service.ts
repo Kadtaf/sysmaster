@@ -2,8 +2,9 @@ import { BadRequestException, ConflictException, HttpException, HttpStatus, Inje
 import {
   ONLINE_SEAT_MAX, SEAT_PLAN_BY_KIND,
   type BillingCatalogDto, type BillingStatusDto, type BuySeatsInput, type CheckoutInput, type ExtendLicenceInput, type LicenceOfferDto,
-  type RedirectDto, type SeatOfferDto,
+  type RedirectDto, type SeatOfferDto, type AdminCouponDto, type CouponCheckDto, type CouponCreateInput, type CouponUpdateInput, type CouponUse,
 } from '@sysmaster/contracts';
+import { couponBlocker, discounted, normalizeCode, stripeCouponId, type Coupon } from '../domain/coupons';
 import { aiDailyCap, aiQuestionsPerDay, certificationDiscountPct, checkoutBlocker, effectivePlan, examPaymentRequired, examPrice } from '../domain/billing';
 import { webUrl } from '../../../shared/web/web-url';
 import { proratedSeatPrice, remainingDays, renewedEnd, seatAmount, seatPurchaseBlocker, type SeatAction } from '../domain/seats';
@@ -166,6 +167,7 @@ export class BillingService {
     const blocker = checkoutBlocker({ enabled: this.gateway.enabled, priceId, open: await this.repo.subscriptions(userId) });
     if (blocker) throw this.gateway.enabled ? new ConflictException(blocker) : new ServiceUnavailableException(blocker);
     await this.refuseIfErasing(userId);
+    const coupon = input.couponCode ? await this.usableCoupon(userId, input.couponCode, 'subscription') : null;
     const customerId = await this.customerFor(userId);
     const base = webUrl();
     const url = await this.gateway.createCheckout({
@@ -174,6 +176,7 @@ export class BillingService {
       userId,
       successUrl: `${base}/abonnement?paiement=ok`,
       cancelUrl: `${base}/tarifs?paiement=annule`,
+      ...(coupon ? { coupon: { id: coupon.id, stripeCouponId: await this.stripeCoupon(coupon) } } : {}),
     });
     return { url };
   }
@@ -216,20 +219,29 @@ export class BillingService {
     return { enabled: true, discountPct: certificationDiscountPct(await this.repo.features(plan)), credits };
   }
 
-  async purchaseExam(userId: string, exam: { code: string; title: string; listPriceCents: number }): Promise<RedirectDto> {
+  async purchaseExam(userId: string, exam: { code: string; title: string; listPriceCents: number }, couponCode?: string): Promise<RedirectDto> {
     if (!this.gateway.enabled) throw new ServiceUnavailableException('Le paiement en ligne n’est pas encore ouvert : l’examen est accessible sans paiement.');
     const offer = await this.examOffer(userId, exam.listPriceCents);
     if (!offer.required) throw new ConflictException('Cet examen est gratuit : aucun paiement nécessaire.');
     await this.refuseIfErasing(userId);
     if (await this.repo.hasUnusedExamPurchase(userId, exam.code)) throw new ConflictException('Vous avez déjà payé une tentative pour cet examen : vous pouvez le commencer.');
-    const customerId = await this.customerFor(userId);
-    const purchaseId = await this.repo.createExamPurchase({
-      userId, code: exam.code, listPriceCents: exam.listPriceCents, discountPct: offer.discountPct, amountCents: offer.amountCents, currency: 'EUR',
-    });
+    const coupon = couponCode ? await this.usableCoupon(userId, couponCode, 'exam') : null;
+    // Le code promo s'ajoute à la remise de l'offre. À 100 % : examen offert, sans passer par Stripe.
+    const amountCents = coupon ? discounted(offer.amountCents, coupon.percentOff) : offer.amountCents;
     const base = webUrl();
     const page = `${base}/certifications/${encodeURIComponent(exam.code)}`;
+    const purchase = {
+      userId, code: exam.code, listPriceCents: exam.listPriceCents, discountPct: offer.discountPct, amountCents, currency: 'EUR',
+      couponId: coupon?.id ?? null, couponPct: coupon?.percentOff ?? 0,
+    };
+    if (amountCents === 0) {
+      await this.repo.createExamPurchase({ ...purchase, free: true });
+      return { url: `${page}?paiement=offert` };
+    }
+    const customerId = await this.customerFor(userId);
+    const purchaseId = await this.repo.createExamPurchase(purchase);
     const { url, sessionId } = await this.gateway.createExamCheckout({
-      customerId, userId, purchaseId, name: `Examen de certification ${exam.title}`, amountCents: offer.amountCents, currency: 'EUR',
+      customerId, userId, purchaseId, name: `Examen de certification ${exam.title}`, amountCents, currency: 'EUR',
       successUrl: `${page}?paiement=ok`, cancelUrl: `${page}?paiement=annule`,
     });
     await this.repo.attachCheckout(purchaseId, sessionId);
@@ -293,6 +305,58 @@ export class BillingService {
       }
     }
     return left;
+  }
+
+  /** Vérifie un code promo pour cette personne et cet usage (sans le consommer). */
+  async checkCoupon(userId: string, rawCode: string, use: CouponUse): Promise<CouponCheckDto> {
+    if (!this.gateway.enabled) throw new ServiceUnavailableException('Le paiement en ligne n’est pas encore ouvert.');
+    const c = await this.usableCoupon(userId, rawCode, use);
+    return { code: c.code, percentOff: c.percentOff, appliesTo: c.appliesTo, subscriptionMonths: c.subscriptionMonths };
+  }
+
+  private async usableCoupon(userId: string, rawCode: string, use: CouponUse, now = new Date()): Promise<Coupon> {
+    const code = normalizeCode(rawCode);
+    const coupon = code ? await this.repo.findCoupon(code) : null;
+    const blocker = couponBlocker(coupon, use, { now, alreadyUsed: coupon ? await this.repo.couponUsedBy(coupon.id, userId) : false });
+    if (blocker) throw new ConflictException(blocker);
+    return coupon!;
+  }
+
+  /** Remise Stripe du code, créée au premier usage pour un abonnement. */
+  private async stripeCoupon(c: Coupon): Promise<string> {
+    const known = await this.repo.stripeCouponIdOf(c.id);
+    if (known) return known;
+    const id = stripeCouponId(c.code);
+    await this.gateway.ensureCoupon({ stripeCouponId: id, code: c.code, percentOff: c.percentOff, months: c.subscriptionMonths });
+    await this.repo.setStripeCouponId(c.id, id);
+    return id;
+  }
+
+  async coupons(): Promise<AdminCouponDto[]> {
+    return (await this.repo.coupons()).map((c) => ({
+      id: c.id, code: c.code, percentOff: c.percentOff, appliesTo: c.appliesTo, subscriptionMonths: c.subscriptionMonths,
+      active: c.active, expiresAt: c.expiresAt?.toISOString() ?? null, maxRedemptions: c.maxRedemptions, redemptions: c.redemptions,
+      createdAt: c.createdAt.toISOString(),
+    }));
+  }
+
+  async createCoupon(input: CouponCreateInput, adminId: string): Promise<AdminCouponDto> {
+    const id = await this.repo.createCoupon({
+      code: input.code, percentOff: input.percentOff, appliesTo: [...new Set(input.appliesTo)], subscriptionMonths: input.subscriptionMonths,
+      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null, maxRedemptions: input.maxRedemptions,
+    }, adminId);
+    if (!id) throw new ConflictException('Ce code existe déjà.');
+    return (await this.coupons()).find((c) => c.id === id)!;
+  }
+
+  async updateCoupon(id: string, input: CouponUpdateInput, adminId: string): Promise<AdminCouponDto> {
+    const patch = {
+      ...(input.active !== undefined ? { active: input.active } : {}),
+      ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null } : {}),
+      ...(input.maxRedemptions !== undefined ? { maxRedemptions: input.maxRedemptions } : {}),
+    };
+    if (!(await this.repo.updateCoupon(id, patch, adminId))) throw new NotFoundException('Code promo introuvable.');
+    return (await this.coupons()).find((c) => c.id === id)!;
   }
 
   private async refuseIfErasing(userId: string) {

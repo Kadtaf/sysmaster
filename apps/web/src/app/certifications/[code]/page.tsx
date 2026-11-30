@@ -78,6 +78,11 @@ export default async function CertificationPage({ params, searchParams }: Props)
           Paiement reçu, merci. Votre tentative est disponible dès que Stripe la confirme, en général en quelques secondes : rechargez la page si le bouton « Commencer » n’apparaît pas encore.
         </p>
       )}
+      {paiement === 'offert' && (
+        <p role="status" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-100">
+          Examen offert grâce à votre code promo : votre tentative est disponible, commencez quand vous voulez.
+        </p>
+      )}
       {paiement === 'annule' && <p role="status" className="rounded-md border p-3 text-sm">Paiement annulé : rien n’a été débité.</p>}
 
       {!c.exam.available ? (
