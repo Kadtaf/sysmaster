@@ -44,6 +44,15 @@ describeDb('API (e2e, PostgreSQL)', () => {
     expect(sans).toEqual(await search('journaux événements'));
   });
 
+  it('la liste rend 50 fiches par défaut, 100 au plus avec limit', async () => {
+    const list = async (query: Record<string, string>) =>
+      (await request(app.getHttpServer()).get('/api/v1/kb/commands').query(query).expect(200)).body.length;
+    expect(await list({})).toBe(50);
+    expect(await list({ limit: '5' })).toBe(5);
+    expect(await list({ limit: '500' })).toBe(100);
+    expect(await list({ limit: 'abc' })).toBe(50);
+  });
+
   it('GET /kb/commands/linux-rm-rf applique la règle P-2', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/kb/commands/linux-rm-rf').expect(200);
     expect(res.body).toMatchObject({ riskLevel: 'critical', maskedUntilRisksRead: true, copyAllowed: false });
