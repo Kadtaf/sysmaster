@@ -51,7 +51,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 - ✅ Décisions documentées (ADR-012 à 014) : recherche PostgreSQL rendue insensible aux accents (OpenSearch reporté à des seuils mesurables), NATS avec le service IA en Phase 3, pas de BFF GraphQL avant l'application mobile.
 - Maquettes UX/UI complètes (Figma) et design system documenté.
 - ✅ CD vers l'environnement de test (images GHCR versionnées par commit, chart Helm, migrations avant déploiement, annulation automatique, test de fumée) ; observabilité de base (journaux JSON, identifiant de requête, métriques Prometheus, alertes). ⏳ Cluster de test à fournir (voir docs/08 §7) ; traces OpenTelemetry en Phase 3.
-- 🟡 **Contenu** : parcours « Administrateur Linux » (ligne de commande, systemd, réseau, stockage) et « Technicien informatique » (fondamentaux, réseau, disques et démarrage) complets, soit 24 leçons ; 66 fiches commandes sur les 150 visées. Le contenu initial est rédigé dans `db/content/` (seed généré), puis il évolue dans le back-office avec relecture.
+- 🟡 **Contenu** : parcours « Administrateur Linux » (ligne de commande, systemd, réseau, stockage) et « Technicien informatique » (fondamentaux, réseau, disques et démarrage) complets, soit 24 leçons ; 84 fiches commandes sur les 150 visées. Le contenu initial est rédigé dans `db/content/` (seed généré), puis il évolue dans le back-office avec relecture.
 - ✅ Guides utilisateur et administrateur v1.
 
 ## Phase 3 — Assistant IA multi-agents et RAG

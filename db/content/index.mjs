@@ -4,9 +4,11 @@
 import commandsLinux from './commands-linux.mjs';
 import commandsLinux2 from './commands-linux-2.mjs';
 import commandsLinux3 from './commands-linux-3.mjs';
+import commandsLinux4 from './commands-linux-4.mjs';
 import commandsWindows from './commands-windows.mjs';
 import commandsWindows2 from './commands-windows-2.mjs';
 import commandsWindows3 from './commands-windows-3.mjs';
+import commandsWindows4 from './commands-windows-4.mjs';
 import coursesLinux from './courses-linux.mjs';
 import coursesWindows from './courses-windows.mjs';
 
@@ -20,7 +22,16 @@ export const skills = [
   { code: 'windows.disk', name: 'Disques et système de fichiers Windows', platform: 'windows' },
 ];
 
-export const commands = [...commandsLinux, ...commandsLinux2, ...commandsLinux3, ...commandsWindows, ...commandsWindows2, ...commandsWindows3];
+export const commands = [
+  ...commandsLinux,
+  ...commandsLinux2,
+  ...commandsLinux3,
+  ...commandsLinux4,
+  ...commandsWindows,
+  ...commandsWindows2,
+  ...commandsWindows3,
+  ...commandsWindows4,
+];
 export const courses = [...coursesLinux, ...coursesWindows];
 
 /** Ordre complet de chaque parcours (cours existants compris). */
