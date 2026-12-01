@@ -10,6 +10,11 @@ export const PLATFORMS = [
 ] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
+/** Plateformes couvertes par la base de fiches commandes (filtre de recherche du site et de l'application). */
+export const COMMAND_PLATFORMS = ['linux', 'windows', 'docker', 'kubernetes', 'postgresql'] as const satisfies readonly Platform[];
+/** Nombre maximal de fiches renvoyées par une recherche (GET /kb/commands). */
+export const COMMAND_SEARCH_LIMIT = 50;
+
 export const RISK_LEVELS = ['none', 'low', 'medium', 'high', 'critical'] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 

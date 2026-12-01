@@ -1,4 +1,4 @@
-import type { CommandSummary } from '@sysmaster/contracts';
+import { COMMAND_PLATFORMS, COMMAND_SEARCH_LIMIT, type CommandSummary } from '@sysmaster/contracts';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
@@ -7,11 +7,7 @@ import { platformLabel, riskLabel } from '../../lib/labels';
 import { useTheme } from '../../lib/theme';
 import { useApi } from '../../lib/use-api';
 
-const PLATFORMS = [
-  { value: '', label: 'Toutes' },
-  { value: 'linux', label: 'Linux' },
-  { value: 'windows', label: 'Windows' },
-] as const;
+const PLATFORMS = [{ value: '', label: 'Toutes' }, ...COMMAND_PLATFORMS.map((p) => ({ value: p, label: platformLabel[p] }))];
 
 export default function Commands() {
   const t = useTheme();
@@ -56,6 +52,9 @@ export default function Commands() {
       {q.loading && !q.data && <Loading />}
       {q.error && <ErrorView error={q.error} onRetry={q.reload} />}
       {q.data && q.data.length === 0 && <Body muted>Aucune fiche ne correspond.</Body>}
+      {q.data?.length === COMMAND_SEARCH_LIMIT && (
+        <Body muted>Seules les {COMMAND_SEARCH_LIMIT} fiches les plus pertinentes sont affichées : précisez la recherche ou choisissez une plateforme.</Body>
+      )}
       {q.data?.map((c) => (
         <Card key={c.slug} onPress={() => router.navigate(`/commandes/${c.slug}`)} label={`${c.name}, ${riskLabel[c.riskLevel]}`} hint={c.summary}>
           <Body style={{ fontWeight: '700', fontFamily: 'monospace' }}>{c.name}</Body>
