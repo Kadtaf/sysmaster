@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { CommandDetail, CommandSummary } from '@sysmaster/contracts';
+import { COMMAND_SEARCH_LIMIT, type CommandDetail, type CommandSummary } from '@sysmaster/contracts';
 import { copyAllowed, maskedUntilRisksRead } from '../domain/risk-policy';
 import { CommandReadRepository } from './ports';
 
@@ -8,7 +8,7 @@ export class SearchCommandsQuery {
   constructor(
     readonly q?: string,
     readonly platform?: string,
-    readonly limit = 50,
+    readonly limit = COMMAND_SEARCH_LIMIT,
   ) {}
 }
 
