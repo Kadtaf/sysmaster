@@ -15,6 +15,7 @@ import commandsWindows5 from './commands-windows-5.mjs';
 import commandsWindows6 from './commands-windows-6.mjs';
 import commandsDocker from './commands-docker.mjs';
 import commandsLot7 from './commands-lot-7.mjs';
+import commandsLot8 from './commands-lot-8.mjs';
 import coursesLinux from './courses-linux.mjs';
 import coursesWindows from './courses-windows.mjs';
 
@@ -43,6 +44,7 @@ export const commands = [
   ...commandsWindows6,
   ...commandsDocker,
   ...commandsLot7,
+  ...commandsLot8,
 ];
 export const courses = [...coursesLinux, ...coursesWindows];
 
