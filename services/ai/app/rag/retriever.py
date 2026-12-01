@@ -14,6 +14,7 @@ import httpx
 
 from app.rag.index import DocsIndex
 from app.rag.text import STOPWORDS
+from app.tracing import trace_headers
 
 log = logging.getLogger("sysmaster.ai.retriever")
 
@@ -63,12 +64,12 @@ class CoreApiRetriever:
         params = {"q": query}
         if platform:
             params["platform"] = platform
-        res = await self.client.get(f"{self.base_url}/kb/commands", params=params)
+        res = await self.client.get(f"{self.base_url}/kb/commands", params=params, headers=trace_headers())
         res.raise_for_status()
         hits = res.json()[:limit]
         docs: list[Document] = []
         for i, hit in enumerate(hits, start=1):
-            detail = await self.client.get(f"{self.base_url}/kb/commands/{hit['slug']}")
+            detail = await self.client.get(f"{self.base_url}/kb/commands/{hit['slug']}", headers=trace_headers())
             if detail.status_code != 200:
                 continue
             c = detail.json()

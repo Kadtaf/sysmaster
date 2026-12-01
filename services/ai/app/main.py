@@ -17,9 +17,14 @@ from app.orchestrator import ask, ask_stream
 from app.quiz import generate as generate_quiz
 from app.rag.retriever import CompositeRetriever, CoreApiRetriever, OfficialDocsRetriever, Retriever
 from app.schemas import AskRequest, AskResponse, ExtractRequest, ExtractResponse, LabRequest, LabResponse, QuizRequest, QuizResponse
+from app.tracing import TracingLlm, setup_tracing
 
 logging.basicConfig(level=logging.INFO, format='{"level":"%(levelname)s","logger":"%(name)s","message":"%(message)s"}')
 log = logging.getLogger("sysmaster.ai")
+
+
+# Avant la création de l'application : FastAPI lit le fournisseur de traces global.
+tracer_provider = setup_tracing()
 
 
 @asynccontextmanager
@@ -27,17 +32,30 @@ async def lifespan(_: FastAPI):
     # Charge le modèle de plongement au démarrage plutôt qu'à la première question (plusieurs secondes).
     if docs_index() is not None:
         log.info("index de documentation officielle activé (%s)", settings().qdrant_collection)
+    if tracer_provider is not None:
+        log.info("traces OpenTelemetry activées")
     yield
+    if tracer_provider is not None:
+        # Envoie les derniers spans au collecteur avant l'arrêt.
+        tracer_provider.shutdown()
 
 
-app = FastAPI(title="SysMaster AI", version="0.1.0", docs_url="/docs", lifespan=lifespan)
+app = FastAPI(
+    title="SysMaster AI",
+    version="0.1.0",
+    docs_url="/docs",
+    lifespan=lifespan,
+    # Traces seulement : les métriques passent par Prometheus côté API, et les journaux d'exceptions
+    # de FastAPI peuvent contenir les valeurs reçues (questions des apprenants).
+    telemetry={"metrics": False, "logs": False, "exclude": lambda scope: scope.get("path") == "/health"},
+)
 
 
 def get_llm(cfg: Settings = Depends(settings)) -> Llm:
     # Le masquage s'applique aussi au modèle factice : les tests voient ce que verrait Claude.
     if cfg.ai_llm == "claude":
-        return RedactingLlm(ClaudeLlm(cfg.ai_model, cfg.ai_effort, cfg.ai_max_tokens))
-    return RedactingLlm(FakeLlm())
+        return TracingLlm(RedactingLlm(ClaudeLlm(cfg.ai_model, cfg.ai_effort, cfg.ai_max_tokens)))
+    return TracingLlm(RedactingLlm(FakeLlm()))
 
 
 def get_retriever(cfg: Settings = Depends(settings)) -> Retriever:

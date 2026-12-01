@@ -39,6 +39,7 @@ spec:
             - { name: API_PORT, value: {{ .Values.api.port | quote }} }
             - { name: METRICS_PORT, value: {{ .Values.api.metricsPort | quote }} }
             - { name: LOG_FORMAT, value: {{ .Values.api.logFormat | quote }} }
+            {{- include "sysmaster.tracingEnv" (dict "root" . "service" "sysmaster-api") | nindent 12 }}
             - { name: OUTBOX_RELAY_INTERVAL_MS, value: {{ .Values.api.outboxRelayIntervalMs | quote }} }
             - { name: CORS_ORIGINS, value: {{ .Values.publicUrl | quote }} }
             # Un saut : l'ingress. Sert de clé à la limitation de débit par adresse IP.

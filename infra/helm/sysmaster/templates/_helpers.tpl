@@ -39,3 +39,19 @@ securityContext:
 - name: DATABASE_URL
   valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: DATABASE_URL } }
 {{- end -}}
+
+{{/*
+Traces OpenTelemetry (facultatives) : rien n'est ajouté tant que tracing.otlpEndpoint est vide.
+Appel : include "sysmaster.tracingEnv" (dict "root" . "service" "sysmaster-api")
+*/}}
+{{- define "sysmaster.tracingEnv" -}}
+{{- with .root.Values.tracing }}
+{{- if .otlpEndpoint }}
+- { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .otlpEndpoint | quote }} }
+- { name: OTEL_SERVICE_NAME, value: {{ $.service | quote }} }
+- { name: OTEL_TRACES_SAMPLER, value: parentbased_traceidratio }
+- { name: OTEL_TRACES_SAMPLER_ARG, value: {{ .sampleRatio | default "0.1" | quote }} }
+- { name: APP_ENV, value: {{ .environment | default "production" | quote }} }
+{{- end }}
+{{- end }}
+{{- end -}}

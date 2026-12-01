@@ -351,8 +351,10 @@ Sans `STAGING_KUBECONFIG`, la CD publie les images et s'arrête là, avec une no
 **Surveiller** (métriques et alertes : voir [04 §10](04-specifications-techniques.md)) :
 
 - `SysmasterOutboxLettreMorte` : suivre « Rejouer une lettre morte » (§4) ;
-- `SysmasterApiErreurs5xx` : chercher les lignes `"level":"error"` du contexte `HTTP`, puis suivre le `requestId` ;
+- `SysmasterApiErreurs5xx` : chercher les lignes `"level":"error"` du contexte `HTTP`, puis suivre le `requestId` (et le `traceId` si les traces sont activées) ;
 - `SysmasterApiIndisponible` : `kubectl -n sysmaster-staging describe pod -l app.kubernetes.io/component=api`. Une sonde ready en échec signifie presque toujours que la base est injoignable.
+
+**Traces OpenTelemetry** (facultatives) : renseignez `tracing.otlpEndpoint` dans les valeurs Helm avec l'adresse OTLP/HTTP d'un collecteur déjà installé dans le cluster (Grafana Alloy, OpenTelemetry Collector, Tempo ou Jaeger, port 4318 en général). L'API et le service IA y envoient alors leurs traces, reliées entre elles : une question à l'assistant montre la requête du navigateur, les lectures en base, l'appel au service IA, la recherche de fiches et l'appel au modèle avec ses jetons. `tracing.sampleRatio` (0,1 par défaut) fixe la part des requêtes tracées ; montez-le à `"1"` le temps d'un diagnostic. Les sondes de santé et `/metrics` ne sont jamais tracés. En local, `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` suffit (voir `.env.example`). Sans cette variable, rien n'est chargé ni envoyé. Ce que les traces contiennent, et surtout ce qu'elles ne contiennent pas (texte des questions, paramètres d'URL), est décrit dans [04 §10](04-specifications-techniques.md) ; un collecteur hors de l'Union européenne serait un transfert de données à déclarer.
 
 ## 8. RGPD
 
@@ -371,4 +373,4 @@ Ces sujets sont prévus dans la [feuille de route](05-feuille-de-route.md) :
 
 - invitation par domaine et SSO par organisation ;
 - application mobile : binaires signés et publication sur les stores (comptes Apple et Google à fournir, voir le README) ;
-- production (promotion manuelle des images testées, déploiement progressif) et traces OpenTelemetry.
+- production (promotion manuelle des images testées, déploiement progressif).
