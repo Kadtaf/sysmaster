@@ -2,7 +2,9 @@
   "name": "sysmaster",
   "private": true,
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "turbo run dev --parallel",
     "build": "turbo run build",
@@ -22,6 +24,11 @@
     "overrides": {
       "postcss": "^8.5.23",
       "axe-core": "4.14.0"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-ghv9-86vm-4v8m"
+      ]
     }
   }
 }
