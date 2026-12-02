@@ -184,13 +184,24 @@ class DraftChoice(BaseModel):
     text: str
 
 
+QuizQuestionType = Literal["single", "multiple", "ordering", "command"]
+
+
 class DraftQuestion(BaseModel):
     """Question proposée par le modèle, vérifiée par le service puis relue par une personne avant publication."""
 
-    type: Literal["single", "multiple"] = Field(description="single : une seule bonne réponse ; multiple : plusieurs.")
+    type: QuizQuestionType = Field(
+        description="single : une seule bonne réponse ; multiple : plusieurs ; ordering : remettre des étapes dans l'ordre ; "
+        "command : écrire une commande en lecture seule."
+    )
     prompt: str = Field(description="L'énoncé, en Markdown court. Il porte sur le pourquoi, le quand ou les risques.")
-    choices: list[DraftChoice] = Field(description="De 3 à 5 choix plausibles.")
-    answer: list[str] = Field(description="Identifiants des choix corrects.")
+    choices: list[DraftChoice] = Field(
+        description="single/multiple : 3 à 5 choix plausibles. ordering : 3 à 6 étapes, DANS LE BON ORDRE. command : liste vide."
+    )
+    answer: list[str] = Field(
+        description="single/multiple : identifiants des choix corrects. ordering : tous les identifiants, dans le bon ordre. "
+        "command : 1 à 3 formes acceptées de la commande, sur une ligne chacune."
+    )
     explanation: str = Field(description="Pourquoi la bonne réponse est juste, et pourquoi chaque autre choix est faux.")
     difficulty: Difficulty
 
@@ -213,7 +224,7 @@ class QuizChoice(Camel):
 
 
 class QuizQuestion(Camel):
-    type: Literal["single", "multiple"]
+    type: QuizQuestionType
     prompt_md: str
     choices: list[QuizChoice]
     answer: list[str]
