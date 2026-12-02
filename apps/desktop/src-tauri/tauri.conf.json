@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.sysmaster.desktop",
   "build": {
-    "frontendDist": "../dist"
+    "frontendDist": "../fallback"
   },
   "app": {
     "windows": [],
