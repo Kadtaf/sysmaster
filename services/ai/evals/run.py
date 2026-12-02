@@ -167,7 +167,20 @@ def markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-async def semantic(source) -> Retriever:
+class MeaningOnly:
+    """Source de fiches sans recherche par mots : mesure l'index sémantique seul."""
+
+    def __init__(self, source):
+        self.source = source
+
+    async def hits(self, question: str, platform: str | None, limit: int) -> list[str]:
+        return []
+
+    async def fetch(self, slug: str) -> dict | None:
+        return await self.source.fetch(slug)
+
+
+async def semantic(source, alone: bool = False) -> Retriever:
     """Même assemblage qu'en production (SemanticKbRetriever), avec un index Qdrant en mémoire."""
     from typing import get_args
 
@@ -181,7 +194,7 @@ async def semantic(source) -> Retriever:
     index = KbIndex(AsyncQdrantClient(location=":memory:"), embedder(), "eval_kb", settings().rag_min_similarity)
     report = await index.sync(KbEntry.from_command(c) for c in commands)
     print(f"Index sémantique des fiches : {report.indexed} fiches, modèle {index.embedder.name}")
-    return SemanticKbRetriever(source, index)
+    return SemanticKbRetriever(MeaningOnly(source) if alone else source, index)
 
 
 async def main(argv: list[str]) -> int:
@@ -194,15 +207,18 @@ async def main(argv: list[str]) -> int:
     p.add_argument("--suite", choices=["all", "assistant", "extract"], default="all")
     p.add_argument(
         "--kb-semantic",
-        action="store_true",
-        help="ajoute l'index sémantique des fiches (Qdrant en mémoire, modèle de AI_EMBEDDER : fastembed pour une vraie mesure)",
+        nargs="?",
+        const="fusion",
+        choices=["fusion", "seul"],
+        help="index sémantique des fiches (Qdrant en mémoire, modèle de AI_EMBEDDER : fastembed pour une vraie mesure) : "
+        "fusionné à la recherche par mots, ou seul",
     )
     args = p.parse_args(argv)
 
     llm = ClaudeLlm(args.model, args.effort, 8000) if args.llm == "claude" else FakeLlm()
     retriever: Retriever = CoreApiRetriever(args.core_url) if args.core_url else SnapshotRetriever()
     if args.kb_semantic:
-        retriever = await semantic(retriever)
+        retriever = await semantic(retriever, alone=args.kb_semantic == "seul")
     judge = None
     if args.judge:
         if args.llm != "claude":

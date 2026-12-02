@@ -123,12 +123,15 @@ jobs:
         with:
           path: .models
           key: embed-paraphrase-multilingual-MiniLM-L12-v2
-      # Mesure seulement, sans bloquer la PR : l'index sémantique n'est actif qu'avec Qdrant.
+      # Mesure seulement, sans bloquer la PR : l'index sémantique est désactivé par défaut (KB_SEMANTIC).
       # Le résultat (taux de fiches retrouvées) est dans le résumé du job.
       - name: Évaluation avec l'index sémantique
         run: |
-          uv run python -m evals.run --llm fake --suite assistant --kb-semantic | tee eval.md || true
-          cat eval.md >> "$GITHUB_STEP_SUMMARY"
+          for mode in fusion seul; do
+            echo "## Index sémantique : $mode" >> "$GITHUB_STEP_SUMMARY"
+            uv run python -m evals.run --llm fake --suite assistant --kb-semantic "$mode" | tee eval.md || true
+            cat eval.md >> "$GITHUB_STEP_SUMMARY"
+          done
 
   helm:
     name: Chart Helm
