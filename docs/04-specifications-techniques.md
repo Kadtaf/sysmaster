@@ -158,7 +158,7 @@ Préfixe `/api/v1`. Documentation OpenAPI générée sur `/api/docs`. Authentifi
 | GET | `/assistant/conversations/:id` | Questions et réponses d'une de mes conversations |
 | PUT | `/assistant/messages/:id/feedback` | `{ rating: 1 \| -1, comment? }` (204) : alimente l'évaluation continue |
 
-Le service IA (`services/ai`, interne) lit les profils d'agents publiés sur `GET /ai/profiles` (interne, en-tête `x-ai-token`, hors documentation publique) et expose `GET /health`, `POST /v1/ask` et `POST /v1/ask/stream` (en-tête `x-ai-token`) ; voir [son README](../services/ai/README.md).
+Le service IA (`services/ai`, interne) lit les profils d'agents publiés sur `GET /ai/profiles` (interne, en-tête `x-ai-token`, hors documentation publique : consignes, version, `tools`, `docSources`, `modelTier`) et fait classer les causes d'une panne par `POST /ai/deduction` (`{ platform?, text }` → `{ symptoms, confidence, hypotheses }`, trois au plus, repérage par synonymes, aucune session enregistrée) et expose `GET /health`, `POST /v1/ask` et `POST /v1/ask/stream` (en-tête `x-ai-token`) ; voir [son README](../services/ai/README.md).
 
 Exemple de réponse `POST /diagnostic/analyze` :
 

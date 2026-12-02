@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # Réponses pédagogiques courtes : « medium » suffit ; à mesurer avant de monter.
     ai_effort: str = "medium"
     ai_max_tokens: int = 8000
+    # Gammes de modèle des profils (back-office, « Gamme de modèle ») : vide = AI_MODEL. Le diagnosticien
+    # est en gamme « large » : AI_MODEL_LARGE lui donne un modèle plus puissant, à mesurer avant (coût).
+    ai_model_small: str = ""
+    ai_model_large: str = ""
     # API cœur, interrogée pour la base de connaissances (le service IA ne lit pas la base directement).
     core_api_url: str = "http://localhost:4000/api/v1"
     # Jeton partagé avec l'API cœur : le service n'est pas exposé publiquement.
@@ -89,6 +93,14 @@ def kb_index():
     if not cfg.qdrant_url or not cfg.kb_semantic:
         return None
     return KbIndex(AsyncQdrantClient(url=cfg.qdrant_url), embedder(), cfg.kb_collection, cfg.rag_min_similarity)
+
+
+@lru_cache
+def deduction_tool():
+    from app.agents.deduction import DeductionTool
+
+    cfg = settings()
+    return DeductionTool(cfg.core_api_url, cfg.ai_service_token)
 
 
 @lru_cache

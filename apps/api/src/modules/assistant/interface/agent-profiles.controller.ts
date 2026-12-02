@@ -1,14 +1,18 @@
-import { timingSafeEqual } from 'node:crypto';
-import { Controller, Get, Headers, UnauthorizedException } from '@nestjs/common';
+import { Controller, Get, Headers } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Database } from '../../../shared/database.module';
 import { Public } from '../../iam/interface/auth.decorators';
-import { DEV_AI_TOKEN } from '../../../shared/security/production-config';
+import { assertServiceToken } from '../../../shared/security/service-token';
+import { toContent } from '../../editorial/infrastructure/agent-profile-kind.adapter';
+import type { AgentModelTier, AgentTool } from '@sysmaster/contracts';
 
 export interface AgentProfileForAi {
   code: string;
   systemPrompt: string;
   version: number;
+  tools: AgentTool[];
+  docSources: string[];
+  modelTier: AgentModelTier;
 }
 
 /**
@@ -19,18 +23,18 @@ export interface AgentProfileForAi {
 @ApiExcludeController()
 @Controller('ai')
 export class AgentProfilesController {
-  private readonly token = Buffer.from(process.env.AI_SERVICE_TOKEN ?? DEV_AI_TOKEN);
-
   constructor(private readonly db: Database) {}
 
   @Public()
   @Get('profiles')
   async list(@Headers('x-ai-token') given = ''): Promise<AgentProfileForAi[]> {
-    const g = Buffer.from(given);
-    if (g.length !== this.token.length || !timingSafeEqual(g, this.token)) throw new UnauthorizedException('Jeton de service invalide');
-    const { rows } = await this.db.query<{ code: string; system_prompt: string; version: number }>(
-      `SELECT code, system_prompt, version FROM ai.agent_profiles WHERE enabled ORDER BY code`,
+    assertServiceToken(given);
+    const { rows } = await this.db.query<Record<string, any>>(
+      `SELECT code, name, mission, system_prompt, enabled, tools, rag_filters, model_tier, version FROM ai.agent_profiles WHERE enabled ORDER BY code`,
     );
-    return rows.map((r) => ({ code: r.code, systemPrompt: r.system_prompt, version: r.version }));
+    return rows.map((r) => {
+      const c = toContent(r);
+      return { code: c.code, systemPrompt: c.systemPrompt, version: r.version, tools: c.tools, docSources: c.docSources, modelTier: c.modelTier };
+    });
   }
 }

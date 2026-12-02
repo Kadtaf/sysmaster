@@ -68,6 +68,9 @@ ai:
   replicas: 2
   llm: claude            # « fake » : réponses factices, sans clé ni coût (démonstration)
   model: claude-opus-5-5
+  # Gammes « small » et « large » des profils d'agents ; vide : même modèle que `model`.
+  modelSmall: ""
+  modelLarge: ""
   effort: medium
   assistantDailyQuota: 30
   timeoutMs: 90000

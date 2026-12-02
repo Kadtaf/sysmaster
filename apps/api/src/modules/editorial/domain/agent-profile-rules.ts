@@ -1,4 +1,4 @@
-import type { AgentProfileContent, ContentIssue } from '@sysmaster/contracts';
+import { OFFICIAL_DOC_SOURCES, type AgentProfileContent, type ContentIssue } from '@sysmaster/contracts';
 
 /**
  * Profils que le service IA sait choisir aujourd'hui (routeur : mission + domaine). Un autre profil
@@ -7,7 +7,7 @@ import type { AgentProfileContent, ContentIssue } from '@sysmaster/contracts';
 export const ROUTED_PROFILES = ['tutor', 'diagnostician', 'windows_expert', 'linux_expert', 'devops_expert', 'network_expert'] as const;
 
 /** Balises qui délimitent le contexte envoyé au modèle : un profil ne doit pas pouvoir les imiter. */
-const DELIMITERS = /<\/?\s*(documents|historique|question|journal|description)\s*>/i;
+const DELIMITERS = /<\/?\s*(documents|historique|question|journal|description|moteur_diagnostic)\s*>/i;
 
 /**
  * Règles de publication d'un profil. Le socle de sécurité (comprendre avant d'exécuter, citations,
@@ -27,6 +27,15 @@ export function agentProfileIssues(c: AgentProfileContent, isNew: boolean): Cont
   }
   if (DELIMITERS.test(c.systemPrompt)) {
     issues.push({ field: 'systemPrompt', message: 'Les consignes ne doivent pas contenir les balises du contexte (<documents>, <question>…).' });
+  }
+  const known = OFFICIAL_DOC_SOURCES.map((s) => s.id) as string[];
+  const unknown = c.docSources.filter((s) => !known.includes(s));
+  if (unknown.length) issues.push({ field: 'docSources', message: `Sources de documentation inconnues : ${unknown.join(', ')}.` });
+  if (c.code === 'tutor' || c.code === 'diagnostician') {
+    if (c.docSources.length) issues.push({ field: 'docSources', message: 'Les sources prioritaires se règlent sur un profil de domaine (windows_expert…), pas sur une mission.' });
+    if (c.tools.length && !c.tools.includes('kb.search') && !c.tools.includes('rag.search')) {
+      issues.push({ field: 'tools', message: 'Une mission sans fiches ni documentation répondrait sans source : gardez au moins l’un des deux.' });
+    }
   }
   return issues;
 }

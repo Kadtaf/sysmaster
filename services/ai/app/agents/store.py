@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 import httpx
 
-from app.agents.profiles import DEFAULTS
+from app.agents.profiles import DEFAULTS, TIERS, TOOLS, ProfileSettings
 
 log = logging.getLogger("sysmaster.ai.profiles")
 
@@ -31,6 +31,7 @@ class ProfileStore:
         self.client = client or httpx.AsyncClient(timeout=3.0)
         self.clock = clock
         self.profiles: dict[str, str] = {}
+        self.settings: dict[str, ProfileSettings] = {}
         self.versions: dict[str, int] = {}
         self.fetched_at: float | None = None
 
@@ -49,8 +50,22 @@ class ProfileStore:
             changed = {r["code"]: r["version"] for r in published} != self.versions
             self.profiles = {r["code"]: r["systemPrompt"].strip() for r in published}
             self.versions = {r["code"]: r["version"] for r in published}
+            self.settings = {r["code"]: _settings(r) for r in published}
             if changed:
                 log.info("profils publiés : %s", ", ".join(f"{c}@v{v}" for c, v in sorted(self.versions.items())) or "aucun")
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as err:
             log.warning("profils indisponibles (%s) : derniers profils connus conservés", type(err).__name__)
         return self.profiles
+
+    async def get_settings(self) -> dict[str, ProfileSettings]:
+        await self.get()
+        return self.settings
+
+
+def _settings(row: dict) -> ProfileSettings:
+    """Outils inconnus ignorés, gamme inconnue ramenée à « standard » : l'API peut avoir un temps d'avance."""
+    return ProfileSettings(
+        tools=frozenset(t for t in row.get("tools") or [] if t in TOOLS),
+        doc_sources=tuple(s for s in row.get("docSources") or [] if isinstance(s, str)),
+        model_tier=row.get("modelTier") if row.get("modelTier") in TIERS else "standard",
+    )

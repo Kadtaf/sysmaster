@@ -8,7 +8,7 @@ from typing import get_args
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.config import Settings, docs_index, kb_index, profile_store, settings
+from app.config import Settings, deduction_tool, docs_index, kb_index, profile_store, settings
 from app.diagnostic.extract import extract
 from app.diagnostic.screenshot import InvalidImageError, describe
 from app.labs import generate as generate_lab
@@ -16,7 +16,7 @@ from app.llm.claude import ClaudeLlm
 from app.llm.fake import FakeLlm
 from app.llm.port import Llm
 from app.llm.redacting import RedactingLlm
-from app.orchestrator import ask, ask_stream
+from app.orchestrator import Tools, ask, ask_stream
 from app.quiz import generate as generate_quiz
 from app.rag.kb_index import KbEntry
 from app.rag.retriever import CompositeRetriever, CoreApiRetriever, OfficialDocsRetriever, Retriever, SemanticKbRetriever
@@ -92,19 +92,36 @@ def get_llm(cfg: Settings = Depends(settings)) -> Llm:
     return TracingLlm(RedactingLlm(FakeLlm()))
 
 
+def get_tiered_llms(cfg: Settings = Depends(settings)) -> dict[str, Llm]:
+    """Modèles des gammes « small » et « large » quand ils diffèrent du modèle par défaut."""
+    if cfg.ai_llm != "claude":
+        return {}
+    tiers = {"small": cfg.ai_model_small, "large": cfg.ai_model_large}
+    return {
+        tier: TracingLlm(RedactingLlm(ClaudeLlm(model, cfg.ai_effort, cfg.ai_max_tokens)))
+        for tier, model in tiers.items()
+        if model and model != cfg.ai_model
+    }
+
+
 def get_retriever(cfg: Settings = Depends(settings)) -> Retriever:
     core = CoreApiRetriever(cfg.core_api_url)
     kb = kb_index()
     fiches: Retriever = SemanticKbRetriever(core, kb) if kb is not None else core
-    parts: list[tuple[Retriever, int]] = [(fiches, cfg.rag_kb_documents)]
+    # Chaque source est ouverte par un outil de profil (back-office) : kb.search, rag.search.
+    parts: list[tuple[Retriever, int, str | None]] = [(fiches, cfg.rag_kb_documents, "kb.search")]
     index = docs_index()
     if index is not None:
-        parts.append((OfficialDocsRetriever(index), cfg.rag_official_documents))
+        parts.append((OfficialDocsRetriever(index), cfg.rag_official_documents, "rag.search"))
     return CompositeRetriever(parts)
 
 
 async def get_profiles() -> dict[str, str]:
     return await profile_store().get()
+
+
+async def get_tools(llms: dict[str, Llm] = Depends(get_tiered_llms)) -> Tools:
+    return Tools(settings=await profile_store().get_settings(), deduction=deduction_tool(), llms=llms)
 
 
 def require_token(x_ai_token: str = Header(default=""), cfg: Settings = Depends(settings)) -> None:
@@ -129,8 +146,9 @@ async def ask_endpoint(
     llm: Llm = Depends(get_llm),
     retriever: Retriever = Depends(get_retriever),
     profiles: dict[str, str] = Depends(get_profiles),
+    tools: Tools = Depends(get_tools),
 ) -> AskResponse:
-    res = await ask(req, llm, retriever, profiles)
+    res = await ask(req, llm, retriever, profiles, tools)
     log.info(
         "ask agent=%s domain=%s outcome=%s latency_ms=%s sources=%s",
         res.agent,
@@ -152,12 +170,13 @@ async def ask_stream_endpoint(
     llm: Llm = Depends(get_llm),
     retriever: Retriever = Depends(get_retriever),
     profiles: dict[str, str] = Depends(get_profiles),
+    tools: Tools = Depends(get_tools),
 ) -> StreamingResponse:
     """Server-Sent Events : meta, delta…, puis answer (même contenu que /v1/ask) ou error."""
 
     async def events():
         try:
-            async for event, data in ask_stream(req, llm, retriever, profiles):
+            async for event, data in ask_stream(req, llm, retriever, profiles, tools):
                 if event == "answer":
                     log.info(
                         "ask(stream) agent=%s domain=%s outcome=%s latency_ms=%s",

@@ -124,6 +124,12 @@ export interface ScreenshotReadingDto {
   remainingToday: number;
 }
 
+/** Outil « deduction.rank » du service IA (POST /ai/deduction, interne). */
+export const AiDeductionRequestSchema = z.object({
+  platform: z.enum(PLATFORMS).nullable().default(null),
+  text: z.string().trim().min(1).max(5000),
+});
+
 export interface AnalyzeResponse {
   sessionId: string | null;
   detectedSymptoms: { code: string; label: string }[];
@@ -422,6 +428,30 @@ export const CauseContentSchema = z.object({
 export type CauseContent = z.infer<typeof CauseContentSchema>;
 
 /**
+ * Outils de l'assistant (docs/01 §8) :
+ * - kb.search : fiches commandes SysMaster (pédagogie relue, risques) ;
+ * - rag.search : documentation officielle (Microsoft Learn, Ubuntu, Docker…) ;
+ * - deduction.rank : moteur de diagnostic, qui classe les causes probables d'une panne décrite.
+ */
+export const AGENT_TOOLS = ['kb.search', 'rag.search', 'deduction.rank'] as const;
+export type AgentTool = (typeof AGENT_TOOLS)[number];
+export const AGENT_TOOL_LABELS: Record<AgentTool, string> = {
+  'kb.search': 'Fiches commandes SysMaster',
+  'rag.search': 'Documentation officielle',
+  'deduction.rank': 'Moteur de diagnostic (causes probables classées)',
+};
+export const AGENT_MODEL_TIERS = ['small', 'standard', 'large'] as const;
+export type AgentModelTier = (typeof AGENT_MODEL_TIERS)[number];
+/** Sources de documentation officielle indexées par le service IA (services/ai/sources.toml). */
+export const OFFICIAL_DOC_SOURCES = [
+  { id: 'microsoft-learn-windows-commands', label: 'Microsoft Learn – Commandes Windows' },
+  { id: 'ubuntu-server', label: 'Ubuntu Server' },
+  { id: 'postgresql', label: 'PostgreSQL' },
+  { id: 'kubernetes', label: 'Kubernetes' },
+  { id: 'docker', label: 'Docker' },
+] as const;
+
+/**
  * Profil d'agent IA : la mission (tuteur, diagnosticien) ou les consignes d'un domaine (Windows, Linux…)
  * ajoutées au socle de sécurité du service IA, qui, lui, ne se modifie pas ici.
  */
@@ -433,6 +463,15 @@ export const AgentProfileContentSchema = z.object({
   /** Consignes envoyées au modèle après le socle de sécurité. */
   systemPrompt: z.string().trim().max(4000).default(''),
   enabled: z.boolean().default(true),
+  /**
+   * Outils que l'agent peut utiliser pour préparer sa réponse. Ceux de la mission et du domaine
+   * s'additionnent ; un profil sans outil garde ceux d'origine (voir AGENT_DEFAULT_TOOLS).
+   */
+  tools: z.array(z.enum(AGENT_TOOLS)).max(AGENT_TOOLS.length).default([]),
+  /** Domaine : documentation officielle consultée en priorité (identifiants de OFFICIAL_DOC_SOURCES). Vide : toutes. */
+  docSources: z.array(z.string().max(60)).max(10).default([]),
+  /** Gamme de modèle : « large » pour un raisonnement plus poussé (plus cher), « small » pour une tâche simple. */
+  modelTier: z.enum(AGENT_MODEL_TIERS).default('standard'),
 });
 export type AgentProfileContent = z.infer<typeof AgentProfileContentSchema>;
 

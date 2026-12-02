@@ -155,11 +155,15 @@ class SemanticKbRetriever:
 
 
 class OfficialDocsRetriever:
-    def __init__(self, index: DocsIndex):
+    def __init__(self, index: DocsIndex, sources: tuple[str, ...] = ()):
         self.index = index
+        self.sources = sources
 
     async def search(self, question: str, platform: str | None, limit: int = 3) -> list[Document]:
-        passages = await self.index.search(question, platform, limit)
+        # Documentation prioritaire du domaine d'abord ; rien de pertinent : toutes les sources.
+        passages = await self.index.search(question, platform, limit, self.sources) if self.sources else []
+        if not passages:
+            passages = await self.index.search(question, platform, limit)
         return [
             Document(
                 ref=i,
@@ -181,12 +185,24 @@ class CompositeRetriever:
     étayée, et « non vérifiée » si plus rien n'est cité.
     """
 
-    def __init__(self, parts: list[tuple[Retriever, int]]):
-        self.parts = parts
+    def __init__(self, parts: list[tuple[Retriever, int]] | list[tuple[Retriever, int, str | None]]):
+        # Troisième élément : l'outil de profil qui ouvre cette source (kb.search, rag.search), ou None.
+        self.parts: list[tuple[Retriever, int, str | None]] = [(p[0], p[1], p[2] if len(p) > 2 else None) for p in parts]
+
+    def restricted(self, tools: frozenset[str], doc_sources: tuple[str, ...] = ()) -> "CompositeRetriever":
+        """Les sources que le profil autorise ; la documentation officielle filtrée sur celle du domaine."""
+        parts: list[tuple[Retriever, int, str | None]] = []
+        for retriever, n, tool in self.parts:
+            if tool is not None and tool not in tools:
+                continue
+            if isinstance(retriever, OfficialDocsRetriever) and doc_sources:
+                retriever = OfficialDocsRetriever(retriever.index, doc_sources)
+            parts.append((retriever, n, tool))
+        return CompositeRetriever(parts)
 
     async def search(self, question: str, platform: str | None, limit: int = 6) -> list[Document]:
         docs: list[Document] = []
-        for retriever, n in self.parts:
+        for retriever, n, _ in self.parts:
             try:
                 found = await retriever.search(question, platform, n)
             except Exception as err:  # noqa: BLE001 — une source indisponible ne doit pas bloquer la réponse
