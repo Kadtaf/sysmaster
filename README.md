@@ -82,8 +82,10 @@ Après chaque modification de `.env` : `docker compose up -d --force-recreate ap
 5. **Examens** : aucun prix à créer, SysMaster calcule le montant à partir du prix de la certification.
 6. **Sièges** : aucun prix à créer non plus. Fixez le prix d'un siège pour 12 mois sur `/admin/organisations` (connecté en `admin@sysmaster.local`), pour chaque type de structure. Laissé vide, un type reste sur devis.
 7. **TVA** (facultatif) : activez Stripe Tax, puis `STRIPE_AUTOMATIC_TAX=true`.
+8. **Essai gratuit** (facultatif) : 7 jours par défaut au premier abonnement Premium ou Pro. `TRIAL_DAYS=14` pour l'allonger (30 au plus), `TRIAL_DAYS=0` pour ne pas en proposer. Rien à créer chez Stripe : la durée est envoyée à chaque paiement.
+9. **Plafonds des offres** : réglés sur `/admin/offres` (questions à l'IA par jour, diagnostics par l'IA et heures de labs par mois, catégories de labs). Ils ne s'appliquent qu'une fois le paiement ouvert, pour ne pas restreindre l'offre gratuite avant qu'on puisse en sortir. Valeurs de départ : gratuite 10 questions/jour, 3 diagnostics et 2 h de labs Linux par mois ; Premium 100, 30 et 20 h (Linux, Docker, réseau) ; Pro sans plafond (500 questions/jour par usage raisonnable), 60 h, tous les labs.
 
-**Vérifier en local** : connecté en `alice@sysmaster.local`, `/tarifs` → Premium → payez avec la carte `4242 4242 4242 4242` (date future, n'importe quel code). Au retour, `/abonnement` affiche Premium, et le terminal de `stripe listen` montre les événements reçus avec la réponse `200`. Faites de même pour un examen (`/certifications`) et pour l'achat de sièges (`/organisation/acheter`).
+**Vérifier en local** : connecté en `alice@sysmaster.local`, `/tarifs` → Premium → payez avec la carte `4242 4242 4242 4242` (date future, n'importe quel code). Au retour, `/abonnement` affiche Premium, et le terminal de `stripe listen` montre les événements reçus avec la réponse `200`. Faites de même pour un examen (`/certifications`) et pour l'achat de sièges (`/organisation/acheter`). Pour l'essai gratuit, prenez un compte qui ne s'est jamais abonné : `/abonnement` affiche « Essai gratuit jusqu'au … » et Stripe ne débite rien avant cette date. Pour les plafonds, connecté avec un compte gratuit, ouvrez un lab Docker : il est refusé avec un lien vers les offres, et `/abonnement` montre la consommation du mois.
 
 ### 2. SMTP (e-mails)
 

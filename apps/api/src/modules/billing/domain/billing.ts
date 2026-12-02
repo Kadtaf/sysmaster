@@ -53,6 +53,68 @@ export function aiDailyCap(features: Record<string, unknown>): number {
   return aiQuestionsPerDay(features) ?? UNLIMITED_FAIR_USE;
 }
 
+/**
+ * Plafonds d'usage d'une offre (docs/03 §2.11). Une clé absente ne limite rien : seule une offre
+ * qui déclare un plafond en impose un (les offres d'organisation n'en déclarent pas).
+ */
+export interface PlanLimits {
+  /** Catégories de labs ouvertes ; null : toutes. */
+  labCategories: string[] | null;
+  /** Heures de labs par mois civil ; null : sans plafond. */
+  labHoursPerMonth: number | null;
+  /** Lectures par l'IA (analyse d'un problème, capture d'écran) par mois civil ; null : sans plafond. */
+  aiDiagnosticsPerMonth: number | null;
+}
+
+const countOrUnlimited = (v: unknown): number | null => (typeof v === 'number' && v >= 0 ? v : null);
+
+export function planLimits(features: Record<string, unknown>): PlanLimits {
+  const cats = features['labs.categories'];
+  return {
+    labCategories: Array.isArray(cats) ? cats.filter((c): c is string => typeof c === 'string') : null,
+    labHoursPerMonth: countOrUnlimited(features['labs.hours_per_month']),
+    aiDiagnosticsPerMonth: countOrUnlimited(features['ai.diagnostics_per_month']),
+  };
+}
+
+/** Début du mois civil en cours (UTC) : les compteurs mensuels repartent de zéro le 1er. */
+export function monthStart(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/** Pourquoi ce lab ne peut pas démarrer avec cette offre, ou null. */
+export function labBlocker(limits: PlanLimits, o: { category: string; usedMinutes: number }): string | null {
+  if (limits.labCategories && !limits.labCategories.includes(o.category)) {
+    return `Les labs « ${o.category} » ne sont pas inclus dans votre offre : passez à une offre supérieure pour y accéder.`;
+  }
+  if (limits.labHoursPerMonth !== null && o.usedMinutes >= limits.labHoursPerMonth * 60) {
+    return `Vous avez utilisé vos ${limits.labHoursPerMonth} h de labs ce mois-ci : le compteur repart le 1er du mois, ou passez à une offre supérieure.`;
+  }
+  return null;
+}
+
+/** Pourquoi une nouvelle lecture par l'IA est refusée ce mois-ci, ou null. */
+export function aiDiagnosticBlocker(limits: PlanLimits, used: number): string | null {
+  if (limits.aiDiagnosticsPerMonth === null || used < limits.aiDiagnosticsPerMonth) return null;
+  return `Vous avez utilisé vos ${limits.aiDiagnosticsPerMonth} diagnostics par l’IA de ce mois-ci : le compteur repart le 1er du mois, ou passez à une offre supérieure.`;
+}
+
+/** Durée d'essai gratuit (TRIAL_DAYS) : 7 jours par défaut, 0 pour ne pas en proposer, 30 au plus. */
+export const DEFAULT_TRIAL_DAYS = 7;
+export function parseTrialDays(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_TRIAL_DAYS;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, 30) : DEFAULT_TRIAL_DAYS;
+}
+
+/**
+ * Essai offert au premier abonnement seulement. Un paiement abandonné (incomplete, expiré) n'a pas
+ * ouvert d'abonnement : il ne consomme pas l'essai.
+ */
+export function trialDaysFor(configured: number, history: readonly SubscriptionState[]): number {
+  return history.some((s) => s.status !== 'incomplete' && s.status !== 'incomplete_expired') ? 0 : configured;
+}
+
 /** Pourquoi le paiement est refusé, ou null. */
 export function checkoutBlocker(opts: { enabled: boolean; priceId: string | null; open: readonly SubscriptionState[] }): string | null {
   if (!opts.enabled) return 'Le paiement en ligne n’est pas encore ouvert.';

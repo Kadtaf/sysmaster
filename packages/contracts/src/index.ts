@@ -1372,6 +1372,8 @@ export interface BillingCatalogDto {
   seatOffers: SeatOfferDto[];
   /** Au-delà, ou pour une facturation sur bon de commande : devis. */
   onlineSeatMax: number;
+  /** Jours d'essai gratuit offerts au premier abonnement (0 : pas d'essai, ou paiement fermé). */
+  trialDays: number;
 }
 
 // --- Licences achetées en ligne (docs/03 §2.11) ---
@@ -1422,6 +1424,18 @@ export interface LicenceOfferDto {
   addSeats: { remainingDays: number; pricePerSeatCents: number } | null;
 }
 
+/** Offres individuelles dont les plafonds se règlent dans /admin/offres. */
+export const LIMITED_PLANS = ['free', 'premium', 'pro'] as const;
+const planCap = z.union([z.number().int().min(0).max(100_000), z.literal('unlimited')]);
+/** Plafonds d'une offre (clés de billing.plans.features), réglés par un administrateur. */
+export const PlanLimitsSchema = z.object({
+  'ai.questions_per_day': planCap,
+  'ai.diagnostics_per_month': planCap,
+  'labs.hours_per_month': planCap,
+  'labs.categories': z.union([z.literal('all'), z.array(z.enum(LAB_CATEGORIES)).min(1).max(LAB_CATEGORIES.length)]),
+});
+export type PlanLimitsInput = z.infer<typeof PlanLimitsSchema>;
+
 export const SeatPriceSchema = z.object({ priceCents: z.number().int().min(100).max(1_000_000).nullable() });
 
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'unpaid' | 'paused';
@@ -1449,6 +1463,20 @@ export interface BillingStatusDto {
   invoices: BillingInvoiceDto[];
   /** Siège d'une licence d'organisation en cours, qui donne `plan` sans abonnement personnel. */
   licence: { organization: string; plan: string; endsAt: string | null } | null;
+  /** Consommation du mois civil face aux plafonds de l'offre ; null tant que le paiement est fermé (aucun plafond). */
+  usage: PlanUsageDto | null;
+  /** Jours d'essai que cette personne aurait en s'abonnant (0 : déjà abonnée une fois, ou pas d'essai). */
+  trialDays: number;
+}
+
+/** Usage du mois civil (UTC) ; `limit` null : sans plafond. */
+export interface PlanUsageDto {
+  periodStart: string;
+  aiDiagnostics: { used: number; limit: number | null };
+  /** Heures arrondies au dixième. */
+  labHours: { used: number; limit: number | null };
+  /** Catégories de labs ouvertes ; null : toutes. */
+  labCategories: string[] | null;
 }
 
 const couponCode = z.string().trim().max(40).optional();

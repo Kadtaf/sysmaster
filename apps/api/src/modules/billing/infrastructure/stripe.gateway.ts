@@ -70,6 +70,7 @@ export class StripeGateway extends PaymentGateway {
   async createCheckout(o: {
     customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string;
     coupon?: { id: string; stripeCouponId: string };
+    trialDays?: number;
   }): Promise<string> {
     const tax = this.settings.automaticTax;
     const s = await this.api().checkout.sessions.create({
@@ -77,7 +78,11 @@ export class StripeGateway extends PaymentGateway {
       customer: o.customerId,
       client_reference_id: o.userId,
       line_items: [{ price: o.priceId, quantity: 1 }],
-      subscription_data: { metadata: { user_id: o.userId } },
+      subscription_data: {
+        metadata: { user_id: o.userId },
+        // Essai : la carte est demandée tout de suite, le premier prélèvement a lieu à la fin de l'essai.
+        ...(o.trialDays ? { trial_period_days: o.trialDays } : {}),
+      },
       // Stripe n'accepte pas les deux : notre code promo, sinon ceux créés dans le tableau de bord Stripe.
       ...(o.coupon
         ? { discounts: [{ coupon: o.coupon.stripeCouponId }], metadata: { coupon_id: o.coupon.id } }

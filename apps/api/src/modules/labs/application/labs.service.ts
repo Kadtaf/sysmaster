@@ -7,6 +7,7 @@ import type {
   LabSummaryDto,
   LabTranscriptEntry,
 } from '@sysmaster/contracts';
+import { BillingService } from '../../billing/application/billing.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { evaluate, labScore } from '../domain/lab';
 import type { MachineState } from '../domain/machine';
@@ -23,7 +24,10 @@ export function prompt(state: MachineState): string {
 
 @Injectable()
 export class LabsService {
-  constructor(private readonly repo: LabRepository) {}
+  constructor(
+    private readonly repo: LabRepository,
+    private readonly billing: BillingService,
+  ) {}
 
   list(): Promise<LabSummaryDto[]> {
     return this.repo.list();
@@ -44,6 +48,8 @@ export class LabsService {
     if (!t.simulation) throw new ConflictException('Ce lab demande un environnement réel, pas encore disponible.');
     const current = await this.repo.active(user.id, t.id);
     if (current && !fresh) return this.view(current, t);
+    // Reprendre une session ouverte reste possible ; en ouvrir une nouvelle suit les plafonds de l'offre.
+    await this.billing.assertLabAllowed(user.id, t.category);
     if (current) await this.repo.close(current.id);
     return this.view(await this.repo.create(user.id, t), t);
   }

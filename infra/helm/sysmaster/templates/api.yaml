@@ -69,6 +69,7 @@ spec:
             - { name: PUBLIC_WEB_URL, value: {{ .Values.publicUrl | quote }} }
             - { name: STRIPE_PRICES, value: {{ .Values.billing.prices | default "" | quote }} }
             - { name: STRIPE_AUTOMATIC_TAX, value: {{ .Values.billing.automaticTax | default false | quote }} }
+            - { name: TRIAL_DAYS, value: {{ .Values.billing.trialDays | quote }} }
             - name: STRIPE_SECRET_KEY
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: STRIPE_SECRET_KEY, optional: true } }
             - name: STRIPE_WEBHOOK_SECRET

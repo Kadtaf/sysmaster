@@ -4,6 +4,9 @@ import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { dailyQuota } from '../domain/quota';
 import { AiUsageRepository } from './ports';
 
+/** Plafond mensuel de diagnostics par l'IA de l'offre atteint : le message s'adresse à l'apprenant. */
+export class AiDiagnosticLimitError extends Error {}
+
 /**
  * Quota quotidien commun à toutes les requêtes au modèle (assistant, diagnostic assisté…).
  * Un seul compteur : l'utilisateur sait combien il lui en reste, quelle que soit la fonction utilisée.
@@ -28,5 +31,15 @@ export class AiQuota {
       );
     }
     return Math.max(0, quota - used - 1);
+  }
+
+  /**
+   * Lecture par l'IA d'un diagnostic (analyse d'un problème, capture d'écran) : plafond mensuel de
+   * l'offre (AiDiagnosticLimitError), puis quota quotidien commun (429).
+   */
+  async reserveDiagnostic(user: AuthenticatedUser): Promise<number> {
+    const blocker = await this.billing.aiDiagnosticBlocker(user.id);
+    if (blocker) throw new AiDiagnosticLimitError(blocker);
+    return this.reserve(user);
   }
 }

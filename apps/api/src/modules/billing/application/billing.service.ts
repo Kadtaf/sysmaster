@@ -1,11 +1,14 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import {
-  ONLINE_SEAT_MAX, SEAT_PLAN_BY_KIND,
+  LIMITED_PLANS, ONLINE_SEAT_MAX, SEAT_PLAN_BY_KIND, type PlanLimitsInput,
   type BillingCatalogDto, type BillingStatusDto, type BuySeatsInput, type CheckoutInput, type ExtendLicenceInput, type LicenceOfferDto,
-  type RedirectDto, type SeatOfferDto, type AdminCouponDto, type CouponCheckDto, type CouponCreateInput, type CouponUpdateInput, type CouponUse,
+  type PlanUsageDto, type RedirectDto, type SeatOfferDto, type AdminCouponDto, type CouponCheckDto, type CouponCreateInput, type CouponUpdateInput, type CouponUse,
 } from '@sysmaster/contracts';
 import { couponBlocker, discounted, normalizeCode, stripeCouponId, type Coupon } from '../domain/coupons';
-import { aiDailyCap, aiQuestionsPerDay, certificationDiscountPct, checkoutBlocker, effectivePlan, examPaymentRequired, examPrice } from '../domain/billing';
+import {
+  aiDailyCap, aiDiagnosticBlocker, aiQuestionsPerDay, certificationDiscountPct, checkoutBlocker, effectivePlan, examPaymentRequired, examPrice,
+  labBlocker, monthStart, parseTrialDays, planLimits, trialDaysFor, type PlanLimits,
+} from '../domain/billing';
 import { webUrl } from '../../../shared/web/web-url';
 import { proratedSeatPrice, remainingDays, renewedEnd, seatAmount, seatPurchaseBlocker, type SeatAction } from '../domain/seats';
 import { BillingRepository, InvalidWebhookError, PaymentGateway, type PlanRow } from './ports';
@@ -20,6 +23,8 @@ export interface BillingClosure {
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name);
+  /** Essai gratuit du premier abonnement (TRIAL_DAYS, 7 par défaut). */
+  private readonly trialDays = parseTrialDays(process.env.TRIAL_DAYS);
 
   constructor(
     private readonly repo: BillingRepository,
@@ -36,6 +41,7 @@ export class BillingService {
       enabled: this.gateway.enabled,
       seatOffers: this.gateway.enabled ? this.seatOffers(plans) : [],
       onlineSeatMax: ONLINE_SEAT_MAX,
+      trialDays: this.gateway.enabled ? this.trialDays : 0,
       plans: plans.map((p) => ({
         code: p.code,
         name: p.name,
@@ -123,6 +129,11 @@ export class BillingService {
     return { url };
   }
 
+  async setPlanLimits(plan: string, limits: PlanLimitsInput, adminId: string): Promise<void> {
+    if (!(LIMITED_PLANS as readonly string[]).includes(plan)) throw new NotFoundException('Offre inconnue : seules Gratuite, Premium et Pro ont des plafonds.');
+    if (!(await this.repo.setPlanLimits(plan, limits, adminId))) throw new NotFoundException('Offre inconnue.');
+  }
+
   async setSeatPrice(plan: string, priceCents: number | null, adminId: string): Promise<void> {
     if (!(await this.repo.setSeatPrice(plan, priceCents, adminId))) throw new NotFoundException('Offre par siège inconnue.');
   }
@@ -150,7 +161,47 @@ export class BillingService {
       },
       canManage: this.gateway.enabled && customer !== null,
       invoices,
+      usage: await this.usage(userId),
+      trialDays: this.gateway.enabled ? trialDaysFor(this.trialDays, subs) : 0,
     };
+  }
+
+  /**
+   * Plafonds d'usage de l'offre de la personne, ou null tant que le paiement est fermé : comme pour
+   * le quota IA, on ne restreint pas l'offre gratuite avant de permettre d'en sortir.
+   */
+  async limits(userId: string): Promise<PlanLimits | null> {
+    if (!this.gateway.enabled) return null;
+    return planLimits(await this.repo.features(await this.planOf(userId)));
+  }
+
+  private async usage(userId: string, now = new Date()): Promise<PlanUsageDto | null> {
+    const limits = await this.limits(userId);
+    if (!limits) return null;
+    const since = monthStart(now);
+    const [minutes, diagnostics] = await Promise.all([this.repo.labMinutesSince(userId, since), this.repo.aiDiagnosticsSince(userId, since)]);
+    return {
+      periodStart: since.toISOString(),
+      aiDiagnostics: { used: diagnostics, limit: limits.aiDiagnosticsPerMonth },
+      labHours: { used: Math.round(minutes / 6) / 10, limit: limits.labHoursPerMonth },
+      labCategories: limits.labCategories,
+    };
+  }
+
+  /** Avant d'ouvrir une nouvelle session de lab : catégorie incluse et heures du mois restantes (402 sinon). */
+  async assertLabAllowed(userId: string, category: string, now = new Date()): Promise<void> {
+    const limits = await this.limits(userId);
+    if (!limits) return;
+    const usedMinutes = limits.labHoursPerMonth === null ? 0 : await this.repo.labMinutesSince(userId, monthStart(now));
+    const blocker = labBlocker(limits, { category, usedMinutes });
+    if (blocker) throw new HttpException({ message: blocker, upgrade: '/tarifs' }, HttpStatus.PAYMENT_REQUIRED);
+  }
+
+  /** Pourquoi une lecture par l'IA de plus est refusée ce mois-ci (plafond de l'offre), ou null. */
+  async aiDiagnosticBlocker(userId: string, now = new Date()): Promise<string | null> {
+    const limits = await this.limits(userId);
+    if (!limits || limits.aiDiagnosticsPerMonth === null) return null;
+    return aiDiagnosticBlocker(limits, await this.repo.aiDiagnosticsSince(userId, monthStart(now)));
   }
 
   /**
@@ -164,7 +215,8 @@ export class BillingService {
 
   async checkout(userId: string, input: CheckoutInput): Promise<RedirectDto> {
     const priceId = this.gateway.priceFor(input.plan);
-    const blocker = checkoutBlocker({ enabled: this.gateway.enabled, priceId, open: await this.repo.subscriptions(userId) });
+    const history = await this.repo.subscriptions(userId);
+    const blocker = checkoutBlocker({ enabled: this.gateway.enabled, priceId, open: history });
     if (blocker) throw this.gateway.enabled ? new ConflictException(blocker) : new ServiceUnavailableException(blocker);
     await this.refuseIfErasing(userId);
     const coupon = input.couponCode ? await this.usableCoupon(userId, input.couponCode, 'subscription') : null;
@@ -176,6 +228,7 @@ export class BillingService {
       userId,
       successUrl: `${base}/abonnement?paiement=ok`,
       cancelUrl: `${base}/tarifs?paiement=annule`,
+      trialDays: trialDaysFor(this.trialDays, history),
       ...(coupon ? { coupon: { id: coupon.id, stripeCouponId: await this.stripeCoupon(coupon) } } : {}),
     });
     return { url };

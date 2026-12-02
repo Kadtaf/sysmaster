@@ -1,4 +1,4 @@
-import { examPaymentRequired, examPrice, aiDailyCap, aiQuestionsPerDay, checkoutBlocker, effectivePlan, isStale, parsePriceMap, UNLIMITED_FAIR_USE } from './billing';
+import { aiDiagnosticBlocker, labBlocker, monthStart, parseTrialDays, planLimits, trialDaysFor, examPaymentRequired, examPrice, aiDailyCap, aiQuestionsPerDay, checkoutBlocker, effectivePlan, isStale, parsePriceMap, UNLIMITED_FAIR_USE } from './billing';
 
 const sub = (plan: string, status: Parameters<typeof effectivePlan>[0][number]['status']) => ({ plan, status, currentPeriodEnd: null });
 
@@ -53,5 +53,45 @@ describe('facturation', () => {
     expect(examPaymentRequired(false, 7900)).toBe(false);
     expect(examPaymentRequired(true, 0)).toBe(false);
     expect(examPaymentRequired(true, 6320)).toBe(true);
+  });
+
+  it('plafonds d’une offre : clé absente ou « unlimited » = sans plafond', () => {
+    expect(planLimits({ 'labs.categories': ['linux'], 'labs.hours_per_month': 2, 'ai.diagnostics_per_month': 3 }))
+      .toEqual({ labCategories: ['linux'], labHoursPerMonth: 2, aiDiagnosticsPerMonth: 3 });
+    expect(planLimits({ 'labs.categories': 'all', 'ai.diagnostics_per_month': 'unlimited' }))
+      .toEqual({ labCategories: null, labHoursPerMonth: null, aiDiagnosticsPerMonth: null });
+    expect(planLimits({})).toEqual({ labCategories: null, labHoursPerMonth: null, aiDiagnosticsPerMonth: null });
+  });
+
+  it('labs : catégorie hors offre, puis heures du mois épuisées', () => {
+    const free = planLimits({ 'labs.categories': ['linux'], 'labs.hours_per_month': 2 });
+    expect(labBlocker(free, { category: 'docker', usedMinutes: 0 })).toMatch(/docker/);
+    expect(labBlocker(free, { category: 'linux', usedMinutes: 119 })).toBeNull();
+    expect(labBlocker(free, { category: 'linux', usedMinutes: 120 })).toMatch(/2 h/);
+    expect(labBlocker(planLimits({}), { category: 'cyber', usedMinutes: 10_000 })).toBeNull();
+  });
+
+  it('diagnostics par l’IA : refus au plafond du mois', () => {
+    const free = planLimits({ 'ai.diagnostics_per_month': 3 });
+    expect(aiDiagnosticBlocker(free, 2)).toBeNull();
+    expect(aiDiagnosticBlocker(free, 3)).toMatch(/3 diagnostics/);
+    expect(aiDiagnosticBlocker(planLimits({}), 999)).toBeNull();
+  });
+
+  it('mois civil en UTC', () => {
+    expect(monthStart(new Date('2026-12-31T23:30:00Z')).toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('essai gratuit : 7 jours par défaut, borné, premier abonnement seulement', () => {
+    expect(parseTrialDays(undefined)).toBe(7);
+    expect(parseTrialDays('')).toBe(7);
+    expect(parseTrialDays('0')).toBe(0);
+    expect(parseTrialDays('14')).toBe(14);
+    expect(parseTrialDays('90')).toBe(30);
+    expect(parseTrialDays('-1')).toBe(7);
+    expect(parseTrialDays('abc')).toBe(7);
+    expect(trialDaysFor(7, [])).toBe(7);
+    expect(trialDaysFor(7, [sub('premium', 'incomplete_expired')])).toBe(7);
+    expect(trialDaysFor(7, [sub('premium', 'canceled')])).toBe(0);
   });
 });

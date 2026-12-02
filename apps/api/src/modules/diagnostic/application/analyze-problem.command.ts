@@ -9,6 +9,7 @@ import {
   AssistedSymptomExtractor,
   DiagnosticKnowledgePort,
   DiagnosticSessionRepository,
+  SymptomExtractionLimitError,
   SymptomExtractionUnavailableError,
 } from './ports';
 
@@ -54,6 +55,7 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
         extraction: { method: 'ai', note: null, quotes: res.quotes, logFindings: res.logFindings, remainingToday: res.remainingToday },
       };
     } catch (err) {
+      if (err instanceof SymptomExtractionLimitError) return rules(`${err.message} Symptômes repérés par mots-clés.`);
       if (!(err instanceof SymptomExtractionUnavailableError)) throw err;
       return rules('L’IA est momentanément indisponible : symptômes repérés par mots-clés.');
     }

@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { apiPost } from '@/lib/client-api';
+import Link from 'next/link';
+import { ApiError, apiPost } from '@/lib/client-api';
 
 export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   const { data: session } = useSession();
@@ -19,6 +20,8 @@ export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean
   const [cursor, setCursor] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Refus de l'offre (402) : catégorie non incluse ou heures du mois épuisées. */
+  const [upgrade, setUpgrade] = useState(false);
   const screen = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -38,10 +41,12 @@ export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean
   async function act<T>(fn: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
     setError(null);
+    setUpgrade(false);
     try {
       return await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action impossible');
+      setUpgrade(e instanceof ApiError && e.status === 402);
       return undefined;
     } finally {
       setBusy(false);
@@ -63,7 +68,11 @@ export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean
           Rien ne s&apos;exécute réellement : chaque commande transforme une machine simulée. Tapez <code>help</code> pour la liste des commandes.
         </p>
         <Button disabled={busy} onClick={() => start()}>Démarrer le lab</Button>
-        {error && <p role="alert" className="w-full text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="w-full text-sm text-red-600 dark:text-red-400">
+            {error} {upgrade && <Link href="/tarifs" className="link">Voir les offres</Link>}
+          </p>
+        )}
       </Card>
     );
   }
@@ -147,7 +156,11 @@ export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean
           </form>
         )}
       </div>
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error} {upgrade && <Link href="/tarifs" className="link">Voir les offres</Link>}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-3">
         {running && (

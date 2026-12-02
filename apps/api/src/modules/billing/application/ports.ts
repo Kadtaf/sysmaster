@@ -65,6 +65,8 @@ export abstract class PaymentGateway {
   abstract createCheckout(opts: {
     customerId: string; priceId: string; userId: string; successUrl: string; cancelUrl: string;
     coupon?: { id: string; stripeCouponId: string };
+    /** Jours d'essai gratuit avant le premier prélèvement (0 : aucun). */
+    trialDays?: number;
   }): Promise<string>;
   /** Crée la remise Stripe d'un code promo si elle n'existe pas encore (idempotent). */
   abstract ensureCoupon(o: { stripeCouponId: string; code: string; percentOff: number; months: number }): Promise<void>;
@@ -143,6 +145,12 @@ export abstract class BillingRepository {
   abstract setSeatPrice(plan: string, priceCents: number | null, adminId: string): Promise<boolean>;
   abstract plans(): Promise<PlanRow[]>;
   abstract features(plan: string): Promise<Record<string, unknown>>;
+  /** Remplace les plafonds d'une offre (fusionnés dans ses features) ; journalisé. Faux si l'offre est inconnue. */
+  abstract setPlanLimits(plan: string, limits: Record<string, unknown>, adminId: string): Promise<boolean>;
+  /** Minutes de labs ouverts depuis `since` (une session compte jusqu'à sa fin, ou son expiration). */
+  abstract labMinutesSince(userId: string, since: Date): Promise<number>;
+  /** Lectures par l'IA abouties (analyse d'un problème, capture d'écran) depuis `since`. */
+  abstract aiDiagnosticsSince(userId: string, since: Date): Promise<number>;
   abstract customerId(userId: string): Promise<string | null>;
   /** Lie un client Stripe à la personne ; renvoie celui déjà lié si une requête concurrente a gagné. */
   abstract linkCustomer(userId: string, customerId: string): Promise<string>;
