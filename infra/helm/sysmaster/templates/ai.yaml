@@ -39,6 +39,7 @@ spec:
             - { name: AI_LLM, value: {{ .Values.ai.llm | quote }} }
             - { name: AI_MODEL, value: {{ .Values.ai.model | quote }} }
             - { name: AI_EFFORT, value: {{ .Values.ai.effort | quote }} }
+            {{- include "sysmaster.tracingEnv" (dict "root" . "service" "sysmaster-ai") | nindent 12 }}
             - { name: CORE_API_URL, value: {{ printf "http://%s-api/api/v1" (include "sysmaster.fullname" .) | quote }} }
             - name: AI_SERVICE_TOKEN
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: AI_SERVICE_TOKEN } }

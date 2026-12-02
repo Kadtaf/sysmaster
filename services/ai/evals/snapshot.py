@@ -15,14 +15,25 @@ from pathlib import Path
 import httpx
 
 OUT = Path(__file__).parent / "fixtures" / "kb.json"
+# Plateformes des fiches (PLATFORMS dans packages/contracts).
+PLATFORMS = [
+    "windows", "linux", "macos", "ios", "ipados", "android", "network", "cloud",
+    "security", "devops", "docker", "kubernetes", "postgresql", "mysql", "software", "cross_platform",
+]  # fmt: skip
 KEEP = ["slug", "name", "platform", "riskLevel", "summary", "syntax", "why", "whenToUse", "context", "risks", "parameters", "examples"]
 
 
 async def main(core_url: str) -> None:
     async with httpx.AsyncClient(base_url=core_url.rstrip("/"), timeout=10) as client:
-        hits = (await client.get("/kb/commands")).json()
+        # Par plateforme et 100 au plus : la liste sans filtre s'arrête à 50 fiches.
+        hits: dict[str, dict] = {}
+        for platform in PLATFORMS:
+            found = (await client.get("/kb/commands", params={"platform": platform, "limit": 100})).json()
+            if len(found) >= 100:
+                raise SystemExit(f"{platform} : 100 fiches ou plus, l'instantané serait incomplet")
+            hits.update({h["slug"]: h for h in found})
         commands = []
-        for hit in sorted(hits, key=lambda h: h["slug"]):
+        for hit in sorted(hits.values(), key=lambda h: h["slug"]):
             detail = (await client.get(f"/kb/commands/{hit['slug']}")).json()
             commands.append({k: detail.get(k) for k in KEEP})
     OUT.write_text(json.dumps(commands, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

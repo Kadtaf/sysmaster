@@ -57,6 +57,12 @@ billing:
   automaticTax: false # true une fois Stripe Tax activé dans le tableau de bord Stripe
 
 # Assistant (services/ai). Appelé seulement par l'API cœur, jamais exposé.
+# Traces OpenTelemetry de l'API et du service IA (docs/08 §Observabilité). Vide : désactivées.
+tracing:
+  otlpEndpoint: ""     # collecteur OTLP/HTTP, ex. http://otel-collector.observability:4318
+  sampleRatio: "0.1"   # part des requêtes tracées (une requête suit la décision de son appelant)
+  environment: test    # attribut deployment.environment.name des traces
+
 ai:
   enabled: true
   replicas: 2

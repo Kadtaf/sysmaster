@@ -7,6 +7,7 @@ sont donc toujours à jour, sans réindexation.
 
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Literal, Protocol
 
@@ -14,6 +15,7 @@ import httpx
 
 from app.rag.index import DocsIndex
 from app.rag.text import STOPWORDS
+from app.tracing import trace_headers
 
 log = logging.getLogger("sysmaster.ai.retriever")
 
@@ -50,39 +52,106 @@ def keywords(question: str) -> str:
     return " or ".join(dict.fromkeys(words))[:500]
 
 
+def kb_document(ref: int, c: dict, public_url: str = "/commandes") -> Document:
+    return Document(
+        ref=ref,
+        kind="kb_command",
+        title=f"Fiche SysMaster : {c['name']}",
+        url=f"{public_url}/{c['slug']}",
+        slug=c["slug"],
+        text=_render_command(c),
+    )
+
+
+class KbSource(Protocol):
+    """Fiches SysMaster : recherche par mots (slugs classés) et lecture d'une fiche publiée."""
+
+    async def hits(self, question: str, platform: str | None, limit: int) -> list[str]: ...
+
+    async def fetch(self, slug: str) -> dict | None: ...
+
+
+async def _documents(source: KbSource, slugs: list[str], public_url: str) -> list[Document]:
+    docs: list[Document] = []
+    for slug in slugs:
+        c = await source.fetch(slug)
+        if c is not None:
+            docs.append(kb_document(len(docs) + 1, c, public_url))
+    return docs
+
+
 class CoreApiRetriever:
     def __init__(self, base_url: str, public_url: str = "/commandes", client: httpx.AsyncClient | None = None):
         self.base_url = base_url.rstrip("/")
         self.public_url = public_url
         self.client = client or httpx.AsyncClient(timeout=5.0)
 
-    async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
+    async def hits(self, question: str, platform: str | None, limit: int) -> list[str]:
         query = keywords(question)
         if not query:
             return []
         params = {"q": query}
         if platform:
             params["platform"] = platform
-        res = await self.client.get(f"{self.base_url}/kb/commands", params=params)
+        res = await self.client.get(f"{self.base_url}/kb/commands", params=params, headers=trace_headers())
         res.raise_for_status()
-        hits = res.json()[:limit]
-        docs: list[Document] = []
-        for i, hit in enumerate(hits, start=1):
-            detail = await self.client.get(f"{self.base_url}/kb/commands/{hit['slug']}")
-            if detail.status_code != 200:
-                continue
-            c = detail.json()
-            docs.append(
-                Document(
-                    ref=i,
-                    kind="kb_command",
-                    title=f"Fiche SysMaster : {c['name']}",
-                    url=f"{self.public_url}/{c['slug']}",
-                    slug=c["slug"],
-                    text=_render_command(c),
-                )
+        return [hit["slug"] for hit in res.json()[:limit]]
+
+    async def fetch(self, slug: str) -> dict | None:
+        detail = await self.client.get(f"{self.base_url}/kb/commands/{slug}", headers=trace_headers())
+        return detail.json() if detail.status_code == 200 else None
+
+    async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
+        return await _documents(self, await self.hits(question, platform, limit), self.public_url)
+
+    async def published(self, platforms: Iterable[str]) -> list[dict]:
+        """Toutes les fiches publiées, complètes (pour l'index sémantique). Par plateforme, 100 au plus
+        chacune : au-delà, la liste serait tronquée sans le dire, donc on échoue franchement."""
+        commands = []
+        for platform in platforms:
+            res = await self.client.get(
+                f"{self.base_url}/kb/commands", params={"platform": platform, "limit": 100}, headers=trace_headers()
             )
-        return docs
+            res.raise_for_status()
+            hits = res.json()
+            if len(hits) >= 100:
+                raise RuntimeError(f"{platform} : 100 fiches ou plus, pagination à ajouter avant d'indexer")
+            for hit in hits:
+                if (c := await self.fetch(hit["slug"])) is not None:
+                    commands.append(c)
+        return commands
+
+
+RRF_K = 60
+
+
+class SemanticKbRetriever:
+    """Fiches retrouvées par les mots (API cœur) et par le sens (index Qdrant), fusionnées par RRF.
+
+    Le contenu vient toujours de l'API au moment de la question. Si l'index ne répond pas, ou ne connaît
+    pas encore une fiche publiée à l'instant, la recherche par mots suffit."""
+
+    def __init__(self, source: KbSource, index, public_url: str = "/commandes"):
+        self.source = source
+        self.index = index
+        self.public_url = public_url
+
+    async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
+        depth = max(limit * 2, 8)
+        lexical = await self.source.hits(question, platform, depth)
+        try:
+            semantic = await self.index.search(question, platform, depth)
+        except Exception as err:  # noqa: BLE001 — l'index est un plus, jamais une condition pour répondre
+            log.warning("index sémantique des fiches indisponible (%s) : recherche par mots seule", type(err).__name__)
+            semantic = []
+        scores: dict[str, float] = {}
+        best: dict[str, int] = {}
+        for ranking in (lexical, semantic):
+            for rank, slug in enumerate(ranking, start=1):
+                scores[slug] = scores.get(slug, 0.0) + 1.0 / (RRF_K + rank)
+                best[slug] = min(best.get(slug, rank), rank)
+        ranked = sorted(scores, key=lambda s: (-scores[s], best[s], s))
+        return (await _documents(self.source, ranked[: limit + 2], self.public_url))[:limit]
 
 
 class OfficialDocsRetriever:

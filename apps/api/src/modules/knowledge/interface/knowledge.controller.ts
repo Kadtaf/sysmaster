@@ -12,9 +12,11 @@ export class KnowledgeController {
   constructor(private readonly queries: QueryBus) {}
 
   @Get()
-  @ApiOperation({ summary: 'Recherche de fiches commandes' })
-  search(@Query('q') q?: string, @Query('platform') platform?: string): Promise<CommandSummary[]> {
-    return this.queries.execute(new SearchCommandsQuery(q, platform));
+  @ApiOperation({ summary: 'Recherche de fiches commandes (50 résultats par défaut, 100 au plus avec limit)' })
+  search(@Query('q') q?: string, @Query('platform') platform?: string, @Query('limit') limit?: string): Promise<CommandSummary[]> {
+    // Entier attendu ; toute autre valeur garde la limite par défaut (le gestionnaire borne à 100).
+    const n = limit && /^\d{1,3}$/.test(limit) ? Number(limit) : undefined;
+    return this.queries.execute(new SearchCommandsQuery(q, platform, n));
   }
 
   @Get(':slug')

@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     # Documentation officielle (Qdrant). Vide : seules les fiches SysMaster servent de contexte.
     qdrant_url: str = ""
     qdrant_collection: str = "official_docs"
+    # Index sémantique des fiches (même Qdrant) : collection et délai entre deux synchronisations (secondes).
+    # Désactivé par défaut : avec le modèle actuel, la mesure du 2 décembre 2026 ne montre pas de gain
+    # (docs/05, Phase 3). Le relancer avec un autre modèle : evals.run --kb-semantic.
+    kb_semantic: bool = False
+    kb_collection: str = "kb_commands"
+    kb_sync_seconds: float = 3600.0
     # « fastembed » (modèle multilingue local, inclus dans l'image) ; « hash » pour les tests.
     ai_embedder: str = "hash"
     embed_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -70,6 +76,19 @@ def docs_index():
     if not cfg.qdrant_url:
         return None
     return DocsIndex(AsyncQdrantClient(url=cfg.qdrant_url), embedder(), cfg.qdrant_collection, cfg.rag_min_similarity)
+
+
+@lru_cache
+def kb_index():
+    """Index sémantique des fiches : un seul par processus, seulement si Qdrant est configuré."""
+    from qdrant_client import AsyncQdrantClient
+
+    from app.rag.kb_index import KbIndex
+
+    cfg = settings()
+    if not cfg.qdrant_url or not cfg.kb_semantic:
+        return None
+    return KbIndex(AsyncQdrantClient(url=cfg.qdrant_url), embedder(), cfg.kb_collection, cfg.rag_min_similarity)
 
 
 @lru_cache

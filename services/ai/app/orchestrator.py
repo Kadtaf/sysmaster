@@ -42,6 +42,22 @@ def build_user_message(req: AskRequest, documents: list[Document]) -> str:
 
 STREAMED_FIELDS = ("summary", "explanation")
 
+# Filtre RAG du profil de domaine : quand l'apprenant n'a pas choisi de plateforme mais que sa question
+# la nomme (« ma machine Linux »), on cherche d'abord dans les fiches de cette plateforme. Seuls Windows
+# et Linux : le domaine « docker » couvre aussi Kubernetes, et « réseau » toutes les plateformes.
+DOMAIN_PLATFORM = {"linux": "linux", "windows": "windows"}
+
+
+async def retrieve(retriever: Retriever, question: str, platform: str | None, domain: str | None) -> list[Document]:
+    """Recherche de contexte. La plateforme choisie par l'apprenant prime ; à défaut, celle du domaine
+    détecté, avec repli sur toutes les plateformes si elle ne donne rien (le routeur peut se tromper)."""
+    preferred = DOMAIN_PLATFORM.get(domain or "") if not platform else None
+    if preferred:
+        documents = await retriever.search(question, preferred)
+        if documents:
+            return documents
+    return await retriever.search(question, platform)
+
 
 def _response(r, result: LlmResult, documents: list[Document], started: float) -> AskResponse:
     answer = enforce(result.draft, documents) if result.draft else REFUSED
@@ -59,7 +75,7 @@ def _response(r, result: LlmResult, documents: list[Document], started: float) -
 async def ask(req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None) -> AskResponse:
     started = time.monotonic()
     r = route(req.question, req.platform)
-    documents = await retriever.search(req.question, req.platform)
+    documents = await retrieve(retriever, req.question, req.platform, r.domain)
     result = await llm.answer(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents))
     return _response(r, result, documents, started)
 
@@ -78,7 +94,7 @@ async def ask_stream(
     """
     started = time.monotonic()
     r = route(req.question, req.platform)
-    documents = await retriever.search(req.question, req.platform)
+    documents = await retrieve(retriever, req.question, req.platform, r.domain)
     yield (
         "meta",
         {"agent": r.agent, "domain": r.domain, "consulted": [{"ref": d.ref, "title": d.title, "kind": d.kind} for d in documents]},
