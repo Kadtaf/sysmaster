@@ -20,7 +20,7 @@ from opentelemetry import propagate, trace
 from opentelemetry.sdk.trace import Span, SpanProcessor, TracerProvider
 
 from app.llm.port import Llm, LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot
 
 TRACER = "sysmaster.ai"
 
@@ -152,3 +152,6 @@ class TracingLlm:
 
     async def generate_lab(self, system: str, user: str) -> LlmResult[DraftLab]:
         return await self._call("generate_lab", self.inner.generate_lab(system, user))
+
+    async def describe_image(self, system: str, user: str, image_base64: str, media_type: str) -> LlmResult[DraftScreenshot]:
+        return await self._call("describe_image", self.inner.describe_image(system, user, image_base64, media_type))

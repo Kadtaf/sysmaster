@@ -3,6 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { AssistantModule } from '../assistant/assistant.module';
 import { AnalyzeProblemHandler } from './application/analyze-problem.command';
 import { ListSymptomsHandler } from './application/list-symptoms.query';
+import { ReadScreenshotHandler } from './application/read-screenshot.command';
 import { AssistedSymptomExtractor, DiagnosticKnowledgePort, DiagnosticSessionRepository } from './application/ports';
 import { AiSymptomExtractor } from './infrastructure/ai-symptom-extractor';
 import { PgDiagnosticKnowledgeAdapter } from './infrastructure/pg-diagnostic-knowledge.adapter';
@@ -15,6 +16,7 @@ import { DiagnosticController } from './interface/diagnostic.controller';
   providers: [
     AnalyzeProblemHandler,
     ListSymptomsHandler,
+    ReadScreenshotHandler,
     // Ports → adaptateurs : c'est ici, et seulement ici, que l'on choisit l'infrastructure.
     { provide: DiagnosticKnowledgePort, useClass: PgDiagnosticKnowledgeAdapter },
     { provide: DiagnosticSessionRepository, useClass: PgDiagnosticSessionRepository },

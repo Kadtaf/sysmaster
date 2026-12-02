@@ -8,7 +8,7 @@ from typing import Any
 
 from app.guardrails.pii import redact
 from app.llm.port import Llm, LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot
 
 log = logging.getLogger("sysmaster.ai.pii")
 
@@ -39,3 +39,8 @@ class RedactingLlm:
 
     async def generate_lab(self, system: str, user: str) -> LlmResult[DraftLab]:
         return await self.inner.generate_lab(system, self._clean("generate_lab", user))
+
+    async def describe_image(self, system: str, user: str, image_base64: str, media_type: str) -> LlmResult[DraftScreenshot]:
+        # Le texte de l'image ne peut pas être masqué avant l'envoi : l'utilisateur y consent explicitement
+        # (docs/07). La réponse, elle, est masquée par app.diagnostic.screenshot avant de repartir.
+        return await self.inner.describe_image(system, self._clean("describe_image", user), image_base64, media_type)

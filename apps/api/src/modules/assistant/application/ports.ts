@@ -36,6 +36,23 @@ export interface AiExtractResponse {
   outcome: 'answered' | 'refused';
 }
 
+export interface AiScreenshotRequest {
+  platform: string;
+  mediaType: 'image/png' | 'image/jpeg' | 'image/webp';
+  imageBase64: string;
+}
+
+export interface AiScreenshotResponse {
+  visibleText: string;
+  description: string;
+  isScreenshot: boolean;
+  masked: Record<string, number>;
+  model: string;
+  usage: AiUsage;
+  latencyMs: number;
+  outcome: 'answered' | 'refused';
+}
+
 export interface AiQuizRequest {
   title: string;
   platform?: string;
@@ -105,6 +122,10 @@ export abstract class AiGateway {
   }
   /** Repère des symptômes d'un catalogue fermé dans un texte libre ou un journal (le moteur de déduction décide ensuite). */
   abstract extractSymptoms(req: AiExtractRequest): Promise<AiExtractResponse>;
+  /** Recopie et décrit une capture d'écran (vision) ; la réponse revient masquée. */
+  describeScreenshot(_req: AiScreenshotRequest): Promise<AiScreenshotResponse> {
+    return Promise.reject(new AiUnavailableError('lecture de captures non prise en charge'));
+  }
   /** Propose des questions de quiz à partir d'un contenu ; une personne les relit avant publication. */
   generateQuiz(_req: AiQuizRequest): Promise<AiQuizResponse> {
     return Promise.reject(new AiUnavailableError('génération de quiz non prise en charge'));

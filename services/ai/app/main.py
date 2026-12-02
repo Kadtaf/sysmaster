@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from app.config import Settings, docs_index, kb_index, profile_store, settings
 from app.diagnostic.extract import extract
+from app.diagnostic.screenshot import InvalidImageError, describe
 from app.labs import generate as generate_lab
 from app.llm.claude import ClaudeLlm
 from app.llm.fake import FakeLlm
@@ -29,6 +30,8 @@ from app.schemas import (
     Platform,
     QuizRequest,
     QuizResponse,
+    ScreenshotRequest,
+    ScreenshotResponse,
 )
 from app.tracing import TracingLlm, setup_tracing
 
@@ -176,6 +179,25 @@ async def extract_endpoint(req: ExtractRequest, llm: Llm = Depends(get_llm)) -> 
     res = await extract(req, llm)
     log.info(
         "extract symptoms=%s findings=%s dropped=%s latency_ms=%s", len(res.symptoms), len(res.log_findings), len(res.notes), res.latency_ms
+    )
+    return res
+
+
+@app.post(
+    "/v1/diagnostic/screenshot", response_model=ScreenshotResponse, response_model_by_alias=True, dependencies=[Depends(require_token)]
+)
+async def screenshot_endpoint(req: ScreenshotRequest, llm: Llm = Depends(get_llm)) -> ScreenshotResponse:
+    try:
+        res = await describe(req, llm)
+    except InvalidImageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    # Ni l'image ni le texte lu : seulement des tailles et des compteurs.
+    log.info(
+        "screenshot chars=%s masked=%s latency_ms=%s outcome=%s",
+        len(res.visible_text),
+        sum(res.masked.values()),
+        res.latency_ms,
+        res.outcome,
     )
     return res
 

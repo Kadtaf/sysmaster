@@ -109,6 +109,21 @@ export interface SymptomExtraction {
   remainingToday: number | null;
 }
 
+/** Lecture d'une capture par le modèle de vision (POST /diagnostic/screenshot, multipart, champ `image`). */
+export const SCREENSHOT_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+export const SCREENSHOT_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export interface ScreenshotReadingDto {
+  /** Texte recopié par le modèle, déjà masqué (e-mails, secrets…). */
+  visibleText: string;
+  /** Ce que montre la capture, sans cause ni solution. */
+  description: string;
+  /** Faux si l'image n'est pas une capture d'écran. */
+  isScreenshot: boolean;
+  /** Données personnelles retirées de la réponse, par nature. */
+  masked: Record<string, number>;
+  remainingToday: number;
+}
+
 export interface AnalyzeResponse {
   sessionId: string | null;
   detectedSymptoms: { code: string; label: string }[];

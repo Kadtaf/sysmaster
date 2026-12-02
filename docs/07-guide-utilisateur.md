@@ -145,6 +145,12 @@ Sous l'extrait de journal, « Lire une capture d'écran » accepte une image PNG
 
 Le texte lu est ajouté à l'extrait de journal, précédé de « Texte lu sur une capture d'écran ». Les adresses e-mail, mots de passe, jetons, numéros de carte, IBAN et numéros de téléphone repérés sont remplacés par « [e-mail masqué] », « [masqué] »… et le message vous dit ce qui a été retiré. **Relisez le texte avant d'analyser** : la lecture peut confondre des caractères (0 et O, 1 et l), ce qui compte dans un code d'erreur ; un avertissement s'affiche quand la lecture est incertaine. Recadrez la capture sur le message d'erreur pour une lecture plus fiable.
 
+#### Faire lire la capture par l'IA
+
+Si le texte lu est incomplet, ou si le message n'est pas du texte (écran bleu, icône d'avertissement, fenêtre figée), « Faire lire la capture par l'IA » apparaît une fois la capture choisie, quand vous êtes connecté. L'IA recopie le texte de l'image et décrit ce qu'elle montre, sans proposer de cause : c'est toujours le moteur de diagnostic qui classe les causes. Le résultat est ajouté à l'extrait de journal, masqué comme la lecture locale, et vous le relisez avant d'analyser.
+
+Cette fois, l'image est envoyée : au modèle d'IA (Claude, d'Anthropic), réduite et sans ses métadonnées (position, appareil). SysMaster ne la conserve pas. Ce qui est visible à l'écran (un nom, une adresse) ne peut pas être masqué avant l'envoi : recadrez sur le message d'erreur. Chaque lecture compte dans votre quota quotidien d'IA, et une même image n'est lue qu'une fois.
+
 ### Diagnostic avec l'IA
 
 Connecté, cochez « Repérer les symptômes avec l'IA » sur la page Diagnostic. L'IA lit votre description et le journal collé, et montre pour chaque symptôme retenu le passage exact qui le justifie : vous voyez ce qu'elle a compris, et vous pouvez corriger en cochant d'autres symptômes. Les causes, elles, sont toujours classées par le moteur de diagnostic, avec son raisonnement. Chaque analyse par l'IA compte dans le même quota quotidien que l'assistant.

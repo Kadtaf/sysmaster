@@ -48,3 +48,17 @@ async def test_lab_plafond_de_sortie_releve() -> None:
     client, messages = fake_client(SimpleNamespace(stop_reason="end_turn", parsed_output=None, model="claude-opus-5-5", usage=USAGE))
     await ClaudeLlm("claude-opus-5-5", "medium", 8000, client=client).generate_lab("S", "U")
     assert messages.kwargs["output_format"] is DraftLab and messages.kwargs["max_tokens"] == 16_000
+
+
+async def test_capture_l_image_precede_la_consigne() -> None:
+    from app.schemas import DraftScreenshot
+
+    client, messages = fake_client(SimpleNamespace(stop_reason="end_turn", parsed_output=None, model="claude-opus-5-5", usage=USAGE))
+    await ClaudeLlm("claude-opus-5-5", "medium", 8000, client=client).describe_image("S", "Décris", "aGVsbG8=", "image/png")
+    k = messages.kwargs
+    assert k["output_format"] is DraftScreenshot and k["output_config"] == {"effort": "low"}
+    [msg] = k["messages"]
+    assert msg["content"] == [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "aGVsbG8="}},
+        {"type": "text", "text": "Décris"},
+    ]

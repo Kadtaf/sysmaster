@@ -4,7 +4,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, Usage
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, Usage
 
 
 @dataclass
@@ -27,3 +27,7 @@ class Llm(Protocol):
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]: ...
 
     async def generate_lab(self, system: str, user: str) -> LlmResult[DraftLab]: ...
+
+    async def describe_image(self, system: str, user: str, image_base64: str, media_type: str) -> LlmResult[DraftScreenshot]:
+        """Lit une image (vision). Le texte `user` accompagne l'image ; l'image n'est jamais journalisée."""
+        ...
