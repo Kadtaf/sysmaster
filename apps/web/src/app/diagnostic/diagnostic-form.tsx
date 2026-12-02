@@ -9,6 +9,7 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
+import { MachineReportReader } from './machine-report';
 import { ScreenshotReader } from './screenshot-reader';
 
 const EXAMPLE = 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.';
@@ -121,6 +122,8 @@ export function DiagnosticForm() {
           token={session?.accessToken}
           onText={(text) => setEvidence((e) => [e.trim(), text].filter(Boolean).join('\n\n'))}
         />
+
+        <MachineReportReader onText={(text) => setEvidence((e) => [e.trim(), text].filter(Boolean).join('\n\n'))} />
 
         <label className="flex items-start gap-2 text-sm">
           <input

@@ -70,7 +70,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 
 - Orchestrateur de labs (Kubernetes + Kata/Firecracker), terminal web, injection de pannes, validateurs.
 - Labs Linux, Docker, Réseau, Cyber en premier ; Windows (pool de VM) ensuite ; macOS/iOS en simulation.
-- Agent de collecte `sysmaster-probe` (Windows, Linux, macOS), signé, en lecture seule.
+- 🟡 Agent de collecte (Windows, Linux, macOS), en lecture seule : ✅ intégré à l'application de bureau, à la demande. ⏳ Agent permanent rattaché à un appareil, pour la collecte à distance.
 - Calibration du moteur de déduction à partir des retours utilisateurs.
 - Générateur de labs (agent 11) avec validation humaine.
 
@@ -83,7 +83,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 ## Phase 6 — Applications
 
 - 🟡 Mobile Android, iOS, iPadOS (React Native + Expo) : ✅ connexion Keycloak (PKCE, trousseau), tableau de bord, académie (parcours, cours, leçons, validation, prérequis, test de positionnement), fiches commandes, hors ligne partiel, diagnostic et assistant, notifications push (service Expo, fermé sans configuration). ⏳ Binaires signés et publication sur les stores (comptes Apple et Google à fournir).
-- Desktop macOS et Windows (Tauri) intégrant l'agent de collecte.
+- 🟡 Desktop macOS, Windows et Linux (Tauri) : ✅ site dans une fenêtre, lecture de l'état de la machine dans le diagnostic (lecture seule, confirmation du système, relecture avant envoi), paquets construits par la CI à la demande. ⏳ Signature Apple et Windows (certificats à fournir), mises à jour automatiques.
 
 ## Phase 7 — Échelle internationale
 

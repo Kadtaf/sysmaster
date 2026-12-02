@@ -169,6 +169,8 @@ Coupons, codes promo, essai gratuit, facturation (TVA via Stripe Tax), affiliati
 
 Web (Phase 1), puis Android, iOS, iPadOS (React Native + Expo, logique partagée), macOS et Windows (Tauri, réutilise l'app web + agent de collecte intégré).
 
+> **Livré (bureau)** : application Tauri pour Windows, macOS et Linux. Elle ouvre le site dans une fenêtre (même compte, même connexion) et ajoute au diagnostic « Lire l'état de cette machine » : services en échec, erreurs récentes des journaux, disques, mémoire, réseau (et sous Windows, état des disques et dernières mises à jour), en lecture seule, après confirmation du système. La personne relit chaque partie, déjà masquée, décoche ce qu'elle ne veut pas partager, puis l'ajoute au journal avant d'analyser. Les liens hors du site s'ouvrent dans le navigateur. Paquets construits par la CI à la demande ; signature à fournir (README, « Réglages à fournir »).
+
 ### 2.13 Back-office — Phase 2+
 
 > **Livré** : workflow éditorial commun aux fiches commandes (§2.3), aux cours et leçons, aux parcours et aux causes de diagnostic. Une cause modifiée est rejouée sur des cas de référence avant publication, et une régression doit être justifiée par le relecteur. Reste à faire : sources RAG, modération, organisations, remboursements.

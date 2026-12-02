@@ -403,6 +403,8 @@ L'option « connecter sa machine » repose sur un petit agent (`sysmaster-probe`
 
 Principes : l'utilisateur voit **exactement** ce qui sera envoyé avant l'envoi, données personnelles masquées côté client, rapport chiffré, supprimé après 30 jours par défaut. Mobile (iOS/Android) : pas d'agent possible côté iOS, collecte guidée (captures, rapports exportés par l'utilisateur).
 
+> **Livré (application de bureau)** : la collecte est intégrée à l'application Tauri (`apps/desktop`), en Rust, plutôt que dans un binaire Go à part : un seul programme à signer et à installer, et la même fenêtre que le site. Elle se lance depuis le diagnostic, après une confirmation dans une fenêtre du système (une page détournée ne peut pas la déclencher en silence). Liste fermée de commandes par système, sans interpréteur de commandes, aucun argument venu de la page, délai de 10 à 25 s par commande, 6 000 caractères par partie et 40 000 au total. Nom de compte, nom de machine et adresses MAC sont masqués dans l'application ; la page masque ensuite e-mails et secrets (`packages/contracts/src/pii.ts`), montre chaque partie, et la personne choisit ce qui rejoint le journal du diagnostic. Seule l'origine du site configurée reçoit la permission d'appeler la collecte ; la fenêtre n'ouvre que le site, la connexion et le paiement Stripe. Le rapport suit ensuite le chemin d'un journal collé (mêmes masquages côté IA, même durée de conservation). Reste à faire : agent permanent rattaché à un appareil (`probe_devices`, offre Pro) pour une collecte à distance.
+
 ---
 
 ## 11. Authentification et autorisation

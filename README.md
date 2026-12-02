@@ -68,6 +68,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 | [4. Éditeur et RGPD](#4-éditeur-et-contact-rgpd) | Mentions de `/confidentialite` | `LEGAL_NAME`, `PRIVACY_CONTACT` | « [… à renseigner] » sur la page |
 | [5. Apple et Google](#5-comptes-apple-et-google-application-mobile) | Publication de l'application sur les stores | Comptes Expo, Apple, Google | L'application se lance en build de développement |
 | [Notifications push](#notifications-push) | Notifications sur téléphone | `PUSH_ENABLED` | Notifications dans l'application et par e-mail seulement |
+| [6. Application de bureau](#6-application-de-bureau-windows-macos-linux) | Paquets signés Windows et macOS | `SYSMASTER_WEB_URL`, `SYSMASTER_AUTH_URL`, certificats Apple et Windows | L'application se lance en local, non signée |
 
 Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
 
@@ -134,6 +135,27 @@ Elles demandent l'application publiée (point 5 ci-dessus), car un téléphone n
 
 **Vérifier** : dans l'application, onglet Compte, « Activer les notifications », puis faites-vous envoyer une notification (réponse à un de vos sujets depuis un autre compte). Elle arrive en moins de 15 secondes, avec son titre seulement ; la toucher ouvre la page.
 
+### 6. Application de bureau (Windows, macOS, Linux)
+
+L'application (`apps/desktop`, Tauri) ouvre le site dans une fenêtre et ajoute au diagnostic « Lire l'état de cette machine » : services en échec, erreurs des journaux, disques, mémoire et réseau, en lecture seule, après une confirmation du système, avec relecture dans la page avant tout envoi.
+
+**Essayer en local, sans aucun compte** :
+
+1. Installez Rust (`https://rustup.rs`) et, sous Linux seulement, les bibliothèques de la vue web : `sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev`. Windows 10 et 11 ont déjà la vue web (WebView2) ; macOS aussi.
+2. Lancez la plateforme (option A ou B ci-dessus), puis `pnpm --filter @sysmaster/desktop start`. La fenêtre s'ouvre sur `http://localhost:3000/diagnostic`.
+3. Dans le diagnostic, « Lire l'état de cette machine » → confirmez → relisez chaque partie, décochez ce que vous ne voulez pas partager → « Ajouter au journal » → « Analyser ».
+4. Tests de la lecture : `pnpm --filter @sysmaster/desktop check` (tests et clippy).
+
+**Pour distribuer** :
+
+1. **Adresses** : `SYSMASTER_WEB_URL=https://votre-domaine.fr` et `SYSMASTER_AUTH_URL=https://auth.votre-domaine.fr` au moment de la construction (en HTTPS). Elles sont figées dans le paquet ; la même variable au lancement les remplace, pratique pour essayer une autre instance. Seules ces deux adresses et le paiement Stripe s'ouvrent dans la fenêtre ; tout autre lien part dans le navigateur.
+2. **Construire** : `pnpm --filter @sysmaster/desktop bundle` sur chaque système (macOS donne `.dmg`, Windows `.msi` et `-setup.exe`, Linux `.deb` et `.AppImage`). Plus simple : l'onglet **Actions → Bureau → Run workflow** de GitHub construit les trois et les dépose en artefacts (variables du dépôt `SYSMASTER_WEB_URL` et `SYSMASTER_AUTH_URL`).
+3. **Signature macOS** (sinon macOS refuse d'ouvrir l'application téléchargée) : le même Apple Developer Program que pour le mobile. Créez un certificat « Developer ID Application », exportez-le en `.p12`, puis ajoutez dans les secrets GitHub `APPLE_CERTIFICATE` (le `.p12` en base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (« Developer ID Application: Votre structure (ÉQUIPE) »), et pour la notarisation `APPLE_ID`, `APPLE_PASSWORD` (mot de passe d'application) et `APPLE_TEAM_ID`. Le workflow signe et fait notariser dès qu'ils sont là.
+4. **Signature Windows** (sinon SmartScreen avertit « éditeur inconnu ») : un certificat de signature de code (OV ou EV) auprès d'une autorité (environ 200 à 400 € par an), ou Azure Trusted Signing. Renseignez ensuite `bundle.windows.certificateThumbprint` (ou `signCommand` pour Azure) dans `apps/desktop/src-tauri/tauri.conf.json`, selon la [documentation Tauri](https://v2.tauri.app/distribute/sign/windows/).
+5. **Icône** : remplacez `apps/desktop/icon-source.png` (1024 × 1024) par le logo définitif, puis `pnpm --filter @sysmaster/desktop icons`.
+
+**Vérifier** : installez le paquet sur une machine qui n'a jamais vu SysMaster ; elle s'ouvre sans avertissement (si signée), la connexion fonctionne, et la lecture de la machine demande confirmation avant de lire.
+
 ### Autres réglages facultatifs
 
 - **Assistant avec Claude** : `AI_LLM=claude`, `ANTHROPIC_API_KEY` (service payant, facturé à l'usage) et un vrai `AI_SERVICE_TOKEN` (`openssl rand -hex 32`), que le service IA exige alors. Sans eux, l'assistant donne des réponses factices, ce qui suffit pour tester l'interface.
@@ -156,6 +178,7 @@ apps/web        Next.js 15, React 19, Tailwind 4, shadcn/ui, Framer Motion
 apps/api        NestJS 11, monolithe modulaire DDD/hexagonal, CQRS (@nestjs/cqrs), outbox
 packages/contracts  Types et schémas zod partagés
 apps/mobile     Application Android et iOS (Expo, React Native)
+apps/desktop    Application de bureau Windows, macOS, Linux (Tauri) et lecture de l'état de la machine
 services/ai     Service IA FastAPI (assistant, RAG, agents)
 db/             Migrations SQL et données de démo
 infra/          Dockerfiles, script de migration

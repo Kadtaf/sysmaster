@@ -33,6 +33,14 @@ Les variables d'environnement sont décrites dans [`.env.example`](../.env.examp
 - **Session** : elle suit celle du royaume (30 minutes d'inactivité, 10 heures au plus, `ssoSessionIdleTimeout` et `ssoSessionMaxLifespan`), comme sur le site. Pour garder les apprenants connectés plus longtemps sur mobile, préférez une durée propre au client plutôt que d'allonger celle de tout le royaume.
 - **Données sur le téléphone** : jeton de rafraîchissement dans le trousseau, contenus pédagogiques consultés dans le dossier privé de l'application, sauvegarde Android désactivée (`allowBackup: false`). Rien de personnel n'est mis en cache ; la déconnexion efface tout.
 
+### Application de bureau
+
+- **Développer** : Rust installé (et sous Linux les bibliothèques de la vue web, voir le README), la plateforme lancée, puis `pnpm --filter @sysmaster/desktop start`. `pnpm --filter @sysmaster/desktop check` lance les tests et clippy.
+- **Adresses** (`SYSMASTER_WEB_URL`, `SYSMASTER_AUTH_URL`, par défaut `http://localhost:3000` et `http://localhost:8080`) : figées au moment de la construction, remplaçables au lancement par la même variable. La connexion passe par le site, comme dans un navigateur : rien à ajouter dans Keycloak.
+- **Fenêtre** : n'ouvre que le site, Keycloak et le paiement Stripe ; tout autre lien part dans le navigateur par défaut. Seule l'origine du site peut demander la lecture de la machine (permission ajoutée au démarrage, `src-tauri/src/lib.rs`).
+- **Lecture de la machine** : liste fermée par système dans `src-tauri/src/probe/plan.rs`, relue en revue de code (un test refuse tout verbe PowerShell autre que lecture et tout interpréteur de commandes). Aucune lecture ne demande les droits d'administrateur. Rien n'est envoyé par l'application elle-même : la page reçoit le texte et la personne décide.
+- **Paquets** : workflow « Bureau » lancé à la main (macOS, Windows, Linux, en artefacts pendant 14 jours). Signature et notarisation : secrets Apple décrits dans le README ; certificat Windows dans `tauri.conf.json`. Sans signature, macOS bloque l'ouverture et Windows affiche un avertissement SmartScreen.
+
 ## 2. Rôles
 
 Les rôles se donnent dans **Keycloak** (console d'administration → royaume `sysmaster` → Utilisateurs → *Role mapping*). L'API les relit dans le jeton à chaque connexion et les recopie dans `iam.user_roles` : il n'y a rien à faire côté base.
