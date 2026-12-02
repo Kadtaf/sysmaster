@@ -4,6 +4,7 @@
     uv run python -m evals.run --llm claude           # vrai modèle (ANTHROPIC_API_KEY, payant)
     uv run python -m evals.run --llm claude --judge   # + juge par modèle (fidélité, pédagogie)
     uv run python -m evals.run --core-url http://localhost:4000/api/v1   # vraie recherche de l'API
+    AI_EMBEDDER=fastembed uv run --extra fastembed python -m evals.run --kb-semantic   # + recherche par le sens
 
 Écrit un rapport dans evals/reports/ et sort en erreur si un seuil de evals/thresholds.toml
 n'est pas atteint. Les attentes sont dans evals/golden/ : on ne les ajuste pas pour faire passer
@@ -24,7 +25,7 @@ from app.agents.router import route
 from app.llm.claude import ClaudeLlm
 from app.llm.fake import FakeLlm
 from app.orchestrator import ask
-from app.rag.retriever import CoreApiRetriever, Document, Retriever
+from app.rag.retriever import CoreApiRetriever, Document, Retriever, SemanticKbRetriever
 from app.schemas import RISK_ORDER, AskRequest
 from evals.retriever import SnapshotRetriever
 
@@ -166,6 +167,23 @@ def markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+async def semantic(source) -> Retriever:
+    """Même assemblage qu'en production (SemanticKbRetriever), avec un index Qdrant en mémoire."""
+    from typing import get_args
+
+    from qdrant_client import AsyncQdrantClient
+
+    from app.config import embedder, settings
+    from app.rag.kb_index import KbEntry, KbIndex
+    from app.schemas import Platform
+
+    commands = source.commands if isinstance(source, SnapshotRetriever) else await source.published(get_args(Platform))
+    index = KbIndex(AsyncQdrantClient(location=":memory:"), embedder(), "eval_kb", settings().rag_min_similarity)
+    report = await index.sync(KbEntry.from_command(c) for c in commands)
+    print(f"Index sémantique des fiches : {report.indexed} fiches, modèle {index.embedder.name}")
+    return SemanticKbRetriever(source, index)
+
+
 async def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--llm", choices=["fake", "claude"], default="fake")
@@ -174,10 +192,17 @@ async def main(argv: list[str]) -> int:
     p.add_argument("--judge", action="store_true", help="juge par modèle (exige --llm claude ; payant)")
     p.add_argument("--core-url", help="utiliser la recherche de l'API cœur au lieu de l'instantané")
     p.add_argument("--suite", choices=["all", "assistant", "extract"], default="all")
+    p.add_argument(
+        "--kb-semantic",
+        action="store_true",
+        help="ajoute l'index sémantique des fiches (Qdrant en mémoire, modèle de AI_EMBEDDER : fastembed pour une vraie mesure)",
+    )
     args = p.parse_args(argv)
 
     llm = ClaudeLlm(args.model, args.effort, 8000) if args.llm == "claude" else FakeLlm()
-    retriever = CoreApiRetriever(args.core_url) if args.core_url else SnapshotRetriever()
+    retriever: Retriever = CoreApiRetriever(args.core_url) if args.core_url else SnapshotRetriever()
+    if args.kb_semantic:
+        retriever = await semantic(retriever)
     judge = None
     if args.judge:
         if args.llm != "claude":

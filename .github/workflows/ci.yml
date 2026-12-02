@@ -100,6 +100,36 @@ jobs:
       - name: Évaluation hors ligne
         run: uv run python -m evals.run --llm fake
 
+  semantic-eval:
+    name: Recherche sémantique des fiches (mesure)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai
+    env:
+      AI_EMBEDDER: fastembed
+      EMBED_CACHE_DIR: ${{ github.workspace }}/.models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.32
+          enable-cache: true
+          cache-dependency-glob: services/ai/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --locked --extra fastembed
+      # Le modèle multilingue (celui de l'image) : téléchargé une fois, puis gardé en cache.
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: embed-paraphrase-multilingual-MiniLM-L12-v2
+      # Mesure seulement, sans bloquer la PR : l'index sémantique n'est actif qu'avec Qdrant.
+      # Le résultat (taux de fiches retrouvées) est dans le résumé du job.
+      - name: Évaluation avec l'index sémantique
+        run: |
+          uv run python -m evals.run --llm fake --suite assistant --kb-semantic | tee eval.md || true
+          cat eval.md >> "$GITHUB_STEP_SUMMARY"
+
   helm:
     name: Chart Helm
     runs-on: ubuntu-latest
