@@ -27,7 +27,7 @@ Essayez avec `/commandes/linux-rm-rf`, puis regardez l'alternative proposée, `t
 
 ### Tester ma compréhension
 
-Quand une fiche a un quiz relu et publié, la section **Tester ma compréhension** y mène. Répondez à toutes les questions, puis validez : vous voyez votre score, les questions justes et fausses, la bonne réponse et le **pourquoi** de chacune. Une question à cases à cocher n'est juste que si vous cochez exactement les bonnes réponses. Vous pouvez recommencer autant de fois que vous le voulez. Sans compte, rien n'est enregistré ; connecté, chaque tentative est gardée.
+Quand une fiche a un quiz relu et publié, la section **Tester ma compréhension** y mène. Répondez à toutes les questions, puis validez : vous voyez votre score, les questions justes et fausses, la bonne réponse et le **pourquoi** de chacune. Une question à cases à cocher n'est juste que si vous cochez exactement les bonnes réponses. Certains quiz contiennent des **exercices** : remettre les étapes d'une démarche dans l'ordre (avec les flèches, ou au clavier), ou écrire la commande demandée. La commande que vous tapez n'est jamais exécutée : elle est comparée aux formes acceptées, sans tenir compte des espaces en trop, d'un « sudo » en tête ni d'un « ; » final (ni de la casse pour Windows). Essayez par exemple `/quiz/exercices-disque-plein`, lié à la fiche df. Vous pouvez recommencer autant de fois que vous le voulez. Sans compte, rien n'est enregistré ; connecté, chaque tentative est gardée.
 
 ### Faire un diagnostic
 

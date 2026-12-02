@@ -83,4 +83,23 @@ test.describe('connecté', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status')).toContainText('bonnes réponses');
   });
+
+  test('les exercices se font entièrement au clavier', async ({ page }) => {
+    await page.goto('/quiz/exercices-disque-plein', { waitUntil: 'networkidle' });
+    const tabTo = async (target: ReturnType<typeof page.locator>) => {
+      for (let i = 0; i < 60 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+    };
+    // Déplacer une étape avec Entrée sur « Descendre », puis taper la commande.
+    const firstStep = page.locator('ol ol > li').first().locator('span').nth(1);
+    const before = await firstStep.textContent();
+    await tabTo(page.getByRole('button', { name: /^Descendre/ }).first());
+    await page.keyboard.press('Enter');
+    await expect(page.locator('ol ol > li').nth(1).locator('span').nth(1)).toHaveText(before ?? '');
+    await tabTo(page.getByRole('textbox', { name: /Votre commande/ }));
+    await page.keyboard.type('df -h');
+    await tabTo(page.getByRole('button', { name: 'Corriger' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('bonnes réponses');
+  });
 });

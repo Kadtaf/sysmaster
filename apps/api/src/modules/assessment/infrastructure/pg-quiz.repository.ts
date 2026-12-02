@@ -41,8 +41,8 @@ export class PgQuizRepository extends QuizRepository {
   }
 
   async key(quizId: string): Promise<KeyedQuestion[]> {
-    const { rows } = await this.db.query<{ id: string; answer: string[]; explanation: string }>(
-      `SELECT x.id, x.answer, x.explanation FROM assessment.quiz_questions qq JOIN assessment.questions x ON x.id = qq.question_id
+    const { rows } = await this.db.query<KeyedQuestion & Record<string, unknown>>(
+      `SELECT x.id, x.type, x.platform::text AS platform, x.answer, x.explanation FROM assessment.quiz_questions qq JOIN assessment.questions x ON x.id = qq.question_id
         WHERE qq.quiz_id = $1 AND x.reviewed ORDER BY qq.position`,
       [quizId],
     );
