@@ -151,6 +151,8 @@ Si le texte lu est incomplet, ou si le message n'est pas du texte (écran bleu, 
 
 Cette fois, l'image est envoyée : au modèle d'IA (Claude, d'Anthropic), réduite et sans ses métadonnées (position, appareil). SysMaster ne la conserve pas. Ce qui est visible à l'écran (un nom, une adresse) ne peut pas être masqué avant l'envoi : recadrez sur le message d'erreur. Chaque lecture compte dans votre quota quotidien d'IA, et une même image n'est lue qu'une fois.
 
+Dans l'application mobile (onglet Dépanner), il n'y a pas de lecture locale : connecté, « Choisir une capture » ouvre vos photos (sans accès à l'appareil photo), puis « Faire lire la capture par l'IA » l'envoie, avec le même avertissement et les mêmes règles. Choisir une photo n'envoie rien.
+
 ### Diagnostic avec l'IA
 
 Connecté, cochez « Repérer les symptômes avec l'IA » sur la page Diagnostic. L'IA lit votre description et le journal collé, et montre pour chaque symptôme retenu le passage exact qui le justifie : vous voyez ce qu'elle a compris, et vous pouvez corriger en cochant d'autres symptômes. Les causes, elles, sont toujours classées par le moteur de diagnostic, avec son raisonnement. Chaque analyse par l'IA compte dans le même quota quotidien que l'assistant.

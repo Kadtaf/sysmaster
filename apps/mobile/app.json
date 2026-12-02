@@ -15,7 +15,20 @@
       "package": "ai.sysmaster.app",
       "allowBackup": false
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-web-browser", "expo-notifications"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SysMaster ouvre vos photos seulement pour la capture d’écran que vous choisissez, à faire lire par l’IA du diagnostic.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
     "experiments": { "typedRoutes": false }
   }
 }

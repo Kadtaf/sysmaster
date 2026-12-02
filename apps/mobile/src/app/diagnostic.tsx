@@ -2,6 +2,7 @@ import type { AnalyzeResponse, SymptomDto } from '@sysmaster/contracts';
 import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { DiagnosticResult } from '../components/diagnostic-result';
+import { ScreenshotAi } from '../components/screenshot-ai';
 import { Body, Button, ErrorView, Field, Loading, Screen, Title } from '../components/ui';
 import { failureMessage } from '../lib/assistant';
 import { useAuth } from '../lib/auth/auth-context';
@@ -88,6 +89,8 @@ export default function Diagnostic() {
         placeholder="ex. Event ID 41, Kernel-Power, critique"
         hint="Ne collez pas de mots de passe ni de données personnelles."
       />
+
+      <ScreenshotAi api={api} signedIn={signedIn} platform="windows" onText={(text) => setEvidence((e) => [e.trim(), text].filter(Boolean).join('\n\n'))} />
 
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <Switch
