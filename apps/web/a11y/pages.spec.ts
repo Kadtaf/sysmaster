@@ -92,6 +92,19 @@ test.describe('apprenant connecté', () => {
     }
   });
 
+  test('exercices corrigés (remettre dans l’ordre, écrire la commande)', async ({ page }) => {
+    await page.goto('/quiz/exercices-disque-plein', { waitUntil: 'networkidle' });
+    await expectNoViolations(page, 'exercices avant correction');
+    await page.getByRole('button', { name: /^Descendre/ }).first().click();
+    await page.getByRole('textbox', { name: /Votre commande/ }).fill('df -h');
+    await page.getByRole('button', { name: 'Corriger' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectNoViolations(page, `exercices corrigés [${colorScheme}]`);
+    }
+  });
+
   test('test de positionnement rendu', async ({ page }) => {
     await page.goto('/positionnement', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Commencer le test' }).click();

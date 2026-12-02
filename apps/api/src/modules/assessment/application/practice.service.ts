@@ -17,7 +17,8 @@ export class PracticeService {
     const q = await this.quizzes.find(slug);
     if (!q) throw new NotFoundException('Quiz introuvable');
     const { id: _id, ...dto } = q;
-    return dto;
+    // Étapes à remettre dans l'ordre : présentées mélangées, sinon l'ordre de rédaction donnerait la réponse.
+    return { ...dto, questions: dto.questions.map((x) => (x.type === 'ordering' ? { ...x, choices: shuffled(x.choices) } : x)) };
   }
 
   async attempt(user: AuthenticatedUser | null, slug: string, input: QuizAttemptInput): Promise<QuizAttemptResultDto> {
@@ -28,4 +29,19 @@ export class PracticeService {
     if (user) await this.quizzes.recordAttempt(q.id, user.id, input.answers, result.score, result.passed);
     return { ...result, recorded: !!user };
   }
+}
+
+/** Mélange de Fisher-Yates ; refait tant que le résultat est l'ordre d'origine (qui peut être la réponse). */
+export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  if (items.length < 2) return [...items];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    if (out.some((x, i) => x !== items[i])) return out;
+  }
+  // Hasard défavorable (ou générateur figé en test) : un décalage d'un cran suffit.
+  return [...items.slice(1), items[0]];
 }

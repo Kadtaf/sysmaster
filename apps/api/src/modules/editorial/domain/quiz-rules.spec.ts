@@ -33,4 +33,25 @@ describe('règles de publication d’un quiz', () => {
     expect(messages(quiz([question({ answer: [] })]))).toEqual(['Question 1 : aucune bonne réponse cochée.']);
     expect(messages(quiz([question({ choices: [{ id: 'a', text: 'x' }, { id: 'a', text: 'y' }] })]))).toContain('Question 1 : deux choix ont la même lettre.');
   });
+
+  it('exercice « remettre dans l’ordre » : chaque étape une fois, trois au moins', () => {
+    const steps = [{ id: 'a', text: 'Observer avec df' }, { id: 'b', text: 'Chercher avec du' }, { id: 'c', text: 'Supprimer' }];
+    expect(messages(quiz([question({ type: 'ordering', choices: steps, answer: ['a', 'b', 'c'] })]))).toEqual([]);
+    expect(messages(quiz([question({ type: 'ordering', choices: steps, answer: ['a', 'a', 'c'] })]))).toEqual([
+      'Question 1 : l’ordre attendu doit reprendre chaque étape une fois.',
+    ]);
+    expect(messages(quiz([question({ type: 'ordering', choices: steps.slice(0, 2), answer: ['a', 'b'] })]))).toEqual([
+      'Question 1 : au moins trois étapes à remettre dans l’ordre.',
+    ]);
+  });
+
+  it('exercice « écrire la commande » : sans choix, au moins une forme acceptée, une ligne', () => {
+    const cmd = (over: Partial<QuizQuestion>) => question({ type: 'command', choices: [], answer: ['df -h'], ...over });
+    expect(messages(quiz([cmd({})]))).toEqual([]);
+    expect(messages(quiz([cmd({ answer: [] })]))).toEqual(['Question 1 : indiquez au moins une forme de commande acceptée.']);
+    expect(messages(quiz([cmd({ answer: ['df -h\nrm -rf /'] })]))).toEqual(['Question 1 : une commande acceptée tient sur une seule ligne.']);
+    expect(messages(quiz([cmd({ choices: [{ id: 'a', text: 'df' }] })]))).toEqual([
+      'Question 1 : une question « écrire la commande » ne propose pas de choix.',
+    ]);
+  });
 });

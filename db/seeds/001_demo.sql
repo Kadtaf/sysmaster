@@ -356,6 +356,24 @@ INSERT INTO assessment.quiz_questions VALUES
   ('00000000-0000-4000-8900-000000000001','00000000-0000-4000-8800-000000000002',2,1)
 ON CONFLICT DO NOTHING;
 
+-- Exercices (quiz d'entraînement) : remettre une démarche dans l'ordre, écrire la commande.
+INSERT INTO assessment.questions (id, type, prompt_md, choices, answer, explanation, difficulty, platform, reviewed) VALUES
+  ('00000000-0000-4000-8800-000000000003','ordering','Un serveur signale « No space left on device ». Dans quel ordre procédez-vous ?',
+   '[{"id":"a","text":"Mesurer l''espace par système de fichiers (df -h)"},{"id":"b","text":"Trouver les dossiers qui grossissent (du -xh --max-depth=1)"},{"id":"c","text":"Vérifier ce qui écrit dans ces dossiers (journaux, sauvegardes)"},{"id":"d","text":"Libérer l''espace : rotation des journaux ou déplacement des archives"}]',
+   '["a","b","c","d"]','On observe d''abord (quel disque, quel dossier), on comprend ensuite (qui écrit), et on n''agit qu''en dernier : supprimer au hasard peut effacer des données utiles sans régler la cause.',
+   'beginner','linux',true),
+  ('00000000-0000-4000-8800-000000000004','command','Écrivez la commande qui affiche l''espace libre de chaque système de fichiers, en unités lisibles (Go, Mo).',
+   '[]','["df -h","df -H"]','df -h affiche les tailles en puissances de 1024 (Gi), df -H en puissances de 1000 (Go). C''est la première observation quand un disque est plein.',
+   'beginner','linux',true)
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.quizzes (id, slug, title, kind, pass_score, platform) VALUES
+  ('00000000-0000-4000-8900-000000000002','exercices-disque-plein','Exercices : disque plein','practice',50,'linux')
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.quiz_questions VALUES
+  ('00000000-0000-4000-8900-000000000002','00000000-0000-4000-8800-000000000003',1,1),
+  ('00000000-0000-4000-8900-000000000002','00000000-0000-4000-8800-000000000004',2,1)
+ON CONFLICT DO NOTHING;
+
 -- Gamification -----------------------------------------------------------------
 INSERT INTO gamification.levels VALUES
   (1,0,'Curieux'),(2,100,'Apprenti'),(3,300,'Dépanneur'),(4,700,'Technicien'),(5,1500,'Administrateur'),

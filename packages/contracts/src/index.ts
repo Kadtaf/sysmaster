@@ -421,13 +421,23 @@ export const AgentProfileContentSchema = z.object({
 });
 export type AgentProfileContent = z.infer<typeof AgentProfileContentSchema>;
 
-/** Quiz d'entraînement : questions à choix, chacune avec l'explication de la bonne réponse. */
+/**
+ * Quiz d'entraînement, chaque question avec l'explication de la bonne réponse. Types :
+ * - single / multiple : choix (`answer` = lettres justes) ;
+ * - ordering (exercice) : remettre des étapes dans l'ordre (`answer` = toutes les lettres, dans le bon ordre) ;
+ * - command (exercice) : écrire la commande (`choices` vide, `answer` = formes acceptées). Jamais exécutée.
+ */
+export const QUIZ_QUESTION_TYPES = ['single', 'multiple', 'ordering', 'command'] as const;
+export type QuizQuestionType = (typeof QUIZ_QUESTION_TYPES)[number];
+/** Longueur maximale d'une commande saisie ou acceptée. */
+export const QUIZ_COMMAND_MAX = 300;
 const choiceId = z.string().regex(/^[a-f]$/, 'lettre de a à f');
 export const QuizQuestionSchema = z.object({
-  type: z.enum(['single', 'multiple']),
+  type: z.enum(QUIZ_QUESTION_TYPES),
   promptMd: req(2000),
   choices: z.array(z.object({ id: choiceId, text: req(500) })).max(6).default([]),
-  answer: z.array(choiceId).max(6).default([]),
+  /** Lettres (choix, ordre) ou formes acceptées (commande) : les règles de publication vérifient selon le type. */
+  answer: z.array(z.string().max(QUIZ_COMMAND_MAX)).max(6).default([]),
   /** Pourquoi la bonne réponse est juste, et pourquoi les autres ne le sont pas. */
   explanation: text(3000),
   difficulty: z.enum(DIFFICULTIES),
@@ -665,11 +675,15 @@ export interface PracticeQuizDto {
   platform: Platform | null;
   commandSlug: string | null;
   passScore: number;
-  questions: { id: string; type: 'single' | 'multiple'; promptMd: string; choices: { id: string; text: string }[]; difficulty: Difficulty }[];
+  /** Pour « ordering », les étapes arrivent mélangées ; pour « command », `choices` est vide. */
+  questions: { id: string; type: QuizQuestionType; promptMd: string; choices: { id: string; text: string }[]; difficulty: Difficulty }[];
 }
 export const QuizAttemptSchema = z.object({
-  /** Identifiant de question → lettres cochées. Une question sans réponse compte comme fausse. */
-  answers: z.record(z.string().uuid(), z.array(z.string().regex(/^[a-f]$/)).max(6)),
+  /**
+   * Identifiant de question → réponse : lettres cochées (choix), lettres dans l'ordre choisi (ordering),
+   * ou la commande saisie en un seul élément (command). Une question sans réponse compte comme fausse.
+   */
+  answers: z.record(z.string().uuid(), z.array(z.string().max(QUIZ_COMMAND_MAX)).max(6)),
 });
 export type QuizAttemptInput = z.infer<typeof QuizAttemptSchema>;
 export interface QuizAttemptResultDto {
