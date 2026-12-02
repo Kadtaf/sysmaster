@@ -15,6 +15,7 @@ from app.schemas import (
     DraftLogFinding,
     DraftQuestion,
     DraftQuiz,
+    DraftScreenshot,
     DraftStep,
     DraftSymptom,
 )
@@ -78,6 +79,20 @@ class FakeLlm:
             if re.search(r"error|erreur|critical|critique|fail", line, re.IGNORECASE)
         ][:5]
         return LlmResult(draft=DraftExtraction(symptoms=symptoms, log_findings=findings), outcome="answered", model=self.model)
+
+    async def describe_image(self, system: str, user: str, image_base64: str, media_type: str) -> LlmResult[DraftScreenshot]:
+        """Ne regarde pas l'image : renvoie un message d'erreur Windows type, avec une adresse à masquer
+        (pour vérifier de bout en bout que la réponse est nettoyée)."""
+        return LlmResult(
+            draft=DraftScreenshot(
+                visible_text="Le service Spouleur d'impression n'a pas pu démarrer.\nErreur 1053 : le service n'a pas répondu à temps.\n"
+                "Contact : support@exemple.fr",
+                description=f"Boîte de dialogue d'erreur Windows (modèle factice, image {media_type} de {len(image_base64) * 3 // 4} octets).",
+                is_screenshot=True,
+            ),
+            outcome="answered",
+            model=self.model,
+        )
 
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]:
         """Une question par demande, construite sur le titre du contenu (aucune invention)."""

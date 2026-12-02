@@ -74,6 +74,21 @@ class DraftExtraction(BaseModel):
     log_findings: list[DraftLogFinding] = Field(default_factory=list, description="Au plus 5 lignes de journal significatives.")
 
 
+class DraftScreenshot(BaseModel):
+    """Lecture d'une capture d'écran : ce qui est écrit, puis ce que l'on voit. Pas de cause : le moteur décide."""
+
+    visible_text: str = Field(
+        description="Le texte lisible de la capture, recopié mot pour mot, une ligne par ligne affichée. "
+        "Codes d'erreur exacts. Chaîne vide s'il n'y a aucun texte lisible."
+    )
+    description: str = Field(
+        description="Ce que montre la capture en une à trois phrases en français : application ou fenêtre, "
+        "type de message (erreur, avertissement, écran bleu…), éléments visuels utiles (icône, barre de progression). "
+        "Sans deviner la cause ni proposer de solution."
+    )
+    is_screenshot: bool = Field(description="Faux si l'image n'est pas une capture ou une photo d'écran.")
+
+
 # --------------------------------------------------------------------------- Ce que renvoie le service
 class Source(Camel):
     ref: int
@@ -169,6 +184,29 @@ class ExtractResponse(Camel):
     symptoms: list[ExtractedSymptom]
     log_findings: list[LogFinding]
     notes: list[str] = Field(default_factory=list, description="Éléments écartés par les garde-fous.")
+    model: str
+    usage: Usage
+    latency_ms: int
+    outcome: Literal["answered", "refused"]
+
+
+# --------------------------------------------------------------------------- Lecture de captures d'écran
+ImageMediaType = Literal["image/png", "image/jpeg", "image/webp"]
+# Limite de l'API Anthropic par image (5 Mo une fois décodée) ; en base64, un tiers de plus.
+SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024
+
+
+class ScreenshotRequest(Camel):
+    platform: Platform
+    media_type: ImageMediaType
+    image_base64: str = Field(min_length=16, max_length=SCREENSHOT_MAX_BYTES * 4 // 3 + 4)
+
+
+class ScreenshotResponse(Camel):
+    visible_text: str
+    description: str
+    is_screenshot: bool
+    masked: dict[str, int] = Field(default_factory=dict, description="Données personnelles retirées de la réponse, par nature.")
     model: str
     usage: Usage
     latency_ms: int

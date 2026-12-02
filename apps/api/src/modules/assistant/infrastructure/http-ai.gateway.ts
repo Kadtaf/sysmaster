@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  AiAskRequest, AiAskResponse, AiExtractRequest, AiExtractResponse, AiGateway, AiLabRequest, AiLabResponse, AiQuizRequest, AiQuizResponse, AiStreamEvent, AiUnavailableError,
+  AiAskRequest, AiAskResponse, AiExtractRequest, AiExtractResponse, AiGateway, AiLabRequest, AiLabResponse, AiQuizRequest, AiQuizResponse, AiScreenshotRequest, AiScreenshotResponse, AiStreamEvent, AiUnavailableError,
 } from '../application/ports';
 import { DEV_AI_TOKEN } from '../../../shared/security/production-config';
 
@@ -62,6 +62,10 @@ export class HttpAiGateway extends AiGateway {
 
   extractSymptoms(req: AiExtractRequest): Promise<AiExtractResponse> {
     return this.post<AiExtractResponse>('/v1/diagnostic/extract', req);
+  }
+
+  describeScreenshot(req: AiScreenshotRequest): Promise<AiScreenshotResponse> {
+    return this.post<AiScreenshotResponse>('/v1/diagnostic/screenshot', req);
   }
 
   private async post<T>(path: string, body: unknown, timeoutMs = this.timeoutMs): Promise<T> {

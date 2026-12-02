@@ -85,8 +85,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             Quand l’assistant utilise un modèle d’IA externe (Anthropic, Claude), le texte de votre question et les extraits de
-            documentation utiles lui sont transmis, sans votre nom ni votre e-mail. Anthropic peut traiter ces données hors de
-            l’Union européenne, dans le cadre de clauses contractuelles types.
+            documentation utiles lui sont transmis, sans votre nom ni votre e-mail. Si vous demandez au diagnostic de faire lire
+            une capture d’écran par l’IA, l’image lui est aussi transmise, sans ses métadonnées ; SysMaster ne la conserve pas.
+            La lecture d’une capture sans l’IA se fait dans votre navigateur et n’envoie rien. Anthropic peut traiter ces
+            données hors de l’Union européenne, dans le cadre de clauses contractuelles types.
           </li>
           <li>
             Le paiement passe par Stripe, qui recueille vos coordonnées de paiement : SysMaster ne voit jamais votre numéro de

@@ -117,9 +117,9 @@ export function DiagnosticForm() {
         </div>
 
         <ScreenshotReader
-          onText={(text) =>
-            setEvidence((e) => [e.trim(), `--- Texte lu sur une capture d'écran ---\n${text}`].filter(Boolean).join('\n\n'))
-          }
+          platform="windows"
+          token={session?.accessToken}
+          onText={(text) => setEvidence((e) => [e.trim(), text].filter(Boolean).join('\n\n'))}
         />
 
         <label className="flex items-start gap-2 text-sm">

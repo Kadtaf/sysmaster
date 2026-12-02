@@ -40,6 +40,7 @@ export AI_LLM=claude ANTHROPIC_API_KEY=…   # clé créée sur console.anthropi
 | `POST /v1/ask/stream` | même requête ; Server-Sent Events `meta` (`agent`, `domain`, `consulted`), `delta`* (`field` : `summary` ou `explanation`, `text`), puis `answer` (même contenu que `/v1/ask`) ou `error`. Les étapes et commandes n'arrivent qu'avec `answer`, après les garde-fous |
 | `POST /v1/quiz/generate` | en-tête `x-ai-token` ; `{ title, platform?, level, text, count≤10 }` → `{ questions[{type, promptMd, choices[{id,text}], answer[], explanation, difficulty}], notes, model, usage, latencyMs, outcome }`. Questions mal formées écartées (choix, réponse, explication), identifiants réécrits a, b, c… (`app/quiz.py`) ; une personne relit avant publication |
 | `POST /v1/diagnostic/extract` | en-tête `x-ai-token` ; `{ platform, description, evidence, catalogue[{code,label}] }` → `{ symptoms[{code, quote, source}], logFindings[{summary, quote}], notes, model, usage, latencyMs, outcome }`. Codes hors catalogue et citations introuvables écartés (`app/diagnostic/extract.py`) |
+| `POST /v1/diagnostic/screenshot` | en-tête `x-ai-token` ; `{ platform, mediaType (image/png, image/jpeg, image/webp), imageBase64 }` → `{ visibleText, description, isScreenshot, masked, model, usage, latencyMs, outcome }`. Image vérifiée (base64, 5 Mo, format réel), lue par le modèle de vision, réponse masquée ; ni l'image ni le texte ne sont journalisés. **422** si l'image est refusée (`app/diagnostic/screenshot.py`) |
 
 ## Chemin d'une question
 

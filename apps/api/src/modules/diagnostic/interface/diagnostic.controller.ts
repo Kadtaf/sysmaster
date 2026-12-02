@@ -1,11 +1,13 @@
-import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AnalyzeRequestSchema, type AnalyzeResponse, type SymptomDto } from '@sysmaster/contracts';
+import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AnalyzeRequestSchema, SCREENSHOT_UPLOAD_MAX_BYTES, type AnalyzeResponse, type ScreenshotReadingDto, type SymptomDto } from '@sysmaster/contracts';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, OptionalAuth, Public } from '../../iam/interface/auth.decorators';
 import { AnalyzeProblemCommand } from '../application/analyze-problem.command';
 import { ListSymptomsQuery } from '../application/list-symptoms.query';
+import { ReadScreenshotCommand, type UploadedImage } from '../application/read-screenshot.command';
 import { LIMITS, RateLimit } from '../../../shared/security/rate-limit';
 
 @ApiTags('diagnostic')
@@ -34,5 +36,19 @@ export class DiagnosticController {
     }
     // Anonyme possible ; si l'utilisateur est connecté, la session est rattachée à son historique.
     return this.commands.execute(new AnalyzeProblemCommand(parsed.data, user));
+  }
+
+  @Post('screenshot')
+  @RateLimit(LIMITS.ai)
+  // Image gardée en mémoire le temps de la requête, jamais écrite sur disque ; au-delà de 5 Mo : 413.
+  @UseInterceptors(FileInterceptor('image', { limits: { fileSize: SCREENSHOT_UPLOAD_MAX_BYTES, files: 1, fields: 2 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Recopie et décrit une capture d’écran avec le modèle de vision (connecté, quota IA)' })
+  screenshot(
+    @UploadedFile() image: UploadedImage | undefined,
+    @Body('platform') platform: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ScreenshotReadingDto> {
+    return this.commands.execute(new ReadScreenshotCommand(user, platform, image));
   }
 }

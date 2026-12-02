@@ -10,7 +10,7 @@ import jiter
 from pydantic import BaseModel
 
 from app.llm.port import LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, Usage
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, Usage
 
 LAB_MAX_TOKENS = 16_000
 
@@ -37,6 +37,14 @@ class ClaudeLlm:
         # Un lab complet (machine JSON, démarche, solution) est long : plafond de sortie relevé.
         return await self._parse(system, user, DraftLab, self.effort, max_tokens=max(self.max_tokens, LAB_MAX_TOKENS))
 
+    async def describe_image(self, system: str, user: str, image_base64: str, media_type: str) -> LlmResult[DraftScreenshot]:
+        # Recopier et décrire une capture : effort « low ». L'image vient avant la consigne (meilleurs résultats).
+        content = [
+            {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_base64}},
+            {"type": "text", "text": user},
+        ]
+        return await self._parse(system, content, DraftScreenshot, "low")
+
     async def answer_stream(self, system: str, user: str) -> AsyncIterator[dict[str, Any] | LlmResult[DraftAnswer]]:
         """Même requête que answer(), en flux : le JSON partiel est décodé à chaque fragment pour que l'appelant
         affiche le résumé et l'explication pendant la génération. La réponse validée arrive en dernier."""
@@ -54,11 +62,13 @@ class ClaudeLlm:
         yield self._result(final)
 
     async def _parse[T: BaseModel](
-        self, system: str, user: str, schema: type[T], effort: str, max_tokens: int | None = None
+        self, system: str, user: str | list[dict[str, Any]], schema: type[T], effort: str, max_tokens: int | None = None
     ) -> LlmResult[T]:
         return self._result(await self.client.beta.messages.parse(**self._params(system, user, schema, effort, max_tokens)))
 
-    def _params(self, system: str, user: str, schema: type[BaseModel], effort: str, max_tokens: int | None = None) -> dict[str, Any]:
+    def _params(
+        self, system: str, user: str | list[dict[str, Any]], schema: type[BaseModel], effort: str, max_tokens: int | None = None
+    ) -> dict[str, Any]:
         return {
             "model": self.model,
             "max_tokens": max_tokens or self.max_tokens,

@@ -45,3 +45,28 @@ export async function readScreenshot(file: Blob, onProgress: (ratio: number) => 
     await worker.terminate();
   }
 }
+
+/** Côté le plus long recommandé par Anthropic pour la vision : au-delà, l'image est réduite côté serveur. */
+const VISION_MAX_EDGE = 1568;
+const VISION_MAX_BYTES = 4.5 * 1024 * 1024;
+
+/**
+ * Prépare une capture pour le modèle de vision : réduite à 1568 px au plus et réencodée par un canvas,
+ * ce qui retire au passage les métadonnées du fichier (position GPS, appareil, date de prise de vue).
+ */
+export async function prepareForVision(file: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, VISION_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas indisponible');
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const encode = (type: string, quality?: number) =>
+    new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encodage impossible'))), type, quality));
+  // PNG garde le texte net ; une capture très chargée (photo d'écran) passe en JPEG.
+  const png = await encode('image/png');
+  return png.size <= VISION_MAX_BYTES ? png : encode('image/jpeg', 0.9);
+}
