@@ -1,4 +1,4 @@
-import type { AssistantAnswer } from '@sysmaster/contracts';
+import type { AssistantAnswer, QuizQuestionType } from '@sysmaster/contracts';
 
 export interface AiAskRequest {
   question: string;
@@ -47,7 +47,7 @@ export interface AiQuizRequest {
 
 export interface AiQuizResponse {
   questions: {
-    type: 'single' | 'multiple';
+    type: QuizQuestionType;
     promptMd: string;
     choices: { id: string; text: string }[];
     answer: string[];

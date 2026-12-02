@@ -32,7 +32,7 @@ Quand une fiche a un quiz relu et publié, la section **Tester ma compréhension
 ### Faire un diagnostic
 
 1. Décrivez la panne avec vos mots, par exemple « mon PC redémarre seul, surtout en jeu, et il chauffe ». Vous pouvez aussi cocher des symptômes.
-2. Si vous avez un extrait de journal, collez-le. Un indice comme `Event ID 41 Kernel-Power` change le classement des causes.
+2. Si vous avez un extrait de journal, collez-le. Un indice comme `Event ID 41 Kernel-Power` change le classement des causes. Pour un message d'erreur affiché à l'écran, choisissez plutôt « Lire une capture d'écran » : le texte de l'image est ajouté à l'extrait de journal (voir ci-dessous).
 3. Lisez les causes probables. Chacune donne sa **probabilité**, **pourquoi** vos symptômes y mènent, et un **plan d'action** ordonné avec le risque de chaque étape.
 4. Les **questions de clarification** sont celles qui départageraient le mieux les deux premières hypothèses.
 
@@ -138,6 +138,12 @@ Connecté, ouvrez **Assistant** et posez votre question (choisir la plateforme e
 - L'assistant n'exécute jamais rien. Ne lui donnez ni mot de passe, ni clé, ni donnée personnelle.
 - Le nombre de questions par 24 heures est limité ; il reste affiché sous la zone de saisie. Vos conversations sont conservées dans la colonne de gauche.
 - Les pouces 👍 / 👎 sous une réponse nous aident à améliorer l'assistant.
+
+### Lire une capture d'écran
+
+Sous l'extrait de journal, « Lire une capture d'écran » accepte une image PNG, JPEG, WebP ou BMP de 10 Mo au plus. Le texte est lu **dans votre navigateur** : l'image n'est envoyée nulle part, ni à SysMaster ni à un service tiers. Le premier usage télécharge le moteur de lecture depuis le site (environ 15 Mo), puis la lecture prend une à quelques secondes.
+
+Le texte lu est ajouté à l'extrait de journal, précédé de « Texte lu sur une capture d'écran ». Les adresses e-mail, mots de passe, jetons, numéros de carte, IBAN et numéros de téléphone repérés sont remplacés par « [e-mail masqué] », « [masqué] »… et le message vous dit ce qui a été retiré. **Relisez le texte avant d'analyser** : la lecture peut confondre des caractères (0 et O, 1 et l), ce qui compte dans un code d'erreur ; un avertissement s'affiche quand la lecture est incertaine. Recadrez la capture sur le message d'erreur pour une lecture plus fiable.
 
 ### Diagnostic avec l'IA
 

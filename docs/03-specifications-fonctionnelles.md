@@ -67,6 +67,8 @@ Chaque fiche commande contient : nom, utilité, historique, fonctionnement inter
 
 Entrées possibles : description libre, sélection de symptômes, capture d'écran (OCR), fichier de logs, collecte par l'agent `sysmaster-probe`.
 
+> **Livré (capture d'écran)** : sur `/diagnostic`, le texte d'une capture est lu dans le navigateur (OCR Tesseract en WebAssembly, français et anglais) ; l'image ne quitte jamais l'appareil. Le texte est masqué (e-mails, secrets, cartes, IBAN, téléphones), puis ajouté à l'extrait de journal où l'apprenant le relit et le corrige avant l'analyse ; un avertissement signale une lecture incertaine. Pas encore : description de l'image par un modèle de vision, capture depuis le mobile.
+
 Sortie :
 1. Liste de causes probables triées, chacune avec **probabilité**, **explication** (pourquoi ce symptôme pointe vers cette cause), **plan d'action** ordonné (étape, pourquoi, risque).
 2. **Score de confiance** global (dépend de l'écart entre la 1re et la 2e hypothèse et du nombre de preuves).

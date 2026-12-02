@@ -9,6 +9,7 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
+import { ScreenshotReader } from './screenshot-reader';
 
 const EXAMPLE = 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.';
 
@@ -114,6 +115,12 @@ export function DiagnosticForm() {
           />
           <p className="mt-1 text-xs text-muted-foreground">Ne collez pas de mots de passe ni de données personnelles.</p>
         </div>
+
+        <ScreenshotReader
+          onText={(text) =>
+            setEvidence((e) => [e.trim(), `--- Texte lu sur une capture d'écran ---\n${text}`].filter(Boolean).join('\n\n'))
+          }
+        />
 
         <label className="flex items-start gap-2 text-sm">
           <input

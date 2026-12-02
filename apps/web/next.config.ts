@@ -30,6 +30,20 @@ const csp = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * Fichiers de la lecture de captures (public/ocr) : le « worker » de Tesseract tourne sous la politique
+ * de son propre fichier, et il compile du WebAssembly. 'wasm-unsafe-eval' n'est accordé qu'à ces
+ * fichiers servis par le site, jamais aux pages : un script injecté dans une page n'en profite pas.
+ */
+const ocrCsp = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: csp },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -45,7 +59,18 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Même clé, règle plus loin dans la liste : elle remplace la politique générale pour ces fichiers.
+      {
+        source: '/ocr/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: ocrCsp },
+          // Fichiers lourds (15 Mo) et figés par la version des paquets : gardés une journée.
+          { key: 'Cache-Control', value: 'public, max-age=86400' },
+        ],
+      },
+    ];
   },
 };
 

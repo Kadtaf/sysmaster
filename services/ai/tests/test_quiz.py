@@ -63,3 +63,22 @@ def test_point_d_entree() -> None:
     assert res.status_code == 200
     body = res.json()
     assert len(body["questions"]) == 2 and {"promptMd", "choices", "answer", "explanation"} <= body["questions"][0].keys()
+
+
+def test_exercice_ordre_reecrit_dans_l_ordre_donne() -> None:
+    steps = [DraftChoice(id="x", text="Observer"), DraftChoice(id="y", text="Comprendre"), DraftChoice(id="z", text="Agir")]
+    out, note = check(q(type="ordering", choices=steps, answer=["x", "y", "z"]), 1)
+    assert note is None and [c.text for c in out.choices] == ["Observer", "Comprendre", "Agir"] and out.answer == ["a", "b", "c"]
+    # Le modèle a listé les étapes dans le désordre mais donné le bon ordre : on suit la réponse.
+    out, _ = check(q(type="ordering", choices=steps, answer=["z", "x", "y"]), 1)
+    assert [c.text for c in out.choices] == ["Agir", "Observer", "Comprendre"] and out.answer == ["a", "b", "c"]
+    assert check(q(type="ordering", choices=steps, answer=["x", "y"]), 1)[1].endswith("chaque étape une fois.")
+    assert check(q(type="ordering", choices=steps[:2], answer=["x", "y"]), 1)[1].endswith("entre 3 et 6 étapes distinctes.")
+
+
+def test_exercice_commande_sans_risque_seulement() -> None:
+    out, note = check(q(type="command", choices=[], answer=["df  -h", "df -h", "df -H"]), 1)
+    assert note is None and out.choices == [] and out.answer == ["df -h", "df -H"]
+    assert check(q(type="command", choices=[], answer=["rm -rf /var/log"]), 1)[1].startswith("Question 1 écartée : commande à risque")
+    assert check(q(type="command", choices=[], answer=[" "]), 1)[1].endswith("aucune forme de commande acceptée.")
+    assert check(q(type="command", choices=[], answer=["df -h\nrm -rf /"]), 1)[1].startswith("Question 1 écartée : une commande acceptée")

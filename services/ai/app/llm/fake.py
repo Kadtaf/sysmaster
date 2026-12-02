@@ -99,6 +99,28 @@ class FakeLlm:
             )
             for i in range(count)
         ]
+        if count >= 3:
+            # Les deux exercices, pour voir leur relecture dans le back-office sans clé.
+            questions[-2] = DraftQuestion(
+                type="ordering",
+                prompt=f"Exercice (modèle factice) : remettez dans l'ordre la démarche avant d'utiliser {name}.",
+                choices=[
+                    DraftChoice(id="a", text="Lire la fiche : ce que fait la commande et ses risques"),
+                    DraftChoice(id="b", text="Observer l'état actuel du système"),
+                    DraftChoice(id="c", text="Exécuter la commande"),
+                ],
+                answer=["a", "b", "c"],
+                explanation="Comprendre, observer, puis agir : dans cet ordre, on sait ce qu'on change.",
+                difficulty="beginner",
+            )
+            questions[-1] = DraftQuestion(
+                type="command",
+                prompt="Exercice (modèle factice) : écrivez la commande qui affiche l'espace disque libre en unités lisibles.",
+                choices=[],
+                answer=["df -h"],
+                explanation="df -h affiche l'espace libre de chaque système de fichiers en Go et Mo.",
+                difficulty="beginner",
+            )
         return LlmResult(draft=DraftQuiz(questions=questions), outcome="answered", model=self.model)
 
     async def generate_lab(self, system: str, user: str) -> LlmResult[DraftLab]:
