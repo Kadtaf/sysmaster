@@ -48,9 +48,11 @@ export interface StartedSellerPayout {
 export abstract class MarketplaceRepository {
   abstract seller(userId: string): Promise<SellerRow | null>;
   abstract joinSeller(userId: string, sharePct: number): Promise<void>;
-  /** Cours et labs publiés dont la personne a écrit la première version, avec leur mise en vente. */
+  /** Cours, labs et quiz publiés dont la personne a écrit la première version, avec leur mise en vente. */
   abstract authoredItems(userId: string): Promise<SellerCourseDto[]>;
   abstract ownsSellable(userId: string, kind: ItemKind, targetId: string): Promise<boolean>;
+  /** Quiz relié à une fiche de commande (il reste ouvert à tous). */
+  abstract linkedToCommand(quizId: string): Promise<boolean>;
   /** Lab exigé par une certification (il reste ouvert à tous). */
   abstract requiredByCertification(labId: string): Promise<boolean>;
   abstract product(id: string): Promise<ProductRow | null>;

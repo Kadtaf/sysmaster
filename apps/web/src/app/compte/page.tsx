@@ -114,9 +114,9 @@ export default async function AccountPage() {
 
       {(me.roles.includes('author') || me.roles.includes('admin')) && (
         <Card>
-          <CardTitle>Vendre mes cours et mes labs</CardTitle>
+          <CardTitle>Vendre mes contenus</CardTitle>
           <CardDescription>
-            Proposez les cours et les labs que vous avez écrits sur la marketplace et touchez une part de chaque vente.{' '}
+            Proposez les cours, labs et exercices que vous avez écrits sur la marketplace et touchez une part de chaque vente.{' '}
             <Link href="/vendre" className="link">Mon espace vendeur</Link>
           </CardDescription>
         </Card>

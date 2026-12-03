@@ -61,7 +61,9 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             Lisez l’explication de chaque question, surtout celles que vous avez manquées.
-            {!result.recorded && ' Connectez-vous pour garder une trace de vos essais.'}
+            {quiz.questions.length < quiz.questionCount
+              ? ` Ceci n’était que l’aperçu : le pack complet compte ${quiz.questionCount} questions.`
+              : !result.recorded && ' Connectez-vous pour garder une trace de vos essais.'}
           </p>
         </Card>
       )}

@@ -18,6 +18,7 @@ describe('marketplace', () => {
     expect(listingBlocker({ ...ok, priceCents: 50001 })).toMatch(/entre 1 € et 500 €/);
     expect(listingBlocker({ ...ok, priceCents: 10.5 })).toMatch(/entre 1 € et 500 €/);
     expect(listingBlocker({ ...ok, requiredByCertification: true })).toMatch(/certification/);
+    expect(listingBlocker({ ...ok, linkedToCommand: true })).toMatch(/fiche de commande/);
   });
 
   it('lab vendu : la machine demande un accès, l’énoncé reste libre', () => {
@@ -43,6 +44,7 @@ describe('marketplace', () => {
     expect(purchaseBlocker({ ...ok, hasAccess: true })).toMatch(/déjà accès/);
     expect(purchaseBlocker({ ...ok, waiver: false })).toMatch(/rétractation/);
     expect(purchaseBlocker({ ...ok, kind: 'lab', isSeller: true })).toBe('C’est votre propre lab.');
+    expect(purchaseBlocker({ ...ok, kind: 'quiz', hasAccess: true })).toBe('Vous avez déjà accès à ce pack d’exercices.');
   });
 
   it('gain du vendeur et versement', () => {

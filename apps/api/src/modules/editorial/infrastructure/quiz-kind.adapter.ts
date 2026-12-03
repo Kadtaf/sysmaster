@@ -24,7 +24,24 @@ export class QuizKindAdapter implements ContentKindAdapter<QuizContent> {
     const { rows } = c.commandSlug
       ? await this.db.query<{ slug: string }>(`SELECT slug FROM kb.commands WHERE slug = $1 AND status = 'published'`, [c.commandSlug])
       : { rows: [] };
-    return quizIssues(c, { knownCommands: new Set(rows.map((r) => r.slug)) });
+    const issues = quizIssues(c, { knownCommands: new Set(rows.map((r) => r.slug)) });
+    if (c.commandSlug) {
+      // Un pack d'exercices vendu ne s'attache pas à une fiche : la documentation reste ouverte à tous.
+      const sold = await this.db.query(
+        `SELECT 1 FROM billing.marketplace_products p JOIN assessment.quizzes q ON q.id = p.quiz_id
+          WHERE q.slug = $1 AND p.status <> 'rejected'`,
+        [c.slug],
+      );
+      if (sold.rows.length) issues.push({ field: 'commandSlug', message: 'Ce quiz est vendu sur la marketplace : il ne peut pas être relié à une fiche de commande.' });
+    }
+    return issues;
+  }
+
+  async reservedTo(quizId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ seller_id: string }>(
+      `SELECT seller_id FROM billing.marketplace_products WHERE quiz_id = $1 AND status IN ('pending', 'published', 'retired')`, [quizId],
+    );
+    return rows[0]?.seller_id ?? null;
   }
 
   async published(slug: string): Promise<{ targetId: string; content: QuizContent } | null> {

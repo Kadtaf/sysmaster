@@ -8,7 +8,7 @@ import { authOptions } from '@/lib/auth';
 import { SellerPanel } from './seller-panel';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Vendre mes cours et mes labs', robots: { index: false } };
+export const metadata: Metadata = { title: 'Vendre mes contenus', robots: { index: false } };
 
 type Props = { searchParams: Promise<{ versements?: string }> };
 

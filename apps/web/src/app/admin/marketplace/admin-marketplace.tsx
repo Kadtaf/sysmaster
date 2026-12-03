@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/lib/billing';
 import { apiRequest } from '@/lib/client-api';
-import { itemHref } from '@/lib/labels';
+import { itemHref, itemKindLabel } from '@/lib/labels';
 
 const field = 'rounded-md border bg-card p-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 const productLabel: Record<MarketplaceProductStatus, string> = { pending: 'à valider', published: 'en vente', rejected: 'refusée', retired: 'retirée' };
@@ -106,7 +106,7 @@ export function AdminMarketplace({ products: p0, sellers: s0, program }: { produ
           <Card key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1 space-y-1">
               <CardTitle><Link href={itemHref(p)} className="hover:underline">{p.title}</Link>
-                <span className="ml-2 text-sm font-normal text-muted-foreground">{p.kind === 'lab' ? 'Lab' : 'Cours'}</span></CardTitle>
+                <span className="ml-2 text-sm font-normal text-muted-foreground">{itemKindLabel[p.kind]}</span></CardTitle>
               <p className="text-sm text-muted-foreground">
                 {p.seller} ({p.sellerEmail}) · {formatPrice(p.priceCents, p.currency)} · {productLabel[p.status]} · {p.sales} vente{p.sales > 1 ? 's' : ''}
                 {p.reviewNote && ` · motif : ${p.reviewNote}`}

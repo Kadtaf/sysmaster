@@ -28,13 +28,26 @@ const REQUIRED_LAB = `EXISTS (SELECT 1 FROM assessment.certifications ce WHERE t
 /** Un lab se vend s'il est publié, simulé, écrit par la personne, et exigé par aucune certification. */
 const SELLABLE_LAB = `t.status = 'published' AND t.runtime = 'simulation' AND ${LAB_AUTHOR} = $1 AND NOT ${REQUIRED_LAB}`;
 
-/** Colonne de la cible d'une mise en vente (liste fermée : jamais une valeur reçue). */
-const TARGET: Record<ItemKind, 'course_id' | 'lab_id'> = { course: 'course_id', lab: 'lab_id' };
+/** Autrice ou auteur d'un quiz (alias z) : la personne qui en a écrit la première version publiée. */
+const QUIZ_AUTHOR = `(SELECT r.author_id FROM editorial.revisions r
+                       WHERE r.kind = 'quiz' AND r.quiz_id = z.id AND r.is_new AND r.status = 'published'
+                       ORDER BY r.reviewed_at LIMIT 1)`;
 
-/** Cible d'une mise en vente (alias p) : cours (c) ou lab (t). */
-const ITEM_JOIN = `LEFT JOIN learning.courses c ON c.id = p.course_id LEFT JOIN labs.lab_templates t ON t.id = p.lab_id`;
-const ITEM_COLUMNS = `CASE WHEN p.lab_id IS NULL THEN 'course' ELSE 'lab' END AS kind, coalesce(p.course_id, p.lab_id) AS target_id,
-                      coalesce(c.slug, t.slug) AS slug, coalesce(c.title, t.title) AS title`;
+/** Quiz (alias z) relié à une fiche de commande : il accompagne la documentation, ouverte à tous. */
+const LINKED_QUIZ = `EXISTS (SELECT 1 FROM kb.command_links l WHERE l.target_type = 'quiz' AND l.target_id = z.id)`;
+
+/** Un pack d'exercices se vend s'il est publié, d'entraînement, écrit par la personne, et relié à aucune fiche. */
+const SELLABLE_QUIZ = `z.status = 'published' AND z.kind = 'practice' AND ${QUIZ_AUTHOR} = $1 AND NOT ${LINKED_QUIZ}`;
+
+/** Colonne de la cible d'une mise en vente (liste fermée : jamais une valeur reçue). */
+const TARGET: Record<ItemKind, 'course_id' | 'lab_id' | 'quiz_id'> = { course: 'course_id', lab: 'lab_id', quiz: 'quiz_id' };
+
+/** Cible d'une mise en vente (alias p) : cours (c), lab (t) ou pack d'exercices (z). */
+const ITEM_JOIN = `LEFT JOIN learning.courses c ON c.id = p.course_id LEFT JOIN labs.lab_templates t ON t.id = p.lab_id
+                   LEFT JOIN assessment.quizzes z ON z.id = p.quiz_id`;
+const ITEM_COLUMNS = `CASE WHEN p.course_id IS NOT NULL THEN 'course' WHEN p.lab_id IS NOT NULL THEN 'lab' ELSE 'quiz' END AS kind,
+                      coalesce(p.course_id, p.lab_id, p.quiz_id) AS target_id,
+                      coalesce(c.slug, t.slug, z.slug) AS slug, coalesce(c.title, t.title, z.title) AS title`;
 
 /** Statut d'un gain vu de l'extérieur, à la date $2 : « versable » une fois le délai passé. */
 const EARNING_SQL = `CASE WHEN o.earning_status = 'pending' AND o.available_at <= $2 THEN 'available' ELSE o.earning_status END`;
@@ -98,8 +111,10 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
               (SELECT count(*)::int FROM billing.marketplace_orders o WHERE o.product_id = p.id AND o.status = 'paid') AS sales
          FROM (SELECT 'course' AS kind, c.id, c.slug, c.title FROM learning.courses c WHERE ${SELLABLE}
                UNION ALL
-               SELECT 'lab', t.id, t.slug, t.title FROM labs.lab_templates t WHERE ${SELLABLE_LAB}) i
-         LEFT JOIN billing.marketplace_products p ON coalesce(p.course_id, p.lab_id) = i.id AND p.seller_id = $1
+               SELECT 'lab', t.id, t.slug, t.title FROM labs.lab_templates t WHERE ${SELLABLE_LAB}
+               UNION ALL
+               SELECT 'quiz', z.id, z.slug, z.title FROM assessment.quizzes z WHERE ${SELLABLE_QUIZ}) i
+         LEFT JOIN billing.marketplace_products p ON coalesce(p.course_id, p.lab_id, p.quiz_id) = i.id AND p.seller_id = $1
         ORDER BY i.kind, i.title`,
       [userId],
     );
@@ -122,10 +137,17 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
   }
 
   async ownsSellable(userId: string, kind: ItemKind, targetId: string): Promise<boolean> {
-    const sql = kind === 'course'
-      ? `SELECT 1 FROM learning.courses c WHERE c.id = $2 AND ${SELLABLE}`
-      : `SELECT 1 FROM labs.lab_templates t WHERE t.id = $2 AND ${SELLABLE_LAB}`;
+    const sql = {
+      course: `SELECT 1 FROM learning.courses c WHERE c.id = $2 AND ${SELLABLE}`,
+      lab: `SELECT 1 FROM labs.lab_templates t WHERE t.id = $2 AND ${SELLABLE_LAB}`,
+      quiz: `SELECT 1 FROM assessment.quizzes z WHERE z.id = $2 AND ${SELLABLE_QUIZ}`,
+    }[kind];
     const { rows } = await this.db.query(sql, [userId, targetId]);
+    return rows.length > 0;
+  }
+
+  async linkedToCommand(quizId: string): Promise<boolean> {
+    const { rows } = await this.db.query(`SELECT 1 FROM assessment.quizzes z WHERE z.id = $1 AND ${LINKED_QUIZ}`, [quizId]);
     return rows.length > 0;
   }
 
@@ -205,22 +227,26 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
   async catalog(): Promise<MarketplaceItemDto[]> {
     const { rows } = await this.db.query<{
       id: string; kind: ItemKind; slug: string; title: string; summary: string | null; topic: MarketplaceItemDto['topic'];
-      difficulty: MarketplaceItemDto['difficulty']; lessons: number | null; ttl_minutes: number | null; price_cents: number; currency: string; seller: string;
+      difficulty: MarketplaceItemDto['difficulty']; lessons: number | null; ttl_minutes: number | null; questions: number | null; price_cents: number; currency: string; seller: string;
     }>(
-      `SELECT p.id, ${ITEM_COLUMNS}, coalesce(c.summary, t.objectives[1]) AS summary, coalesce(c.platform::text, t.category) AS topic,
-              coalesce(c.difficulty, t.difficulty)::text AS difficulty, t.ttl_minutes,
+      `SELECT p.id, ${ITEM_COLUMNS}, coalesce(c.summary, t.objectives[1]) AS summary,
+              coalesce(c.platform::text, t.category, z.platform::text, 'cross_platform') AS topic,
+              coalesce(c.difficulty, t.difficulty, (SELECT mode() WITHIN GROUP (ORDER BY x.difficulty) FROM assessment.quiz_questions qq
+                                                     JOIN assessment.questions x ON x.id = qq.question_id WHERE qq.quiz_id = z.id), 'beginner')::text AS difficulty,
+              t.ttl_minutes,
               CASE WHEN c.id IS NOT NULL THEN
                 (SELECT count(*)::int FROM learning.lessons l JOIN learning.modules m ON m.id = l.module_id WHERE m.course_id = c.id) END AS lessons,
+              CASE WHEN z.id IS NOT NULL THEN (SELECT count(*)::int FROM assessment.quiz_questions qq WHERE qq.quiz_id = z.id) END AS questions,
               p.price_cents, p.currency, u.display_name AS seller
          FROM billing.marketplace_products p ${ITEM_JOIN}
          JOIN billing.sellers s ON s.user_id = p.seller_id AND s.status = 'active'
          JOIN iam.users u ON u.id = p.seller_id
-        WHERE p.status = 'published' AND coalesce(c.status::text, t.status::text) = 'published'
+        WHERE p.status = 'published' AND coalesce(c.status::text, t.status::text, z.status::text) = 'published'
         ORDER BY p.published_at DESC`,
     );
     return rows.map((r) => ({
       productId: r.id, kind: r.kind, slug: r.slug, title: r.title, summary: r.summary ?? '', topic: r.topic, difficulty: r.difficulty,
-      lessons: r.lessons, ttlMinutes: r.ttl_minutes, priceCents: r.price_cents, currency: r.currency.trim(), seller: leaderboardName(r.seller),
+      lessons: r.lessons, ttlMinutes: r.ttl_minutes, questions: r.questions, priceCents: r.price_cents, currency: r.currency.trim(), seller: leaderboardName(r.seller),
     }));
   }
 
@@ -262,8 +288,8 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
 
   review(productId: string, decision: 'publish' | 'reject' | 'retire', note: string | null, adminId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
-      const { rows } = await tx.query<{ status: ProductStatus; course_id: string | null; lab_id: string | null; published_at: Date | null }>(
-        `SELECT status, course_id, lab_id, published_at FROM billing.marketplace_products WHERE id = $1 FOR UPDATE`, [productId],
+      const { rows } = await tx.query<{ status: ProductStatus; course_id: string | null; lab_id: string | null; quiz_id: string | null; published_at: Date | null }>(
+        `SELECT status, course_id, lab_id, quiz_id, published_at FROM billing.marketplace_products WHERE id = $1 FOR UPDATE`, [productId],
       );
       const p = rows[0];
       const allowed = { publish: ['pending'], reject: ['pending'], retire: ['pending', 'published'] }[decision];
@@ -278,8 +304,15 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
       );
       let early = 0;
       if (decision === 'publish' && !p.published_at) {
-        // Première mise en vente : les personnes qui avaient déjà commencé ce cours (ou ouvert ce lab), libre jusque-là, gardent l'accès.
-        const granted = p.course_id
+        // Première mise en vente : les personnes qui avaient déjà commencé ce cours (ouvert ce lab, fait ce quiz), libre jusque-là, gardent l'accès.
+        const granted = p.quiz_id
+          ? await tx.query(
+            `INSERT INTO billing.marketplace_access (product_id, user_id, source)
+             SELECT DISTINCT $1::uuid, a.user_id, 'early' FROM assessment.attempts a WHERE a.quiz_id = $2
+             ON CONFLICT DO NOTHING`,
+            [productId, p.quiz_id],
+          )
+          : p.course_id
           ? await tx.query(
             `INSERT INTO billing.marketplace_access (product_id, user_id, source)
              SELECT DISTINCT $1::uuid, lp.user_id, 'early' FROM learning.lesson_progress lp

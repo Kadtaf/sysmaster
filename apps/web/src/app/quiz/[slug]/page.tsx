@@ -3,23 +3,26 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { PracticeQuizDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
+import { MarketplacePurchase } from '@/components/marketplace-purchase';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { serverAccessToken } from '@/lib/session';
 import { QuizRunner } from './quiz-runner';
 
 export const dynamic = 'force-dynamic';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   return { title: `Quiz ${slug}` };
 }
 
-export default async function QuizPage({ params }: Props) {
+export default async function QuizPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { achat } = await searchParams;
   let quiz: PracticeQuizDto | null;
   try {
-    quiz = await apiGet<PracticeQuizDto>(`/quizzes/${encodeURIComponent(slug)}`);
+    quiz = await apiGet<PracticeQuizDto>(`/quizzes/${encodeURIComponent(slug)}`, await serverAccessToken());
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
@@ -31,11 +34,15 @@ export default async function QuizPage({ params }: Props) {
         <h1 className="text-3xl font-bold">{quiz.title}</h1>
         <p className="text-sm text-muted-foreground">
           Entraînement : autant d’essais que vous voulez. Chaque réponse est expliquée après correction.
+          {quiz.questions.length < quiz.questionCount && ` Aperçu : ${quiz.questions.length} question sur ${quiz.questionCount}.`}
           {quiz.commandSlug && (
             <> Fiche liée : <Link href={`/commandes/${quiz.commandSlug}`} className="link">{quiz.commandSlug}</Link>.</>
           )}
         </p>
       </header>
+      {quiz.sale && (
+        <MarketplacePurchase sale={quiz.sale} kind="quiz" slug={quiz.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />
+      )}
       <QuizRunner quiz={quiz} />
     </article>
   );
