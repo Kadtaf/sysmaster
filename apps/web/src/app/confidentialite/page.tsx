@@ -62,14 +62,14 @@ export default function PrivacyPage() {
             sont annulées.
           </li>
           <li>
-            <strong>Marketplace</strong> : si vous achetez un cours, la commande (cours, montant, date, votre demande d’accès immédiat
+            <strong>Marketplace</strong> : si vous achetez un cours ou un lab, la commande (cours ou lab, montant, date, votre demande d’accès immédiat
             qui vaut renoncement au droit de rétractation) et votre accès ; le vendeur ne voit jamais votre nom. Si vous vendez, vos
-            cours en vente, vos ventes (sans l’identité des acheteurs), vos gains et vos versements ; votre identité et vos coordonnées
+            cours et labs en vente, vos ventes (sans l’identité des acheteurs), vos gains et vos versements ; votre identité et vos coordonnées
             bancaires sont saisies chez Stripe (Stripe Connect). La loi oblige la plateforme à déclarer chaque année à l’administration
             fiscale les ventes de chaque vendeur et son identité (directive européenne 2021/514, dite DAC7) et à en garder la trace dix
             ans : le lien avec votre compte Stripe est conservé dans ce but, même après la suppression de votre compte. Base légale :
             exécution du contrat (achat, conditions de vente) et obligation légale (comptabilité, déclaration DAC7). À la suppression
-            du compte, vos cours quittent la vente (les acheteurs gardent leur accès) et les gains pas encore versés sont annulés.
+            du compte, vos cours et labs quittent la vente (les acheteurs gardent leur accès) et les gains pas encore versés sont annulés.
           </li>
           <li><strong>Sécurité</strong> (journal d’audit, signaux d’intégrité des examens) : prévenir la fraude et les abus. Base légale : intérêt légitime.</li>
           <li>

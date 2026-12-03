@@ -62,7 +62,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 
 | Réglage | Ce qu'il ouvre | Variables | Fermé sans lui |
 |---|---|---|---|
-| [1. Stripe](#1-stripe-paiement) | Abonnements, examens payants, achat de sièges, vente de cours sur la marketplace, versements d'affiliation et aux vendeurs (Stripe Connect) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES` | Offres affichées « Bientôt disponible », examens gratuits, licences sur devis |
+| [1. Stripe](#1-stripe-paiement) | Abonnements, examens payants, achat de sièges, vente de cours et de labs sur la marketplace, versements d'affiliation et aux vendeurs (Stripe Connect) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES` | Offres affichées « Bientôt disponible », examens gratuits, licences sur devis |
 | [2. SMTP](#2-smtp-e-mails) | E-mails de notification | `SMTP_URL`, `MAIL_FROM`, `MAIL_LINK_SECRET` | Notifications seulement dans l'application |
 | [3. Contact commercial](#3-contact-commercial) | Lien de devis sur `/tarifs` et les licences | `SALES_CONTACT` | « [adresse de contact commercial à renseigner] » |
 | [4. Éditeur et RGPD](#4-éditeur-et-contact-rgpd) | Mentions de `/confidentialite` | `LEGAL_NAME`, `PRIVACY_CONTACT` | « [… à renseigner] » sur la page |
@@ -92,7 +92,7 @@ Après chaque modification de `.env` : `docker compose up -d --force-recreate ap
     4. Réglages facultatifs, valeurs par défaut entre parenthèses : `AFFILIATE_COMMISSION_PCT` (20, de 0 à 50, modifiable ensuite affilié par affilié sur `/admin/affiliation`), `AFFILIATE_MONTHS` (12), `AFFILIATE_HOLD_DAYS` (30, délai avant qu'une commission soit versable), `AFFILIATE_MIN_PAYOUT_CENTS` (5000), `AFFILIATE_CLAIM_DAYS` (30, jours après la création du compte pour accepter une invitation).
 
     Sans clés Stripe, on peut adhérer et partager son lien ; aucune commission ne naît (pas de paiement) et le bouton des coordonnées de versement reste fermé.
-11. **Marketplace** (même compte Stripe Connect que l'affiliation, rien de plus à créer) : un auteur met en vente sur `/vendre` un cours qu'il a écrit et fait relire, un administrateur valide sur `/admin/marketplace`, et l'acheteur paie sur la page du cours. Le vendeur touche 70 % du hors taxes, versable 30 jours après la vente, à partir de 20 €. Réglages facultatifs : `MARKETPLACE_SELLER_SHARE_PCT` (70, modifiable ensuite vendeur par vendeur), `MARKETPLACE_HOLD_DAYS` (30), `MARKETPLACE_MIN_PAYOUT_CENTS` (2000).
+11. **Marketplace** (même compte Stripe Connect que l'affiliation, rien de plus à créer) : un auteur met en vente sur `/vendre` un cours ou un lab qu'il a écrit et fait relire, un administrateur valide sur `/admin/marketplace`, et l'acheteur paie sur la page du cours ou du lab. Le vendeur touche 70 % du hors taxes, versable 30 jours après la vente, à partir de 20 €. Réglages facultatifs : `MARKETPLACE_SELLER_SHARE_PCT` (70, modifiable ensuite vendeur par vendeur), `MARKETPLACE_HOLD_DAYS` (30), `MARKETPLACE_MIN_PAYOUT_CENTS` (2000).
 
     **Obligation légale à connaître avant d'ouvrir la vente** : une plateforme qui permet à des tiers de vendre doit déclarer chaque année (avant le 31 janvier) l'identité de ses vendeurs et leurs ventes à l'administration fiscale (directive européenne DAC7). `/admin/marketplace` prépare le rapport ; le dépôt se fait sur impots.gouv.fr. Faites-le valider par votre expert-comptable, ainsi que les conditions de vente affichées sur `/vendre`.
 

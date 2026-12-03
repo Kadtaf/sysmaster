@@ -12,6 +12,23 @@ export interface LabTemplate extends LabSummaryDto {
   simulation: SimulationSpec | null;
 }
 
+/** Qui consulte : un compte, et s'il fait partie de l'équipe (relecture, administration). */
+export interface LabViewer {
+  id: string;
+  staff: boolean;
+}
+
+/** Lab vendu sur la marketplace (mise en vente publiée, ou retirée : les acheteurs gardent l'accès). */
+export interface LabSaleState {
+  productId: string;
+  priceCents: number;
+  currency: string;
+  onSale: boolean;
+  sellerName: string;
+  /** null sans compte. Vrai pour le vendeur, l'équipe, et les personnes qui ont un accès. */
+  hasAccess: boolean | null;
+}
+
 export interface LabInstance {
   id: string;
   templateId: string;
@@ -30,6 +47,7 @@ export abstract class LabRepository {
   abstract list(): Promise<LabSummaryDto[]>;
   abstract find(slug: string): Promise<LabTemplate | null>;
   abstract findById(templateId: string): Promise<LabTemplate | null>;
+  abstract sale(templateId: string, viewer: LabViewer | null): Promise<LabSaleState | null>;
   /** Instance encore ouverte de cet apprenant pour ce lab (les expirées sont closes au passage). */
   abstract active(userId: string, templateId: string): Promise<LabInstance | null>;
   abstract create(userId: string, template: LabTemplate): Promise<LabInstance>;

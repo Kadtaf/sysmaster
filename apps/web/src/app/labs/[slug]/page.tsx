@@ -4,31 +4,36 @@ import { notFound } from 'next/navigation';
 import type { LabDetailDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { Markdown } from '@/components/markdown';
+import { MarketplacePurchase } from '@/components/marketplace-purchase';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { formatPrice } from '@/lib/billing';
 import { difficultyLabel, labCategoryLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
 import { LabConsole } from './lab-console';
 
 export const dynamic = 'force-dynamic';
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await params).slug };
 }
 
-export default async function LabPage({ params }: Props) {
+export default async function LabPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { achat } = await searchParams;
   const token = await serverAccessToken();
   let lab: LabDetailDto | null;
   try {
-    lab = await apiGet<LabDetailDto>(`/labs/${encodeURIComponent(slug)}`);
+    lab = await apiGet<LabDetailDto>(`/labs/${encodeURIComponent(slug)}`, token);
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
   if (!lab) notFound();
+  // Lab vendu sans accès : l'énoncé reste lisible, la machine attend l'achat.
+  const locked = Boolean(lab.sale && lab.sale.hasAccess !== true);
 
   return (
     <article className="space-y-8">
@@ -40,6 +45,7 @@ export default async function LabPage({ params }: Props) {
           <Badge>{difficultyLabel[lab.difficulty]}</Badge>
           <Badge>{lab.ttlMinutes} min</Badge>
           {lab.runtime === 'simulation' && <Badge>Machine simulée</Badge>}
+          {lab.sale?.onSale && <Badge>Marketplace · {formatPrice(lab.sale.priceCents, lab.sale.currency)}</Badge>}
         </div>
       </header>
 
@@ -56,7 +62,11 @@ export default async function LabPage({ params }: Props) {
         </Card>
       </div>
 
-      {lab.runtime === 'simulation' ? (
+      {lab.sale && (
+        <MarketplacePurchase sale={lab.sale} kind="lab" slug={lab.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />
+      )}
+
+      {locked ? null : lab.runtime === 'simulation' ? (
         <LabConsole slug={lab.slug} signedIn={Boolean(token)} />
       ) : (
         <Card>Ce lab demande une vraie machine isolée : il sera disponible prochainement.</Card>

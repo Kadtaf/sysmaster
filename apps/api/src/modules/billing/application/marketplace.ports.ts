@@ -1,7 +1,7 @@
 import type {
   AdminProductDto, MarketplaceItemDto, SalesReportRowDto, SellerCourseDto, SellerSaleDto,
 } from '@sysmaster/contracts';
-import type { ProductStatus, SellerStatus } from '../domain/marketplace';
+import type { ItemKind, ProductStatus, SellerStatus } from '../domain/marketplace';
 
 export interface SellerRow {
   userId: string;
@@ -27,9 +27,11 @@ export interface AdminSellerRow extends SellerRow, SellerTotals {
 export interface ProductRow {
   id: string;
   sellerId: string;
-  courseId: string;
-  courseSlug: string;
-  courseTitle: string;
+  kind: ItemKind;
+  /** Identifiant du cours ou du lab. */
+  targetId: string;
+  slug: string;
+  title: string;
   priceCents: number;
   currency: string;
   status: ProductStatus;
@@ -46,17 +48,19 @@ export interface StartedSellerPayout {
 export abstract class MarketplaceRepository {
   abstract seller(userId: string): Promise<SellerRow | null>;
   abstract joinSeller(userId: string, sharePct: number): Promise<void>;
-  /** Cours publiés dont la personne a écrit la première version, avec leur mise en vente. */
-  abstract authoredCourses(userId: string): Promise<SellerCourseDto[]>;
-  abstract ownsSellableCourse(userId: string, courseId: string): Promise<boolean>;
+  /** Cours et labs publiés dont la personne a écrit la première version, avec leur mise en vente. */
+  abstract authoredItems(userId: string): Promise<SellerCourseDto[]>;
+  abstract ownsSellable(userId: string, kind: ItemKind, targetId: string): Promise<boolean>;
+  /** Lab exigé par une certification (il reste ouvert à tous). */
+  abstract requiredByCertification(labId: string): Promise<boolean>;
   abstract product(id: string): Promise<ProductRow | null>;
-  abstract productOfCourse(courseId: string): Promise<ProductRow | null>;
+  abstract productOf(kind: ItemKind, targetId: string): Promise<ProductRow | null>;
   /**
    * Met en vente (à valider) ou change le prix. Une mise en vente refusée ou retirée repart en validation ;
    * une mise en vente publiée garde son statut, nouveau prix compris. Journalisé.
    */
-  abstract saveListing(sellerId: string, courseId: string, priceCents: number): Promise<void>;
-  /** Le vendeur retire son cours de la vente (les acheteurs gardent l'accès). Journalisé. Faux si rien à retirer. */
+  abstract saveListing(sellerId: string, kind: ItemKind, targetId: string, priceCents: number): Promise<void>;
+  /** Le vendeur retire son cours ou son lab de la vente (les acheteurs gardent l'accès). Journalisé. Faux si rien à retirer. */
   abstract retire(productId: string, sellerId: string): Promise<boolean>;
   abstract totals(sellerId: string, now: Date): Promise<SellerTotals>;
   abstract sales(sellerId: string, now: Date, limit: number): Promise<SellerSaleDto[]>;
@@ -70,7 +74,7 @@ export abstract class MarketplaceRepository {
   abstract adminProducts(): Promise<AdminProductDto[]>;
   /**
    * publish : une mise en vente en attente ouvre la vente ; les personnes qui avaient déjà commencé le
-   * cours gardent l'accès. reject : refusée avec un motif. retire : retirée de la vente. Faux si l'état ne s'y prête pas.
+   * cours (ou ouvert le lab) gardent l'accès. reject : refusée avec un motif. retire : retirée de la vente. Faux si l'état ne s'y prête pas.
    */
   abstract review(productId: string, decision: 'publish' | 'reject' | 'retire', note: string | null, adminId: string): Promise<boolean>;
   abstract sellers(now: Date): Promise<AdminSellerRow[]>;

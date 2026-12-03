@@ -6,7 +6,7 @@ import { Database } from '../../../shared/database.module';
 import {
   AdminSellerRow, MarketplaceRepository, ProductRow, SellerRow, SellerTotals, StartedSellerPayout,
 } from '../application/marketplace.ports';
-import type { ProductStatus, SellerStatus } from '../domain/marketplace';
+import type { ItemKind, ProductStatus, SellerStatus } from '../domain/marketplace';
 
 /** Autrice ou auteur d'un cours (alias c) : la personne qui en a écrit la première version publiée. */
 const COURSE_AUTHOR = `(SELECT r.author_id FROM editorial.revisions r
@@ -16,6 +16,25 @@ const COURSE_AUTHOR = `(SELECT r.author_id FROM editorial.revisions r
 /** Un cours se vend s'il est publié, écrit par la personne, et hors des parcours officiels. */
 const SELLABLE = `c.status = 'published' AND ${COURSE_AUTHOR} = $1
                   AND NOT EXISTS (SELECT 1 FROM learning.path_courses pc WHERE pc.course_id = c.id)`;
+
+/** Autrice ou auteur d'un lab (alias t) : la personne qui en a écrit la première version publiée. */
+const LAB_AUTHOR = `(SELECT r.author_id FROM editorial.revisions r
+                      WHERE r.kind = 'lab' AND r.lab_id = t.id AND r.is_new AND r.status = 'published'
+                      ORDER BY r.reviewed_at LIMIT 1)`;
+
+/** Lab (alias t) exigé par une certification : il reste ouvert à tous. */
+const REQUIRED_LAB = `EXISTS (SELECT 1 FROM assessment.certifications ce WHERE t.slug = ANY(ce.required_labs))`;
+
+/** Un lab se vend s'il est publié, simulé, écrit par la personne, et exigé par aucune certification. */
+const SELLABLE_LAB = `t.status = 'published' AND t.runtime = 'simulation' AND ${LAB_AUTHOR} = $1 AND NOT ${REQUIRED_LAB}`;
+
+/** Colonne de la cible d'une mise en vente (liste fermée : jamais une valeur reçue). */
+const TARGET: Record<ItemKind, 'course_id' | 'lab_id'> = { course: 'course_id', lab: 'lab_id' };
+
+/** Cible d'une mise en vente (alias p) : cours (c) ou lab (t). */
+const ITEM_JOIN = `LEFT JOIN learning.courses c ON c.id = p.course_id LEFT JOIN labs.lab_templates t ON t.id = p.lab_id`;
+const ITEM_COLUMNS = `CASE WHEN p.lab_id IS NULL THEN 'course' ELSE 'lab' END AS kind, coalesce(p.course_id, p.lab_id) AS target_id,
+                      coalesce(c.slug, t.slug) AS slug, coalesce(c.title, t.title) AS title`;
 
 /** Statut d'un gain vu de l'extérieur, à la date $2 : « versable » une fois le délai passé. */
 const EARNING_SQL = `CASE WHEN o.earning_status = 'pending' AND o.available_at <= $2 THEN 'available' ELSE o.earning_status END`;
@@ -35,15 +54,14 @@ const toTotals = (r: TotalsRow): SellerTotals => ({
 });
 
 type ProductSqlRow = {
-  id: string; seller_id: string; course_id: string; slug: string; title: string; price_cents: number; currency: string;
+  id: string; seller_id: string; kind: ItemKind; target_id: string; slug: string; title: string; price_cents: number; currency: string;
   status: ProductStatus; seller_status: SellerStatus;
 };
-const PRODUCT = `SELECT p.id, p.seller_id, p.course_id, c.slug, c.title, p.price_cents, p.currency, p.status, s.status AS seller_status
-                   FROM billing.marketplace_products p
-                   JOIN learning.courses c ON c.id = p.course_id
+const PRODUCT = `SELECT p.id, p.seller_id, ${ITEM_COLUMNS}, p.price_cents, p.currency, p.status, s.status AS seller_status
+                   FROM billing.marketplace_products p ${ITEM_JOIN}
                    JOIN billing.sellers s ON s.user_id = p.seller_id`;
 const toProduct = (r: ProductSqlRow): ProductRow => ({
-  id: r.id, sellerId: r.seller_id, courseId: r.course_id, courseSlug: r.slug, courseTitle: r.title, priceCents: r.price_cents,
+  id: r.id, sellerId: r.seller_id, kind: r.kind, targetId: r.target_id, slug: r.slug, title: r.title, priceCents: r.price_cents,
   currency: r.currency.trim(), status: r.status, sellerStatus: r.seller_status,
 });
 
@@ -71,21 +89,22 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
     await this.db.query(`INSERT INTO billing.sellers (user_id, revenue_share_pct) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`, [userId, sharePct]);
   }
 
-  async authoredCourses(userId: string): Promise<SellerCourseDto[]> {
+  async authoredItems(userId: string): Promise<SellerCourseDto[]> {
     const { rows } = await this.db.query<{
-      id: string; slug: string; title: string; product_id: string | null; price_cents: number | null; currency: string | null;
+      kind: ItemKind; id: string; slug: string; title: string; product_id: string | null; price_cents: number | null; currency: string | null;
       status: ProductStatus | null; review_note: string | null; sales: number;
     }>(
-      `SELECT c.id, c.slug, c.title, p.id AS product_id, p.price_cents, p.currency, p.status, p.review_note,
+      `SELECT i.*, p.id AS product_id, p.price_cents, p.currency, p.status, p.review_note,
               (SELECT count(*)::int FROM billing.marketplace_orders o WHERE o.product_id = p.id AND o.status = 'paid') AS sales
-         FROM learning.courses c
-         LEFT JOIN billing.marketplace_products p ON p.course_id = c.id AND p.seller_id = $1
-        WHERE ${SELLABLE}
-        ORDER BY c.title`,
+         FROM (SELECT 'course' AS kind, c.id, c.slug, c.title FROM learning.courses c WHERE ${SELLABLE}
+               UNION ALL
+               SELECT 'lab', t.id, t.slug, t.title FROM labs.lab_templates t WHERE ${SELLABLE_LAB}) i
+         LEFT JOIN billing.marketplace_products p ON coalesce(p.course_id, p.lab_id) = i.id AND p.seller_id = $1
+        ORDER BY i.kind, i.title`,
       [userId],
     );
     return rows.map((r) => ({
-      courseId: r.id, slug: r.slug, title: r.title,
+      kind: r.kind, id: r.id, slug: r.slug, title: r.title,
       product: r.product_id
         ? { id: r.product_id, priceCents: r.price_cents!, currency: r.currency!.trim(), status: r.status!, reviewNote: r.review_note, sales: r.sales }
         : null,
@@ -97,34 +116,43 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
     return rows[0] ? toProduct(rows[0]) : null;
   }
 
-  async productOfCourse(courseId: string): Promise<ProductRow | null> {
-    const { rows } = await this.db.query<ProductSqlRow>(`${PRODUCT} WHERE p.course_id = $1`, [courseId]);
+  async productOf(kind: ItemKind, targetId: string): Promise<ProductRow | null> {
+    const { rows } = await this.db.query<ProductSqlRow>(`${PRODUCT} WHERE p.${TARGET[kind]} = $1`, [targetId]);
     return rows[0] ? toProduct(rows[0]) : null;
   }
 
-  async ownsSellableCourse(userId: string, courseId: string): Promise<boolean> {
-    const { rows } = await this.db.query(`SELECT 1 FROM learning.courses c WHERE c.id = $2 AND ${SELLABLE}`, [userId, courseId]);
+  async ownsSellable(userId: string, kind: ItemKind, targetId: string): Promise<boolean> {
+    const sql = kind === 'course'
+      ? `SELECT 1 FROM learning.courses c WHERE c.id = $2 AND ${SELLABLE}`
+      : `SELECT 1 FROM labs.lab_templates t WHERE t.id = $2 AND ${SELLABLE_LAB}`;
+    const { rows } = await this.db.query(sql, [userId, targetId]);
     return rows.length > 0;
   }
 
-  saveListing(sellerId: string, courseId: string, priceCents: number): Promise<void> {
+  async requiredByCertification(labId: string): Promise<boolean> {
+    const { rows } = await this.db.query(`SELECT 1 FROM labs.lab_templates t WHERE t.id = $1 AND ${REQUIRED_LAB}`, [labId]);
+    return rows.length > 0;
+  }
+
+  saveListing(sellerId: string, kind: ItemKind, targetId: string, priceCents: number): Promise<void> {
+    const column = TARGET[kind];
     return this.db.transaction(async (tx) => {
       const before = await tx.query<{ id: string; price_cents: number; status: ProductStatus }>(
-        `SELECT id, price_cents, status FROM billing.marketplace_products WHERE course_id = $1 FOR UPDATE`, [courseId],
+        `SELECT id, price_cents, status FROM billing.marketplace_products WHERE ${column} = $1 FOR UPDATE`, [targetId],
       );
       const { rows } = await tx.query<{ id: string; status: ProductStatus }>(
-        `INSERT INTO billing.marketplace_products (seller_id, course_id, price_cents) VALUES ($1, $2, $3)
-         ON CONFLICT (course_id) DO UPDATE SET price_cents = EXCLUDED.price_cents, updated_at = now(),
+        `INSERT INTO billing.marketplace_products (seller_id, ${column}, price_cents) VALUES ($1, $2, $3)
+         ON CONFLICT (${column}) DO UPDATE SET price_cents = EXCLUDED.price_cents, updated_at = now(),
            status = CASE WHEN billing.marketplace_products.status = 'published' THEN 'published' ELSE 'pending' END,
            review_note = CASE WHEN billing.marketplace_products.status = 'published' THEN billing.marketplace_products.review_note END
          WHERE billing.marketplace_products.seller_id = EXCLUDED.seller_id
          RETURNING id, status`,
-        [sellerId, courseId, priceCents],
+        [sellerId, targetId, priceCents],
       );
       if (!rows[0]) return;
       const b = before.rows[0];
       await audit(tx, sellerId, 'marketplace.listing_saved', 'marketplace_product', rows[0].id, {
-        before: b ? { priceCents: b.price_cents, status: b.status } : null, after: { priceCents, status: rows[0].status },
+        kind, before: b ? { priceCents: b.price_cents, status: b.status } : null, after: { priceCents, status: rows[0].status },
       });
     });
   }
@@ -149,18 +177,19 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
 
   async sales(sellerId: string, now: Date, limit: number): Promise<SellerSaleDto[]> {
     const { rows } = await this.db.query<{
-      paid_at: Date; title: string; amount_cents: number; seller_cents: number | null; currency: string; status: SellerSaleDto['status'] | 'none';
+      paid_at: Date; kind: ItemKind; title: string; amount_cents: number; seller_cents: number | null; currency: string; status: SellerSaleDto['status'] | 'none';
       available_at: Date | null; refunded: boolean;
     }>(
-      `SELECT o.paid_at, c.title, o.amount_cents, o.seller_cents, o.currency, ${EARNING_SQL} AS status, o.available_at, o.status = 'refunded' AS refunded
+      `SELECT o.paid_at, ${ITEM_COLUMNS}, o.amount_cents, o.seller_cents, o.currency, ${EARNING_SQL} AS status, o.available_at,
+              o.status = 'refunded' AS refunded
          FROM billing.marketplace_orders o
-         JOIN billing.marketplace_products p ON p.id = o.product_id JOIN learning.courses c ON c.id = p.course_id
+         JOIN billing.marketplace_products p ON p.id = o.product_id ${ITEM_JOIN}
         WHERE o.seller_id = $1 AND o.paid_at IS NOT NULL
         ORDER BY o.paid_at DESC LIMIT $3`,
       [sellerId, now, limit],
     );
     return rows.map((r) => ({
-      date: r.paid_at.toISOString(), course: r.title, amountCents: r.amount_cents, sellerCents: r.seller_cents ?? 0, currency: r.currency.trim(),
+      date: r.paid_at.toISOString(), kind: r.kind, title: r.title, amountCents: r.amount_cents, sellerCents: r.seller_cents ?? 0, currency: r.currency.trim(),
       status: r.status === 'none' ? 'void' : r.status, availableAt: r.available_at?.toISOString() ?? null, refunded: r.refunded,
     }));
   }
@@ -175,22 +204,23 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
 
   async catalog(): Promise<MarketplaceItemDto[]> {
     const { rows } = await this.db.query<{
-      id: string; slug: string; title: string; summary: string; platform: MarketplaceItemDto['platform']; difficulty: MarketplaceItemDto['difficulty'];
-      lessons: number; price_cents: number; currency: string; seller: string;
+      id: string; kind: ItemKind; slug: string; title: string; summary: string | null; topic: MarketplaceItemDto['topic'];
+      difficulty: MarketplaceItemDto['difficulty']; lessons: number | null; ttl_minutes: number | null; price_cents: number; currency: string; seller: string;
     }>(
-      `SELECT p.id, c.slug, c.title, c.summary, c.platform::text AS platform, c.difficulty::text AS difficulty,
-              (SELECT count(*)::int FROM learning.lessons l JOIN learning.modules m ON m.id = l.module_id WHERE m.course_id = c.id) AS lessons,
+      `SELECT p.id, ${ITEM_COLUMNS}, coalesce(c.summary, t.objectives[1]) AS summary, coalesce(c.platform::text, t.category) AS topic,
+              coalesce(c.difficulty, t.difficulty)::text AS difficulty, t.ttl_minutes,
+              CASE WHEN c.id IS NOT NULL THEN
+                (SELECT count(*)::int FROM learning.lessons l JOIN learning.modules m ON m.id = l.module_id WHERE m.course_id = c.id) END AS lessons,
               p.price_cents, p.currency, u.display_name AS seller
-         FROM billing.marketplace_products p
-         JOIN learning.courses c ON c.id = p.course_id AND c.status = 'published'
+         FROM billing.marketplace_products p ${ITEM_JOIN}
          JOIN billing.sellers s ON s.user_id = p.seller_id AND s.status = 'active'
          JOIN iam.users u ON u.id = p.seller_id
-        WHERE p.status = 'published'
+        WHERE p.status = 'published' AND coalesce(c.status::text, t.status::text) = 'published'
         ORDER BY p.published_at DESC`,
     );
     return rows.map((r) => ({
-      productId: r.id, courseSlug: r.slug, title: r.title, summary: r.summary, platform: r.platform, difficulty: r.difficulty, lessons: r.lessons,
-      priceCents: r.price_cents, currency: r.currency.trim(), seller: leaderboardName(r.seller),
+      productId: r.id, kind: r.kind, slug: r.slug, title: r.title, summary: r.summary ?? '', topic: r.topic, difficulty: r.difficulty,
+      lessons: r.lessons, ttlMinutes: r.ttl_minutes, priceCents: r.price_cents, currency: r.currency.trim(), seller: leaderboardName(r.seller),
     }));
   }
 
@@ -216,24 +246,24 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
 
   async adminProducts(): Promise<AdminProductDto[]> {
     const { rows } = await this.db.query<{
-      id: string; slug: string; title: string; seller: string; email: string; price_cents: number; currency: string; status: ProductStatus;
+      id: string; kind: ItemKind; slug: string; title: string; seller: string; email: string; price_cents: number; currency: string; status: ProductStatus;
       review_note: string | null; created_at: Date; sales: number;
     }>(
-      `SELECT p.id, c.slug, c.title, u.display_name AS seller, u.email, p.price_cents, p.currency, p.status, p.review_note, p.created_at,
+      `SELECT p.id, ${ITEM_COLUMNS}, u.display_name AS seller, u.email, p.price_cents, p.currency, p.status, p.review_note, p.created_at,
               (SELECT count(*)::int FROM billing.marketplace_orders o WHERE o.product_id = p.id AND o.status = 'paid') AS sales
-         FROM billing.marketplace_products p JOIN learning.courses c ON c.id = p.course_id JOIN iam.users u ON u.id = p.seller_id
+         FROM billing.marketplace_products p ${ITEM_JOIN} JOIN iam.users u ON u.id = p.seller_id
         ORDER BY (p.status = 'pending') DESC, p.updated_at DESC`,
     );
     return rows.map((r) => ({
-      id: r.id, courseSlug: r.slug, title: r.title, seller: r.seller, sellerEmail: r.email, priceCents: r.price_cents, currency: r.currency.trim(),
+      id: r.id, kind: r.kind, slug: r.slug, title: r.title, seller: r.seller, sellerEmail: r.email, priceCents: r.price_cents, currency: r.currency.trim(),
       status: r.status, reviewNote: r.review_note, createdAt: r.created_at.toISOString(), sales: r.sales,
     }));
   }
 
   review(productId: string, decision: 'publish' | 'reject' | 'retire', note: string | null, adminId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
-      const { rows } = await tx.query<{ status: ProductStatus; course_id: string; published_at: Date | null }>(
-        `SELECT status, course_id, published_at FROM billing.marketplace_products WHERE id = $1 FOR UPDATE`, [productId],
+      const { rows } = await tx.query<{ status: ProductStatus; course_id: string | null; lab_id: string | null; published_at: Date | null }>(
+        `SELECT status, course_id, lab_id, published_at FROM billing.marketplace_products WHERE id = $1 FOR UPDATE`, [productId],
       );
       const p = rows[0];
       const allowed = { publish: ['pending'], reject: ['pending'], retire: ['pending', 'published'] }[decision];
@@ -248,15 +278,22 @@ export class PgMarketplaceRepository extends MarketplaceRepository {
       );
       let early = 0;
       if (decision === 'publish' && !p.published_at) {
-        // Première mise en vente : les personnes qui avaient déjà commencé ce cours libre gardent l'accès.
-        const granted = await tx.query(
-          `INSERT INTO billing.marketplace_access (product_id, user_id, source)
-           SELECT DISTINCT $1::uuid, lp.user_id, 'early' FROM learning.lesson_progress lp
-             JOIN learning.lessons l ON l.id = lp.lesson_id JOIN learning.modules m ON m.id = l.module_id
-            WHERE m.course_id = $2
-           ON CONFLICT DO NOTHING`,
-          [productId, p.course_id],
-        );
+        // Première mise en vente : les personnes qui avaient déjà commencé ce cours (ou ouvert ce lab), libre jusque-là, gardent l'accès.
+        const granted = p.course_id
+          ? await tx.query(
+            `INSERT INTO billing.marketplace_access (product_id, user_id, source)
+             SELECT DISTINCT $1::uuid, lp.user_id, 'early' FROM learning.lesson_progress lp
+               JOIN learning.lessons l ON l.id = lp.lesson_id JOIN learning.modules m ON m.id = l.module_id
+              WHERE m.course_id = $2
+             ON CONFLICT DO NOTHING`,
+            [productId, p.course_id],
+          )
+          : await tx.query(
+            `INSERT INTO billing.marketplace_access (product_id, user_id, source)
+             SELECT DISTINCT $1::uuid, i.user_id, 'early' FROM labs.instances i WHERE i.template_id = $2
+             ON CONFLICT DO NOTHING`,
+            [productId, p.lab_id],
+          );
         early = granted.rowCount ?? 0;
       }
       await audit(tx, adminId, `marketplace.listing_${decision}`, 'marketplace_product', productId, { before: p.status, note, earlyAccess: early });

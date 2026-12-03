@@ -1,4 +1,4 @@
-import { lessonLocked, listingBlocker, marketplaceSettings, purchaseBlocker, sellerCents, sellerPayoutBlocker } from './marketplace';
+import { labLocked, lessonLocked, listingBlocker, marketplaceSettings, purchaseBlocker, sellerCents, sellerPayoutBlocker } from './marketplace';
 
 describe('marketplace', () => {
   it('réglages : valeurs par défaut, valeurs hors bornes ignorées', () => {
@@ -17,6 +17,13 @@ describe('marketplace', () => {
     expect(listingBlocker({ ...ok, priceCents: 99 })).toMatch(/entre 1 € et 500 €/);
     expect(listingBlocker({ ...ok, priceCents: 50001 })).toMatch(/entre 1 € et 500 €/);
     expect(listingBlocker({ ...ok, priceCents: 10.5 })).toMatch(/entre 1 € et 500 €/);
+    expect(listingBlocker({ ...ok, requiredByCertification: true })).toMatch(/certification/);
+  });
+
+  it('lab vendu : la machine demande un accès, l’énoncé reste libre', () => {
+    expect(labLocked({ forSale: true, hasAccess: false })).toBe(true);
+    expect(labLocked({ forSale: true, hasAccess: true })).toBe(false);
+    expect(labLocked({ forSale: false, hasAccess: false })).toBe(false);
   });
 
   it('aperçu : seule la première leçon d’un cours vendu est libre', () => {
@@ -35,6 +42,7 @@ describe('marketplace', () => {
     expect(purchaseBlocker({ ...ok, isSeller: true })).toMatch(/propre cours/);
     expect(purchaseBlocker({ ...ok, hasAccess: true })).toMatch(/déjà accès/);
     expect(purchaseBlocker({ ...ok, waiver: false })).toMatch(/rétractation/);
+    expect(purchaseBlocker({ ...ok, kind: 'lab', isSeller: true })).toBe('C’est votre propre lab.');
   });
 
   it('gain du vendeur et versement', () => {
