@@ -86,7 +86,8 @@ export function PrivacyPanel({ status }: { status: PrivacyStatusDto }) {
             <p className="text-muted-foreground">
               Un abonnement en cours est résilié le jour de la suppression, sans remboursement de la période entamée. Une
               tentative d&apos;examen payée mais pas utilisée vous est remboursée. Vos factures sont gardées dix ans, comme la
-              loi l&apos;impose pour les pièces comptables.
+              loi l&apos;impose pour les pièces comptables. Les cours achetés ne sont plus accessibles. Si vous êtes affilié ou
+              vendeur, les commissions et gains pas encore versés sont perdus : demandez leur versement avant.
             </p>
             <label className="block">
               Pour confirmer, saisissez <code className="font-mono">{status.confirmation}</code>

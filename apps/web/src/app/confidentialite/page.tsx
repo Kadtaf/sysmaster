@@ -23,7 +23,7 @@ const retention: [string, string][] = [
   ['Trace des notifications envoyées sur téléphone', years(RETENTION_DAYS.pushNotifications)],
   ['Téléphone enregistré pour les notifications', `${years(RETENTION_DAYS.pushDevices)} sans nouvelles de l’application, ou jusqu’à ce que vous les coupiez`],
   ['Journal d’audit (publications, révocations, actions d’administration)', years(RETENTION_DAYS.auditLog)],
-  ['Factures, achats d’examens et commandes de licence (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
+  ['Factures, achats d’examens, commandes de licence, commissions et versements d’affiliation, ventes et versements de la marketplace (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
 ];
 
 export default function PrivacyPage() {
@@ -52,6 +52,25 @@ export default function PrivacyPage() {
           <li><strong>Assistant et diagnostic</strong> (questions, descriptions, journaux collés) : vous répondre. Ne collez pas de mots de passe ni de données de tiers. Base légale : exécution du service.</li>
           <li><strong>Communauté</strong> (sujets, réponses, messages de groupe et de mentorat, signalements) : permettre l’entraide et la modérer. Base légale : exécution du service et intérêt légitime (modération).</li>
           <li><strong>Paiement</strong> (offre souscrite, factures, examens achetés, codes promo utilisés, montants) : encaisser et tenir la comptabilité. Base légale : exécution du contrat et obligation légale (conservation des pièces comptables).</li>
+          <li>
+            <strong>Affiliation</strong>, si vous rejoignez le programme : votre code, votre taux de commission, le nombre de vos
+            filleuls, vos commissions et vos versements, pour calculer et payer ce qui vous est dû. Vos coordonnées bancaires et
+            d’identité sont saisies chez Stripe (Stripe Connect), jamais chez SysMaster. Si vous acceptez une invitation, nous
+            gardons le code de l’affilié qui vous a invité ; il ne voit jamais votre nom, votre adresse ni votre activité, seulement
+            un nombre de filleuls et ses commissions. Base légale : exécution du contrat (programme d’affiliation) et obligation
+            légale (pièces comptables). À la suppression du compte, le programme est fermé et les commissions pas encore versées
+            sont annulées.
+          </li>
+          <li>
+            <strong>Marketplace</strong> : si vous achetez un cours, la commande (cours, montant, date, votre demande d’accès immédiat
+            qui vaut renoncement au droit de rétractation) et votre accès ; le vendeur ne voit jamais votre nom. Si vous vendez, vos
+            cours en vente, vos ventes (sans l’identité des acheteurs), vos gains et vos versements ; votre identité et vos coordonnées
+            bancaires sont saisies chez Stripe (Stripe Connect). La loi oblige la plateforme à déclarer chaque année à l’administration
+            fiscale les ventes de chaque vendeur et son identité (directive européenne 2021/514, dite DAC7) et à en garder la trace dix
+            ans : le lien avec votre compte Stripe est conservé dans ce but, même après la suppression de votre compte. Base légale :
+            exécution du contrat (achat, conditions de vente) et obligation légale (comptabilité, déclaration DAC7). À la suppression
+            du compte, vos cours quittent la vente (les acheteurs gardent leur accès) et les gains pas encore versés sont annulés.
+          </li>
           <li><strong>Sécurité</strong> (journal d’audit, signaux d’intégrité des examens) : prévenir la fraude et les abus. Base légale : intérêt légitime.</li>
           <li>
             <strong>Organisations</strong> (licence d’entreprise, d’école ou de centre de formation) : quand vous acceptez une invitation,

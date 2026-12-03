@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import { affiliateSettings, availableAt, commissionCents, withinCommissionPeriod } from '../domain/affiliation';
+import { marketplaceSettings, sellerCents } from '../domain/marketplace';
 import type { BillingInvoiceDto, SubscriptionStatus } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
 import { isStale } from '../domain/billing';
@@ -23,6 +25,9 @@ export function slugFor(name: string, suffix: string): string {
 @Injectable()
 export class PgBillingRepository extends BillingRepository {
   private readonly logger = new Logger(PgBillingRepository.name);
+
+  private readonly affiliate = affiliateSettings();
+  private readonly marketplace = marketplaceSettings();
 
   constructor(private readonly db: Database) {
     super();
@@ -433,11 +438,14 @@ export class PgBillingRepository extends BillingRepository {
       }
       case 'seat_payment':
         return this.applySeatPayment(tx, ev);
+      case 'marketplace_payment':
+        return this.applyCoursePayment(tx, ev, at);
       case 'refund': {
         // Remboursé avant d'avoir servi : la tentative n'est plus disponible. Déjà utilisé : l'historique reste.
         await tx.query(`UPDATE billing.exam_purchases SET status = 'refunded' WHERE stripe_payment_intent_id = $1 AND status = 'paid'`, [ev.paymentIntentId]);
         // Licence remboursée : la commande est marquée ; l'administrateur décide de la suite (docs/08).
         await tx.query(`UPDATE billing.seat_purchases SET status = 'refunded' WHERE stripe_payment_intent_id = $1 AND status = 'paid'`, [ev.paymentIntentId]);
+        await this.refundCourse(tx, ev.paymentIntentId);
         return;
       }
       case 'invoice': {
@@ -453,8 +461,102 @@ export class PgBillingRepository extends BillingRepository {
                            THEN billing.invoices.status ELSE EXCLUDED.status END`,
           [customer, ev.invoiceId, ev.amountCents, ev.currency, ev.status, ev.url, ev.issuedAt],
         );
+        if (ev.status === 'paid' && ev.subscription && ev.baseCents > 0) await this.affiliateCommission(tx, customer, ev, at);
         return;
       }
+    }
+  }
+
+  /**
+   * Facture d'abonnement payée par un filleul : commission de son affilié, une seule par facture,
+   * pendant la période ouverte par son premier paiement. Un affilié suspendu ou fermé ne gagne plus rien.
+   */
+  private async affiliateCommission(tx: PoolClient, customerId: string, ev: Extract<BillingEvent, { kind: 'invoice' }>, at: Date) {
+    const { rows } = await tx.query<{ referral_id: string; affiliate_id: string; commission_pct: string; status: string; converted_at: Date | null }>(
+      `SELECT r.id AS referral_id, a.id AS affiliate_id, a.commission_pct, a.status, r.converted_at
+         FROM billing.customers c
+         JOIN billing.referrals r ON r.referred_user_id = c.user_id
+         JOIN billing.affiliates a ON a.id = r.affiliate_id
+        WHERE c.id = $1
+        FOR UPDATE OF r`,
+      [customerId],
+    );
+    const ref = rows[0];
+    if (!ref || ref.status !== 'active') return;
+    if (!withinCommissionPeriod(ref.converted_at, ev.issuedAt, this.affiliate.months)) return;
+    const pct = Number(ref.commission_pct);
+    const amount = commissionCents(ev.baseCents, pct);
+    if (amount <= 0) return;
+    await tx.query(
+      `INSERT INTO billing.affiliate_commissions
+         (affiliate_id, referral_id, stripe_invoice_id, base_cents, commission_pct, amount_cents, currency, available_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (stripe_invoice_id) DO NOTHING`,
+      [ref.affiliate_id, ref.referral_id, ev.invoiceId, ev.baseCents, pct, amount, ev.currency, availableAt(at, this.affiliate.holdDays)],
+    );
+    await tx.query(`UPDATE billing.referrals SET converted_at = coalesce(converted_at, $2) WHERE id = $1`, [ref.referral_id, ev.issuedAt]);
+  }
+
+  /**
+   * Cours de la marketplace payé : accès ouvert et gain du vendeur (part du montant hors taxes, taux du
+   * vendeur au moment du paiement), versable après le délai, dans la même transaction que l'événement.
+   */
+  private async applyCoursePayment(tx: PoolClient, ev: Extract<BillingEvent, { kind: 'marketplace_payment' }>, at: Date) {
+    if (!/^[0-9a-f-]{36}$/i.test(ev.orderId)) return;
+    const { rows } = await tx.query<{ status: string; stripe_checkout_session_id: string | null; product_id: string; buyer_id: string; share: string }>(
+      `SELECT o.status, o.stripe_checkout_session_id, o.product_id, o.buyer_id, s.revenue_share_pct AS share
+         FROM billing.marketplace_orders o JOIN billing.sellers s ON s.user_id = o.seller_id
+        WHERE o.id = $1 FOR UPDATE OF o`,
+      [ev.orderId],
+    );
+    const o = rows[0];
+    if (!o || (o.stripe_checkout_session_id && o.stripe_checkout_session_id !== ev.checkoutSessionId)) {
+      this.logger.warn(`Paiement de cours ${ev.checkoutSessionId} : commande ${ev.orderId} introuvable ou d'une autre session, ignoré.`);
+      return;
+    }
+    if (ev.outcome === 'paid' && (o.status === 'pending' || o.status === 'expired')) {
+      const net = Math.max(0, ev.amountCents - ev.taxCents);
+      const pct = Number(o.share);
+      const earned = sellerCents(net, pct);
+      await tx.query(
+        `UPDATE billing.marketplace_orders
+            SET status = 'paid', paid_at = $2, stripe_checkout_session_id = $3, stripe_payment_intent_id = COALESCE($4, stripe_payment_intent_id),
+                amount_cents = $5, tax_cents = $6, net_cents = $7, share_pct = $8, seller_cents = $9,
+                earning_status = CASE WHEN $9 > 0 THEN 'pending' ELSE 'none' END, available_at = $10
+          WHERE id = $1`,
+        [ev.orderId, at, ev.checkoutSessionId, ev.paymentIntentId, ev.amountCents, ev.taxCents, net, pct, earned,
+          availableAt(at, this.marketplace.holdDays)],
+      );
+      // Un accès déjà ouvert (offert, ou deuxième paiement) reste tel quel ; le doublon se rembourse depuis Stripe.
+      const granted = await tx.query(
+        `INSERT INTO billing.marketplace_access (product_id, user_id, source, order_id) VALUES ($1, $2, 'purchase', $3)
+         ON CONFLICT (product_id, user_id) DO NOTHING`,
+        [o.product_id, o.buyer_id, ev.orderId],
+      );
+      if (!granted.rowCount) this.logger.warn(`Commande ${ev.orderId} payée alors que l'accès existait déjà : à rembourser depuis Stripe.`);
+    } else if (ev.outcome === 'pending') {
+      await tx.query(`UPDATE billing.marketplace_orders SET stripe_payment_intent_id = COALESCE($2, stripe_payment_intent_id) WHERE id = $1`, [ev.orderId, ev.paymentIntentId]);
+    } else if ((ev.outcome === 'failed' || ev.outcome === 'expired') && o.status === 'pending') {
+      await tx.query(`UPDATE billing.marketplace_orders SET status = 'expired' WHERE id = $1`, [ev.orderId]);
+    }
+  }
+
+  /**
+   * Cours remboursé en totalité : l'accès acheté se ferme, le gain non encore réservé pour un versement
+   * est annulé. Déjà versé (ou en cours de versement) : il reste, et l'administrateur le récupère (docs/08).
+   */
+  private async refundCourse(tx: PoolClient, paymentIntentId: string) {
+    const { rows } = await tx.query<{ id: string; earning_status: string; payout_id: string | null }>(
+      `UPDATE billing.marketplace_orders
+          SET status = 'refunded', refunded_at = now(),
+              earning_status = CASE WHEN earning_status = 'pending' AND payout_id IS NULL THEN 'void' ELSE earning_status END,
+              void_reason = CASE WHEN earning_status = 'pending' AND payout_id IS NULL THEN 'remboursé' ELSE void_reason END
+        WHERE stripe_payment_intent_id = $1 AND status = 'paid'
+        RETURNING id, earning_status, payout_id`,
+      [paymentIntentId],
+    );
+    for (const r of rows) {
+      await tx.query(`DELETE FROM billing.marketplace_access WHERE order_id = $1`, [r.id]);
+      if (r.payout_id) this.logger.warn(`Commande ${r.id} remboursée après le versement du vendeur : part à récupérer (docs/08, Marketplace).`);
     }
   }
 

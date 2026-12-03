@@ -40,6 +40,13 @@ export class CourseKindAdapter implements ContentKindAdapter<CourseContent> {
     });
   }
 
+  async reservedTo(courseId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ seller_id: string }>(
+      `SELECT seller_id FROM billing.marketplace_products WHERE course_id = $1 AND status IN ('pending', 'published', 'retired')`, [courseId],
+    );
+    return rows[0]?.seller_id ?? null;
+  }
+
   async published(slug: string): Promise<{ targetId: string; content: CourseContent } | null> {
     const { rows } = await this.db.query<Record<string, any>>(
       `SELECT c.id, c.slug, c.title, c.summary, c.platform::text AS platform, c.difficulty::text AS difficulty, c.is_premium,

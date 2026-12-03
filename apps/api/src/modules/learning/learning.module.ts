@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { BillingModule } from '../billing/billing.module';
 import { CompleteLessonHandler, EnrollHandler, SetSkillPrerequisitesHandler } from './application/commands';
 import { AcademyRepository } from './application/ports';
 import {
@@ -11,7 +12,7 @@ import { LearningController } from './interface/learning.controller';
 
 /** Académie : parcours, cours, leçons et progression (Phase 2, architecture hexagonale). */
 @Module({
-  imports: [CqrsModule],
+  imports: [CqrsModule, BillingModule],
   controllers: [LearningController],
   providers: [
     ListPathsHandler, GetPathHandler, GetCourseHandler, GetLessonHandler, MyEnrollmentsHandler, SkillProgressHandler, NextLessonsHandler,

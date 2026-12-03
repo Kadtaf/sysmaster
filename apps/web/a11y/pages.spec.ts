@@ -42,6 +42,11 @@ const PUBLIC = [
   '/connexion',
   '/notifications/desabonnement?token=jeton-de-test',
   '/organisation/invitation?token=jeton-de-test-inconnu-0000000000',
+  '/invitation/INCONNU2',
+  '/marketplace',
+  // Cours vendu de démonstration (db/seeds/016) : aperçu, leçon réservée.
+  '/cours/scripts-bash-production',
+  '/cours/scripts-bash-production/idempotence',
 ];
 
 test.describe('visiteur', () => {
@@ -70,9 +75,26 @@ test.describe('apprenant connecté', () => {
     '/communaute/mentorat',
     '/organisation',
     `/organisation/${DEMO_ORGANIZATION}`,
+    '/vendre',
+    '/cours/scripts-bash-production',
   ]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
+
+  test('affiliation : adhésion puis lien, soldes et coordonnées de versement', async ({ page }) => {
+    await page.goto('/affiliation', { waitUntil: 'networkidle' });
+    const join = page.getByRole('button', { name: 'Rejoindre le programme' });
+    if (await join.isVisible()) {
+      await expectNoViolations(page, 'affiliation : règles');
+      await page.getByRole('checkbox').check();
+      await join.click();
+    }
+    await expect(page.getByLabel('Lien d’invitation')).toHaveValue(/\/invitation\/[A-Z0-9]{8}$/);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectNoViolations(page, `affiliation : membre [${colorScheme}]`);
+    }
+  });
 
   test('pages de contenu', async ({ page }) => {
     for (const url of await contentPages()) await auditPage(page, url);
@@ -123,7 +145,7 @@ test.describe('apprenant connecté', () => {
 test.describe('mentor, auteur et relecteur', () => {
   test.use({ storageState: stateFile('mentor') });
 
-  for (const url of ['/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
+  for (const url of ['/vendre', '/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
 });
@@ -133,4 +155,6 @@ test.describe('administrateur', () => {
   test('/admin/organisations', async ({ page }) => auditPage(page, '/admin/organisations'));
   test('/admin/codes-promo', async ({ page }) => auditPage(page, '/admin/codes-promo'));
   test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
+  test('/admin/affiliation', async ({ page }) => auditPage(page, '/admin/affiliation'));
+  test('/admin/marketplace', async ({ page }) => auditPage(page, '/admin/marketplace'));
 });

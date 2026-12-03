@@ -32,6 +32,16 @@ export type BillingEvent =
       paymentIntentId: string | null;
       outcome: 'paid' | 'pending' | 'failed' | 'expired';
     }
+  | {
+      /** Paiement d'un cours de la marketplace ; montant TTC et taxes connus quand il est payé. */
+      kind: 'marketplace_payment';
+      orderId: string;
+      checkoutSessionId: string;
+      paymentIntentId: string | null;
+      outcome: 'paid' | 'pending' | 'failed' | 'expired';
+      amountCents: number;
+      taxCents: number;
+    }
   | { kind: 'refund'; paymentIntentId: string }
   | {
       kind: 'invoice';
@@ -42,6 +52,10 @@ export type BillingEvent =
       status: string;
       url: string | null;
       issuedAt: Date;
+      /** Facture d'un abonnement (et non d'un examen ou d'une licence). */
+      subscription: boolean;
+      /** Montant payé hors taxes, base des commissions d'affiliation (0 si non payée). */
+      baseCents: number;
     };
 
 export interface VerifiedEvent {
@@ -87,6 +101,23 @@ export abstract class PaymentGateway {
   abstract cancelSubscriptionNow(subscriptionId: string): Promise<void>;
   /** Remboursement total d'un paiement. Sans effet s'il est déjà remboursé. */
   abstract refundPayment(paymentIntentId: string): Promise<void>;
+  /**
+   * Versements aux affiliés et aux vendeurs (Stripe Connect, comptes Express). Le compte se crée sans donnée
+   * personnelle : la personne les saisit elle-même chez Stripe, qui vérifie son identité.
+   */
+  abstract createConnectAccount(userId: string): Promise<string>;
+  /** Lien à usage unique vers le formulaire Stripe du compte de versement. */
+  abstract connectOnboardingLink(accountId: string, refreshUrl: string, returnUrl: string): Promise<string>;
+  /** Lien vers l'espace Stripe de l'affilié (versements reçus, coordonnées bancaires). */
+  abstract connectDashboardLink(accountId: string): Promise<string>;
+  /** Le compte peut recevoir des virements (identité vérifiée, compte bancaire renseigné). */
+  abstract connectPayoutsEnabled(accountId: string): Promise<boolean>;
+  /** Virement vers le compte de l'affilié ; idempotent par versement. Renvoie l'identifiant Stripe. */
+  abstract transfer(o: { accountId: string; amountCents: number; currency: string; payoutId: string }): Promise<string>;
+  /** Paiement unique d'un cours de la marketplace (le vendeur est payé plus tard, par virement). */
+  abstract createCourseCheckout(o: {
+    customerId: string; userId: string; orderId: string; name: string; amountCents: number; currency: string; successUrl: string; cancelUrl: string;
+  }): Promise<{ url: string; sessionId: string }>;
   /** Vérifie la signature et traduit l'événement. Lève InvalidWebhookError si la signature est fausse. */
   abstract verifyWebhook(rawBody: Buffer, signature: string | undefined): VerifiedEvent;
 }

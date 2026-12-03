@@ -23,7 +23,15 @@ export class PathKindAdapter implements ContentKindAdapter<PathContent> {
   async issues(c: PathContent): Promise<ContentIssue[]> {
     const courses = await this.db.query<{ slug: string }>(`SELECT slug FROM learning.courses WHERE status = 'published'`);
     const careers = await this.db.query<{ code: string }>(`SELECT code FROM learning.careers`);
-    return pathIssues(c, { knownCourses: new Set(courses.rows.map((r) => r.slug)), knownCareers: new Set(careers.rows.map((r) => r.code)) });
+    // Un cours vendu sur la marketplace reste hors des parcours, ouverts à tous.
+    const sold = await this.db.query<{ slug: string }>(
+      `SELECT c.slug FROM learning.courses c JOIN billing.marketplace_products p ON p.course_id = c.id WHERE p.status <> 'rejected'`,
+    );
+    const soldSlugs = new Set(sold.rows.map((r) => r.slug));
+    return [
+      ...pathIssues(c, { knownCourses: new Set(courses.rows.map((r) => r.slug)), knownCareers: new Set(careers.rows.map((r) => r.code)) }),
+      ...c.courses.filter((s) => soldSlugs.has(s)).map((s) => ({ field: 'courses', message: `Le cours « ${s} » est vendu sur la marketplace : il ne peut pas entrer dans un parcours.` })),
+    ];
   }
 
   async published(slug: string): Promise<{ targetId: string; content: PathContent } | null> {

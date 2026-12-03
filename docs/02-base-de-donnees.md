@@ -106,7 +106,7 @@ erDiagram
 | `assessment` | questions (`generated_by_ai`, `reviewed` toujours vrai à la publication), question_skills, quizzes (publiés depuis le back-office, liés à leur fiche par `kb.command_links` — migration 010), quiz_questions, attempts (une ligne par tentative d'un apprenant connecté : réponses, score, réussite), certifications, certificates |
 | `gamification` | xp_ledger (partitionnée), user_stats, levels, badges, user_badges, challenges, challenge_participants, leaderboard (vue) |
 | `community` | categories, threads, posts, votes, shared_scripts, reports, study_groups, study_group_members, mentorships |
-| `billing` | plans, customers, subscriptions, invoices, coupons, affiliates, referrals, marketplace_products, marketplace_orders, stripe_webhook_events |
+| `billing` | plans, customers, subscriptions, invoices, coupons, payout_accounts (compte Stripe Connect commun), affiliates, referrals, affiliate_commissions, affiliate_payouts, sellers, marketplace_products, marketplace_orders, marketplace_access, seller_payouts, stripe_webhook_events |
 | `ai` | agent_profiles (missions et domaines de l'assistant, modifiables dans le back-office, version incrémentée à chaque publication — migration 009 ; outils `tools`, documentation prioritaire `rag_filters.sources` et gamme `model_tier` lus par le service IA — migration 030), conversations, messages (partitionnée), agent_runs (un appel au modèle : utilisateur, agent, modèle, latence, jetons dont cache — base du quota et du suivi des coûts, migration 008), feedback, rag_sources, rag_documents, rag_chunks |
 | `notification` | notifications, preferences |
 

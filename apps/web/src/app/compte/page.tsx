@@ -95,10 +95,32 @@ export default async function AccountPage() {
               <Link href="/admin/codes-promo" className="link">Codes promo</Link>
               {' · '}
               <Link href="/admin/offres" className="link">Plafonds des offres</Link>
+              {' · '}
+              <Link href="/admin/affiliation" className="link">Affiliation</Link>
+              {' · '}
+              <Link href="/admin/marketplace" className="link">Marketplace</Link>
             </>
           )}
         </CardDescription>
       </Card>
+
+      <Card>
+        <CardTitle>Affiliation</CardTitle>
+        <CardDescription>
+          Recommandez SysMaster avec votre lien d’invitation et touchez une commission sur les abonnements de vos filleuls.{' '}
+          <Link href="/affiliation" className="link">Mon affiliation</Link>
+        </CardDescription>
+      </Card>
+
+      {(me.roles.includes('author') || me.roles.includes('admin')) && (
+        <Card>
+          <CardTitle>Vendre mes cours</CardTitle>
+          <CardDescription>
+            Proposez les cours que vous avez écrits sur la marketplace et touchez une part de chaque vente.{' '}
+            <Link href="/vendre" className="link">Mon espace vendeur</Link>
+          </CardDescription>
+        </Card>
+      )}
 
       <Card>
         <CardTitle>Sécurité</CardTitle>

@@ -34,6 +34,23 @@ export interface CourseOutline {
   modules: { title: string; lessons: OutlineLesson[] }[];
 }
 
+/** Qui consulte : un compte, et s'il fait partie de l'équipe (relecture, administration). */
+export interface Viewer {
+  id: string;
+  staff: boolean;
+}
+
+/** Cours vendu sur la marketplace (mise en vente publiée, ou retirée : les acheteurs gardent l'accès). */
+export interface CourseSaleState {
+  productId: string;
+  priceCents: number;
+  currency: string;
+  onSale: boolean;
+  sellerName: string;
+  /** null sans compte. Vrai pour le vendeur, l'équipe, et les personnes qui ont un accès. */
+  hasAccess: boolean | null;
+}
+
 export interface SkillProgress {
   code: string;
   name: string;
@@ -58,6 +75,7 @@ export abstract class AcademyRepository {
   abstract listPaths(): Promise<LearningPathSummary[]>;
   abstract findPath(slug: string): Promise<PathRecord | null>;
   abstract findCourseOutline(by: { slug: string } | { lessonId: string }): Promise<CourseOutline | null>;
+  abstract courseSale(courseId: string, viewer: Viewer | null): Promise<CourseSaleState | null>;
   abstract findLessonContent(lessonId: string): Promise<{ contentMd: string; objectives: string[] } | null>;
   abstract completedLessonIds(userId: string, lessonIds: string[]): Promise<Set<string>>;
   abstract enrollmentsOf(userId: string): Promise<EnrollmentDto[]>;

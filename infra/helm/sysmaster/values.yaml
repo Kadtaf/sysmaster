@@ -56,6 +56,18 @@ billing:
   prices: ""          # « premium:price_…,pro:price_… », identifiants des prix créés dans Stripe
   automaticTax: false # true une fois Stripe Tax activé dans le tableau de bord Stripe
   trialDays: 7        # essai gratuit du premier abonnement, en jours (0 : aucun, 30 au plus)
+  # Affiliation (README, « Réglages à fournir », Stripe point 10).
+  affiliate:
+    commissionPct: 20     # % de chaque paiement d'abonnement d'un filleul (0 à 50)
+    months: 12            # mois de commission à partir du premier paiement du filleul
+    holdDays: 30          # jours avant qu'une commission soit versable (remboursements)
+    minPayoutCents: 5000  # solde minimal d'un versement
+    claimDays: 30         # jours après la création du compte pour accepter une invitation
+  # Marketplace (README, « Réglages à fournir », Stripe point 11).
+  marketplace:
+    sellerSharePct: 70    # part du vendeur, en % du montant hors taxes
+    holdDays: 30          # jours avant qu'un gain soit versable
+    minPayoutCents: 2000  # solde minimal d'un versement
 
 # Assistant (services/ai). Appelé seulement par l'API cœur, jamais exposé.
 # Traces OpenTelemetry de l'API et du service IA (docs/08 §Observabilité). Vide : désactivées.

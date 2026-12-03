@@ -5,21 +5,23 @@ import type { CourseDetail } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { LessonStatusIcon } from '@/components/lesson-status-icon';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Lock } from 'lucide-react';
 import { Card, CardDescription } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
 import { difficultyLabel, lessonTypeLabel, platformLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
+import { CoursePurchase } from './course-purchase';
 
 export const dynamic = 'force-dynamic';
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await params).slug };
 }
 
-export default async function CoursePage({ params }: Props) {
+export default async function CoursePage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { achat } = await searchParams;
   const token = await serverAccessToken();
   let course: CourseDetail | null;
   try {
@@ -45,6 +47,8 @@ export default async function CoursePage({ params }: Props) {
           </p>
         )}
       </header>
+
+      {course.sale && <CoursePurchase sale={course.sale} courseSlug={course.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />}
 
       {course.prerequisites.length > 0 && (
         <section aria-labelledby="prerequis">
@@ -75,8 +79,12 @@ export default async function CoursePage({ params }: Props) {
               {m.lessons.map((l) => (
                 <li key={l.slug}>
                   <Link href={`/cours/${course.slug}/${l.slug}`} className="flex items-center gap-3 p-4 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <LessonStatusIcon status={l.status} />
-                    <span className={`flex-1 ${l.status === 'locked' ? 'text-muted-foreground' : ''}`}>{l.title}</span>
+                    {l.paywalled ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : <LessonStatusIcon status={l.status} />}
+                    <span className={`flex-1 ${l.status === 'locked' || l.paywalled ? 'text-muted-foreground' : ''}`}>
+                      {l.title}
+                      {l.paywalled && <span className="sr-only"> (réservée aux acheteurs du cours)</span>}
+                    </span>
+                    {l.paywalled && <Badge>Réservée</Badge>}
                     <Badge>{lessonTypeLabel[l.type] ?? l.type}</Badge>
                     {l.estMinutes && <span className="text-xs text-muted-foreground">{l.estMinutes} min</span>}
                   </Link>

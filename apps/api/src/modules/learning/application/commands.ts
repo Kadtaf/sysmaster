@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import type { CompleteLessonResult, EnrollmentDto, SkillNodeDto } from '@sysmaster/contracts';
+import { lessonLocked } from '../../billing/domain/marketplace';
 import { findCycle } from '../domain/prerequisites';
 import { assertCanComplete, LessonLockedError } from '../domain/progression';
 import { AcademyRepository, flattenLessons } from './ports';
+import { paywall } from './queries';
 
 export class EnrollCommand {
   constructor(readonly pathSlug: string, readonly userId: string) {}
@@ -22,17 +24,20 @@ export class EnrollHandler implements ICommandHandler<EnrollCommand, EnrollmentD
 }
 
 export class CompleteLessonCommand {
-  constructor(readonly lessonId: string, readonly userId: string) {}
+  constructor(readonly lessonId: string, readonly userId: string, readonly staff = false) {}
 }
 
 @CommandHandler(CompleteLessonCommand)
 export class CompleteLessonHandler implements ICommandHandler<CompleteLessonCommand, CompleteLessonResult> {
   constructor(private readonly repo: AcademyRepository) {}
 
-  async execute({ lessonId, userId }: CompleteLessonCommand): Promise<CompleteLessonResult> {
+  async execute({ lessonId, userId, staff }: CompleteLessonCommand): Promise<CompleteLessonResult> {
     const outline = await this.repo.findCourseOutline({ lessonId });
     if (!outline) throw new NotFoundException('Leçon introuvable');
     const lessons = flattenLessons(outline);
+    const sale = await this.repo.courseSale(outline.id, { id: userId, staff });
+    const index = lessons.findIndex((l) => l.id === lessonId);
+    if (sale && lessonLocked({ forSale: true, hasAccess: sale.hasAccess === true, lessonIndex: index })) throw paywall(outline.slug, sale);
     const done = await this.repo.completedLessonIds(userId, lessons.map((l) => l.id));
     try {
       assertCanComplete(lessons, done, lessonId);

@@ -29,6 +29,10 @@ export class OfflineStripe extends StripeGateway {
     this.calls.push({ method: 'createSeatCheckout', args: o });
     return { url: `https://checkout.stripe.test/c/pay/cs_seats_${o.purchaseId}`, sessionId: `cs_seats_${o.purchaseId}` };
   }
+  override async createCourseCheckout(o: Parameters<StripeGateway['createCourseCheckout']>[0]) {
+    this.calls.push({ method: 'createCourseCheckout', args: o });
+    return { url: `https://checkout.stripe.test/c/pay/cs_course_${o.orderId}`, sessionId: `cs_course_${o.orderId}` };
+  }
   override async cancelSubscriptionNow(subscriptionId: string) {
     this.calls.push({ method: 'cancelSubscriptionNow', args: subscriptionId });
     if (this.failing) throw new Error('Stripe injoignable (simulé)');
@@ -39,6 +43,30 @@ export class OfflineStripe extends StripeGateway {
   }
   override async ensureCoupon(o: Parameters<StripeGateway['ensureCoupon']>[0]) {
     this.calls.push({ method: 'ensureCoupon', args: o });
+  }
+  /** État du compte de versement simulé ; `transferError` simule un refus ou une panne au virement. */
+  payoutsEnabled = true;
+  transferError: Error | null = null;
+  override async createConnectAccount(userId: string) {
+    this.calls.push({ method: 'createConnectAccount', args: userId });
+    return `acct_e2e_${userId.slice(0, 8)}`;
+  }
+  override async connectOnboardingLink(accountId: string, refreshUrl: string, returnUrl: string) {
+    this.calls.push({ method: 'connectOnboardingLink', args: { accountId, refreshUrl, returnUrl } });
+    return `https://connect.stripe.test/setup/${accountId}`;
+  }
+  override async connectDashboardLink(accountId: string) {
+    this.calls.push({ method: 'connectDashboardLink', args: accountId });
+    return `https://connect.stripe.test/express/${accountId}`;
+  }
+  override async connectPayoutsEnabled(accountId: string) {
+    this.calls.push({ method: 'connectPayoutsEnabled', args: accountId });
+    return this.payoutsEnabled;
+  }
+  override async transfer(o: Parameters<StripeGateway['transfer']>[0]) {
+    this.calls.push({ method: 'transfer', args: o });
+    if (this.transferError) throw this.transferError;
+    return `tr_e2e_${o.payoutId.slice(0, 8)}`;
   }
   override async createPortal(customerId: string, returnUrl: string) {
     this.calls.push({ method: 'createPortal', args: { customerId, returnUrl } });

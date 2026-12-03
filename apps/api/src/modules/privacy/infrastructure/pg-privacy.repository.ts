@@ -78,6 +78,32 @@ const EXPORT: [string, string][] = [
                        FROM billing.exam_purchases WHERE user_id = $1 ORDER BY created_at`],
   ['achatsLicences', `SELECT action, organization_kind, organization_name, seats, unit_price_cents, amount_cents, currency, status, created_at, paid_at
                        FROM billing.seat_purchases WHERE buyer_id = $1 ORDER BY created_at`],
+  // Affiliation : le programme de la personne (code, taux, commissions, versements) et, si elle a été invitée, par quel code.
+  ['affiliation', `SELECT referral_code, commission_pct, status, terms_accepted_at, created_at FROM billing.affiliates WHERE user_id = $1`],
+  // Le compte Stripe lui-même (identité, banque) est chez Stripe : on dit seulement qu'il existe et s'il est prêt.
+  ['compteVersements', `SELECT payouts_enabled, created_at FROM billing.payout_accounts WHERE user_id = $1`],
+  ['commissionsAffiliation', `SELECT m.base_cents, m.commission_pct, m.amount_cents, m.currency, m.status, m.available_at, m.void_reason, m.created_at
+                                FROM billing.affiliate_commissions m JOIN billing.affiliates a ON a.id = m.affiliate_id
+                               WHERE a.user_id = $1 ORDER BY m.created_at`],
+  ['versementsAffiliation', `SELECT p.amount_cents, p.currency, p.status, p.created_at, p.paid_at
+                               FROM billing.affiliate_payouts p JOIN billing.affiliates a ON a.id = p.affiliate_id
+                              WHERE a.user_id = $1 ORDER BY p.created_at`],
+  ['invitationRecue', `SELECT a.referral_code, r.created_at, r.converted_at
+                         FROM billing.referrals r JOIN billing.affiliates a ON a.id = r.affiliate_id WHERE r.referred_user_id = $1`],
+  // Marketplace, côté acheteur : cours achetés et accès ; côté vendeur : conditions, cours en vente, ventes (sans les acheteurs), versements.
+  ['achatsCours', `SELECT c.title AS cours, o.amount_cents, o.currency, o.status, o.withdrawal_waiver_at, o.created_at, o.paid_at, o.refunded_at
+                     FROM billing.marketplace_orders o JOIN billing.marketplace_products p ON p.id = o.product_id
+                     JOIN learning.courses c ON c.id = p.course_id WHERE o.buyer_id = $1 ORDER BY o.created_at`],
+  ['accesCours', `SELECT c.title AS cours, a.source, a.granted_at FROM billing.marketplace_access a
+                    JOIN billing.marketplace_products p ON p.id = a.product_id JOIN learning.courses c ON c.id = p.course_id WHERE a.user_id = $1`],
+  ['vendeur', `SELECT status, revenue_share_pct, terms_accepted_at, created_at FROM billing.sellers WHERE user_id = $1`],
+  ['coursEnVente', `SELECT c.title AS cours, p.price_cents, p.currency, p.status, p.review_note, p.created_at, p.published_at
+                      FROM billing.marketplace_products p JOIN learning.courses c ON c.id = p.course_id WHERE p.seller_id = $1`],
+  ['ventes', `SELECT c.title AS cours, o.amount_cents, o.tax_cents, o.net_cents, o.share_pct, o.seller_cents, o.currency, o.status, o.earning_status,
+                     o.paid_at, o.available_at, o.refunded_at
+                FROM billing.marketplace_orders o JOIN billing.marketplace_products p ON p.id = o.product_id
+                JOIN learning.courses c ON c.id = p.course_id WHERE o.seller_id = $1 AND o.paid_at IS NOT NULL ORDER BY o.paid_at`],
+  ['versementsVentes', `SELECT amount_cents, currency, status, created_at, paid_at FROM billing.seller_payouts WHERE seller_id = $1 ORDER BY created_at`],
   ['journalActions', `SELECT action, target_type, target_id, created_at FROM platform.audit_log WHERE actor_id = $1 ORDER BY created_at`],
 ];
 
@@ -265,6 +291,23 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('notification.preferences', `DELETE FROM notification.preferences WHERE user_id = $1`);
     await run('billing.coupon_redemptions', `DELETE FROM billing.coupon_redemptions WHERE user_id = $1`);
     await run('notification.push_devices', `DELETE FROM notification.push_devices WHERE user_id = $1`);
+    // Affiliation : le programme se ferme ; les commissions pas encore réservées pour un versement sont annulées.
+    // Commissions payées et versements restent (pièces comptables, rattachées à une ligne anonymisée).
+    await run('billing.affiliate_commissions', `UPDATE billing.affiliate_commissions SET status = 'void', void_reason = 'compte supprimé'
+                                                 WHERE status = 'pending' AND payout_id IS NULL
+                                                   AND affiliate_id IN (SELECT id FROM billing.affiliates WHERE user_id = $1)`);
+    await run('billing.affiliates', `UPDATE billing.affiliates SET status = 'closed' WHERE user_id = $1`);
+    // Marketplace : les accès de la personne se ferment ; ses commandes restent (pièces comptables, compte anonymisé).
+    await run('billing.marketplace_access', `DELETE FROM billing.marketplace_access WHERE user_id = $1`);
+    // Vendeur : ses cours quittent la vente (les acheteurs gardent l'accès), les gains pas encore réservés sont annulés.
+    await run('billing.marketplace_products', `UPDATE billing.marketplace_products SET status = 'retired', updated_at = now()
+                                                WHERE seller_id = $1 AND status IN ('pending', 'published')`);
+    await run('billing.marketplace_orders', `UPDATE billing.marketplace_orders SET earning_status = 'void', void_reason = 'compte supprimé'
+                                              WHERE seller_id = $1 AND earning_status = 'pending' AND payout_id IS NULL`);
+    await run('billing.sellers', `UPDATE billing.sellers SET status = 'closed' WHERE user_id = $1`);
+    // Le compte Stripe d'un vendeur qui a vendu reste lié dix ans : la plateforme déclare ses ventes (DAC7) et en garde la trace.
+    await run('billing.payout_accounts', `DELETE FROM billing.payout_accounts WHERE user_id = $1
+                                           AND NOT EXISTS (SELECT 1 FROM billing.marketplace_orders o WHERE o.seller_id = $1 AND o.paid_at IS NOT NULL)`);
 
     // Invitations reçues (à l'adresse) ; celles envoyées ou acceptées par la personne perdent leur auteur.
     await run('iam.organization_invitations', `DELETE FROM iam.organization_invitations WHERE email = (SELECT email FROM iam.users WHERE id = $1)`);
@@ -311,6 +354,22 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('billing.invoices', `DELETE FROM billing.invoices WHERE issued_at < $1`, at(RETENTION_DAYS.billingRecords));
     await run('billing.exam_purchases', `DELETE FROM billing.exam_purchases WHERE created_at < $1`, at(RETENTION_DAYS.billingRecords));
     await run('billing.seat_purchases', `DELETE FROM billing.seat_purchases WHERE created_at < $1`, at(RETENTION_DAYS.billingRecords));
+    await run('billing.affiliate_commissions', `DELETE FROM billing.affiliate_commissions WHERE created_at < $1
+                                                 AND (payout_id IS NULL OR payout_id IN (SELECT id FROM billing.affiliate_payouts WHERE created_at < $1))`,
+              at(RETENTION_DAYS.billingRecords));
+    await run('billing.affiliate_payouts', `DELETE FROM billing.affiliate_payouts p WHERE created_at < $1
+                                             AND NOT EXISTS (SELECT 1 FROM billing.affiliate_commissions m WHERE m.payout_id = p.id)`,
+              at(RETENTION_DAYS.billingRecords));
+    // Marketplace : ventes et versements dix ans (sauf une vente qui ouvre encore un accès) ; commandes jamais payées, 90 jours.
+    await run('billing.marketplace_orders', `DELETE FROM billing.marketplace_orders o WHERE o.created_at < $1
+                                              AND NOT EXISTS (SELECT 1 FROM billing.marketplace_access a WHERE a.order_id = o.id)
+                                              AND (o.payout_id IS NULL OR o.payout_id IN (SELECT id FROM billing.seller_payouts WHERE created_at < $1))`,
+              at(RETENTION_DAYS.billingRecords));
+    await run('billing.seller_payouts', `DELETE FROM billing.seller_payouts p WHERE created_at < $1
+                                          AND NOT EXISTS (SELECT 1 FROM billing.marketplace_orders o WHERE o.payout_id = p.id)`,
+              at(RETENTION_DAYS.billingRecords));
+    await run('billing.marketplace_orders.unpaid', `DELETE FROM billing.marketplace_orders
+                                                     WHERE status IN ('pending', 'expired') AND created_at < $1`, at(RETENTION_DAYS.unpaidSeatOrders));
     // Commandes de licence jamais payées : ce ne sont pas des pièces comptables, inutile de les garder.
     await run('billing.seat_purchases.unpaid', `DELETE FROM billing.seat_purchases
                                                  WHERE status IN ('pending', 'expired') AND created_at < $1`, at(RETENTION_DAYS.unpaidSeatOrders));
