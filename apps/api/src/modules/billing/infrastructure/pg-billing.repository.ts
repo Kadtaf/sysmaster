@@ -84,6 +84,39 @@ export class PgBillingRepository extends BillingRepository {
     return rows[0]?.features ?? {};
   }
 
+  async setPlanLimits(plan: string, limits: Record<string, unknown>, adminId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ features: Record<string, unknown> }>(`SELECT features FROM billing.plans WHERE code = $1 FOR UPDATE`, [plan]);
+      if (!rows[0]) return false;
+      const before = Object.fromEntries(Object.keys(limits).map((k) => [k, rows[0].features[k] ?? null]));
+      await tx.query(`UPDATE billing.plans SET features = features || $2::jsonb WHERE code = $1`, [plan, JSON.stringify(limits)]);
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata) VALUES ($1, 'billing.plan_limits', 'plan', $2, $3)`,
+        [adminId, plan, JSON.stringify({ before, after: limits })],
+      );
+      return true;
+    });
+  }
+
+  async labMinutesSince(userId: string, since: Date): Promise<number> {
+    const { rows } = await this.db.query<{ minutes: number }>(
+      `SELECT coalesce(sum(extract(epoch FROM least(coalesce(ended_at, now()), expires_at, now()) - started_at)), 0) / 60 AS minutes
+         FROM labs.instances WHERE user_id = $1 AND started_at >= $2`,
+      [userId, since],
+    );
+    return Math.max(0, Math.floor(Number(rows[0].minutes)));
+  }
+
+  async aiDiagnosticsSince(userId: string, since: Date): Promise<number> {
+    // Une panne du service IA (outcome « error ») ne compte pas : rien n'a été lu.
+    const { rows } = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM ai.agent_runs
+        WHERE user_id = $1 AND created_at >= $2 AND agent_code IN ('symptom_extractor', 'screenshot_reader') AND outcome <> 'error'`,
+      [userId, since],
+    );
+    return rows[0].n;
+  }
+
   async customerId(userId: string): Promise<string | null> {
     const { rows } = await this.db.query<{ stripe_customer_id: string }>(`SELECT stripe_customer_id FROM billing.customers WHERE user_id = $1`, [userId]);
     return rows[0]?.stripe_customer_id ?? null;

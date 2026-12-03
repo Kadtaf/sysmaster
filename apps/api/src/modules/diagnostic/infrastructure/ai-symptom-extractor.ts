@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { AiQuota } from '../../assistant/application/ai-quota';
+import { AiDiagnosticLimitError, AiQuota } from '../../assistant/application/ai-quota';
 import { AiGateway, AiUnavailableError, AiUsageRepository } from '../../assistant/application/ports';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
-import { AssistedExtraction, AssistedSymptomExtractor, SymptomExtractionUnavailableError } from '../application/ports';
+import { AssistedExtraction, AssistedSymptomExtractor, SymptomExtractionLimitError, SymptomExtractionUnavailableError } from '../application/ports';
 import { Symptom } from '../domain/model';
 
 /** Adaptateur : service IA + quota commun + trace d'usage (ai.agent_runs, agent « symptom_extractor »). */
@@ -17,7 +17,13 @@ export class AiSymptomExtractor extends AssistedSymptomExtractor {
   }
 
   async extract(user: AuthenticatedUser, platform: string, description: string, evidence: string, catalogue: Symptom[]): Promise<AssistedExtraction> {
-    const remainingToday = await this.quota.reserve(user);
+    let remainingToday: number;
+    try {
+      remainingToday = await this.quota.reserveDiagnostic(user);
+    } catch (err) {
+      if (err instanceof AiDiagnosticLimitError) throw new SymptomExtractionLimitError(err.message);
+      throw err;
+    }
     try {
       const res = await this.ai.extractSymptoms({
         platform, description, evidence,

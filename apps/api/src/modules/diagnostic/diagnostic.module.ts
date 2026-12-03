@@ -8,11 +8,12 @@ import { AssistedSymptomExtractor, DiagnosticKnowledgePort, DiagnosticSessionRep
 import { AiSymptomExtractor } from './infrastructure/ai-symptom-extractor';
 import { PgDiagnosticKnowledgeAdapter } from './infrastructure/pg-diagnostic-knowledge.adapter';
 import { PgDiagnosticSessionRepository } from './infrastructure/pg-diagnostic-session.repository';
+import { AiDeductionController } from './interface/ai-deduction.controller';
 import { DiagnosticController } from './interface/diagnostic.controller';
 
 @Module({
   imports: [CqrsModule, AssistantModule],
-  controllers: [DiagnosticController],
+  controllers: [DiagnosticController, AiDeductionController],
   providers: [
     AnalyzeProblemHandler,
     ListSymptomsHandler,

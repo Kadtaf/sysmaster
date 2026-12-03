@@ -186,3 +186,17 @@ async def test_composition_renumerote_et_tolere_une_panne(index: DocsIndex) -> N
 
     degraded = CompositeRetriever([(Fixed(httpx.ConnectError("API cœur injoignable")), 3), (OfficialDocsRetriever(index), 2)])
     assert [d.ref for d in await degraded.search("chkdsk", "windows")] == [1, 2]
+
+
+async def test_outils_du_profil_et_documentation_prioritaire(index: DocsIndex) -> None:
+    await index.upsert_page(SOURCE, BASE + "chkdsk", chunk_html(HTML))
+    composite = CompositeRetriever([(Fixed([doc(1)]), 3, "kb.search"), (OfficialDocsRetriever(index), 2, "rag.search")])
+    # Sans rag.search : les fiches seules.
+    only_kb = await composite.restricted(frozenset({"kb.search"})).search("chkdsk", "windows")
+    assert [d.kind for d in only_kb] == ["kb_command"]
+    # Source prioritaire du domaine présente dans l'index : filtrée dessus.
+    scoped = await composite.restricted(frozenset({"kb.search", "rag.search"}), ("test-windows",)).search("chkdsk", "windows")
+    assert [d.kind for d in scoped] == ["kb_command", "official_doc", "official_doc"]
+    # Source prioritaire sans aucun passage : repli sur toute la documentation.
+    other = await composite.restricted(frozenset({"rag.search"}), ("docker",)).search("chkdsk", "windows")
+    assert other and all(d.kind == "official_doc" for d in other)

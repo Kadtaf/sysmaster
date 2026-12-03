@@ -158,6 +158,20 @@ export default function PrivacyPage() {
           L’application ne contient aucun outil de mesure d’audience ni de publicité.
         </p>
       </Card>
+
+      <Card>
+        <CardTitle>Application de bureau</CardTitle>
+        <p className="mt-2 text-sm">
+          L’application pour Windows, macOS et Linux affiche le site dans une fenêtre, avec le même compte. Elle ajoute une seule
+          fonction : dans le diagnostic, « Lire l’état de cette machine », toujours à votre demande et après une confirmation du
+          système. Elle lit, sans rien modifier, les services en échec, les erreurs récentes des journaux, l’espace disque, la
+          mémoire et le réseau. Votre nom de compte, le nom de la machine, les adresses MAC, les e-mails et les secrets repérés
+          sont masqués, puis le résultat s’affiche dans la page : rien n’est envoyé tant que vous ne l’avez pas relu, choisi
+          partie par partie, puis analysé. Ce que vous envoyez est traité comme un journal collé, avec la même durée de
+          conservation. L’application ne garde rien sur l’ordinateur en dehors de votre session, et ne contient aucun outil de
+          mesure d’audience.
+        </p>
+      </Card>
     </article>
   );
 }

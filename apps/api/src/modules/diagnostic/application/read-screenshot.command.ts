@@ -1,7 +1,7 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, ServiceUnavailableException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { PLATFORMS, SCREENSHOT_UPLOAD_MAX_BYTES, type Platform, type ScreenshotReadingDto } from '@sysmaster/contracts';
-import { AiQuota } from '../../assistant/application/ai-quota';
+import { AiDiagnosticLimitError, AiQuota } from '../../assistant/application/ai-quota';
 import { AiGateway, AiScreenshotRequest, AiUnavailableError, AiUsageRepository } from '../../assistant/application/ports';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 
@@ -28,7 +28,7 @@ export function sniffImage(buf: Buffer): AiScreenshotRequest['mediaType'] | null
 }
 
 /**
- * Lecture d'une capture par le modèle de vision : quota commun de l'IA, trace d'usage (agent
+ * Lecture d'une capture par le modèle de vision : plafond mensuel de diagnostics de l'offre, quota commun de l'IA, trace d'usage (agent
  * « screenshot_reader »). L'image n'est ni enregistrée ni journalisée : elle part au service IA,
  * puis il n'en reste que la réponse, déjà masquée par le service.
  */
@@ -48,7 +48,13 @@ export class ReadScreenshotHandler implements ICommandHandler<ReadScreenshotComm
     const target: Platform = PLATFORMS.includes(platform as Platform) ? (platform as Platform) : 'windows';
 
     // Vérifications d'abord, quota ensuite : une image refusée ne coûte rien à l'apprenant.
-    const remainingToday = await this.quota.reserve(user);
+    let remainingToday: number;
+    try {
+      remainingToday = await this.quota.reserveDiagnostic(user);
+    } catch (err) {
+      if (err instanceof AiDiagnosticLimitError) throw new HttpException({ message: err.message, upgrade: '/tarifs' }, HttpStatus.PAYMENT_REQUIRED);
+      throw err;
+    }
     try {
       const res = await this.ai.describeScreenshot({ platform: target, mediaType, imageBase64: image.buffer.toString('base64') });
       await this.usage.record({

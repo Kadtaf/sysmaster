@@ -93,6 +93,8 @@ export default async function AccountPage() {
               <Link href="/admin/organisations" className="link">Administration des licences</Link>
               {' · '}
               <Link href="/admin/codes-promo" className="link">Codes promo</Link>
+              {' · '}
+              <Link href="/admin/offres" className="link">Plafonds des offres</Link>
             </>
           )}
         </CardDescription>

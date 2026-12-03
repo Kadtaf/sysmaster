@@ -21,6 +21,7 @@ export AI_LLM=claude ANTHROPIC_API_KEY=…   # clé créée sur console.anthropi
 |---|---|---|
 | `AI_LLM` | `fake` | `claude` en production |
 | `AI_MODEL` | `claude-opus-5-5` | modèle principal ; le repli côté serveur prend le relais en cas de surcharge |
+| `AI_MODEL_SMALL`, `AI_MODEL_LARGE` | vides | modèles des gammes « small » et « large » choisies par profil dans le back-office ; vides : `AI_MODEL`. Le diagnosticien est en « large » : `AI_MODEL_LARGE` ne change son modèle qu'une fois renseigné (coût à mesurer) |
 | `AI_EFFORT` | `medium` | profondeur de raisonnement (`low` à `max`) : à mesurer avec les golden sets avant de changer |
 | `AI_MAX_TOKENS` | `8000` | plafond de sortie |
 | `CORE_API_URL` | `http://localhost:4000/api/v1` | API cœur, lue pour la base de connaissances |

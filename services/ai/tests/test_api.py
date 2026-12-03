@@ -2,8 +2,8 @@ import httpx
 import respx
 from fastapi.testclient import TestClient
 
-from app.main import app, get_llm, get_profiles, get_retriever
-from app.orchestrator import build_user_message
+from app.main import app, get_llm, get_profiles, get_retriever, get_tools
+from app.orchestrator import Tools, build_user_message
 from app.rag.retriever import CoreApiRetriever, Document, keywords
 from app.schemas import AskRequest
 
@@ -28,6 +28,8 @@ def client() -> TestClient:
     app.dependency_overrides[get_retriever] = lambda: StaticRetriever()
     app.dependency_overrides[get_llm] = lambda: FakeLlm()
     app.dependency_overrides[get_profiles] = lambda: {}
+    # Ni API cœur ni moteur de diagnostic dans ces tests : réglages d'origine.
+    app.dependency_overrides[get_tools] = lambda: Tools()
     return TestClient(app)
 
 

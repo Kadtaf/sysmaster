@@ -2,13 +2,14 @@
 
 import time
 from collections.abc import AsyncIterator, Mapping
-from typing import Any
+from dataclasses import dataclass, field
+from typing import Any, Protocol
 
-from app.agents.profiles import system_prompt
+from app.agents.profiles import Plan, ProfileSettings, plan, system_prompt
 from app.agents.router import route
 from app.guardrails.output import enforce
 from app.llm.port import Llm, LlmResult
-from app.rag.retriever import Document, Retriever
+from app.rag.retriever import CompositeRetriever, Document, Retriever
 from app.schemas import Answer, AskRequest, AskResponse
 
 KIND_LABEL = {"kb_command": "Fiche SysMaster", "official_doc": "Documentation officielle"}
@@ -25,7 +26,21 @@ REFUSED = Answer(
 )
 
 
-def build_user_message(req: AskRequest, documents: list[Document]) -> str:
+class Deduction(Protocol):
+    async def context(self, question: str, platform: str | None) -> str | None: ...
+
+
+@dataclass
+class Tools:
+    """Ce que les profils peuvent ouvrir pour une question : réglages publiés, moteur de diagnostic,
+    modèles par gamme (absente : le modèle par défaut)."""
+
+    settings: Mapping[str, ProfileSettings] = field(default_factory=dict)
+    deduction: Deduction | None = None
+    llms: Mapping[str, Llm] = field(default_factory=dict)
+
+
+def build_user_message(req: AskRequest, documents: list[Document], engine: str | None = None) -> str:
     """Ordre stable : contexte, historique, puis la question (seule partie qui change toujours)."""
     parts = ["<documents>"]
     parts += [f"[{d.ref}] {KIND_LABEL[d.kind]} — {d.title}\n{d.text}" for d in documents] or ["(aucun document trouvé)"]
@@ -34,6 +49,8 @@ def build_user_message(req: AskRequest, documents: list[Document]) -> str:
         parts.append("<historique>")
         parts += [f"Question : {t.question}\nRéponse résumée : {t.summary}" for t in req.history]
         parts.append("</historique>")
+    if engine:
+        parts.append(f"<moteur_diagnostic>\n{engine}\n</moteur_diagnostic>")
     platform = f", plateforme : {req.platform}" if req.platform else ""
     parts.append(f"Niveau de l'apprenant : {LEVELS[req.level]}{platform}.")
     parts.append(f"<question>\n{req.question}\n</question>")
@@ -59,6 +76,20 @@ async def retrieve(retriever: Retriever, question: str, platform: str | None, do
     return await retriever.search(question, platform)
 
 
+async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None):
+    """Routage, plan du profil, contexte autorisé (sources, moteur) et modèle de la gamme."""
+    tools = tools or Tools()
+    r = route(req.question, req.platform)
+    p: Plan = plan(r.agent, r.domain, tools.settings)
+    if isinstance(retriever, CompositeRetriever):
+        retriever = retriever.restricted(p.tools, p.doc_sources)
+    documents = await retrieve(retriever, req.question, req.platform, r.domain)
+    engine = None
+    if "deduction.rank" in p.tools and tools.deduction is not None:
+        engine = await tools.deduction.context(req.question, req.platform)
+    return r, p, documents, engine, tools.llms.get(p.model_tier)
+
+
 def _response(r, result: LlmResult, documents: list[Document], started: float) -> AskResponse:
     answer = enforce(result.draft, documents) if result.draft else REFUSED
     return AskResponse(
@@ -72,16 +103,17 @@ def _response(r, result: LlmResult, documents: list[Document], started: float) -
     )
 
 
-async def ask(req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None) -> AskResponse:
+async def ask(
+    req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None, tools: Tools | None = None
+) -> AskResponse:
     started = time.monotonic()
-    r = route(req.question, req.platform)
-    documents = await retrieve(retriever, req.question, req.platform, r.domain)
-    result = await llm.answer(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents))
+    r, _, documents, engine, tiered = await prepare(req, retriever, tools)
+    result = await (tiered or llm).answer(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, engine))
     return _response(r, result, documents, started)
 
 
 async def ask_stream(
-    req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None
+    req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None, tools: Tools | None = None
 ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
     """Même chaîne que ask(), en événements :
 
@@ -93,15 +125,14 @@ async def ask_stream(
     qu'après validation (risque relevé, masquage, citations vérifiées).
     """
     started = time.monotonic()
-    r = route(req.question, req.platform)
-    documents = await retrieve(retriever, req.question, req.platform, r.domain)
+    r, _, documents, engine, tiered = await prepare(req, retriever, tools)
     yield (
         "meta",
         {"agent": r.agent, "domain": r.domain, "consulted": [{"ref": d.ref, "title": d.title, "kind": d.kind} for d in documents]},
     )
     sent = dict.fromkeys(STREAMED_FIELDS, "")
     result: LlmResult | None = None
-    async for item in llm.answer_stream(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents)):
+    async for item in (tiered or llm).answer_stream(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, engine)):
         if isinstance(item, LlmResult):
             result = item
             break

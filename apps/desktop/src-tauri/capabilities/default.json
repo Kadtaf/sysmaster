@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Aucune permission pour les fenêtres locales : la fenêtre du site reçoit la sienne au démarrage (src/lib.rs), pour son origine seulement.",
+  "windows": [],
+  "permissions": []
+}

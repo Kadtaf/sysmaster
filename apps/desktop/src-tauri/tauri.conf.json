@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SysMaster",
+  "version": "0.1.0",
+  "identifier": "com.sysmaster.desktop",
+  "build": {
+    "frontendDist": "../fallback"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'none'; style-src 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["dmg", "app", "nsis", "msi", "deb", "appimage"],
+    "category": "Education",
+    "shortDescription": "Apprendre et diagnostiquer l'informatique",
+    "longDescription": "SysMaster sur le bureau : le site dans une fenêtre, et la lecture de l'état de la machine (services, journaux, disques, réseau) pour le diagnostic, montrée avant tout envoi.",
+    "copyright": "",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

@@ -132,4 +132,5 @@ test.describe('administrateur', () => {
   test.use({ storageState: stateFile('admin') });
   test('/admin/organisations', async ({ page }) => auditPage(page, '/admin/organisations'));
   test('/admin/codes-promo', async ({ page }) => auditPage(page, '/admin/codes-promo'));
+  test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
 });

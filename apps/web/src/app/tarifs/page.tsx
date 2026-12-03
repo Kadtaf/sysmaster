@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { formatPrice } from '@/lib/billing';
+import { labCategoryLabel } from '@/lib/labels';
 import { CheckoutButton } from './checkout-button';
 import { SalesContact } from '@/components/sales-contact';
 import { salesContact } from '@/lib/site-info';
@@ -24,6 +25,9 @@ function highlights(p: BillingPlanDto): string[] {
   if (diag !== undefined) out.push(diag === 'unlimited' ? 'Diagnostics IA sans plafond' : `${diag} diagnostics IA par mois`);
   const hours = f['labs.hours_per_month'];
   if (typeof hours === 'number') out.push(`${hours} h de labs par mois`);
+  const cats = f['labs.categories'];
+  if (Array.isArray(cats)) out.push(`Labs : ${cats.map((c) => (labCategoryLabel as Record<string, string>)[c as string] ?? c).join(', ')}`);
+  else if (cats === 'all') out.push('Tous les labs (Linux, Docker, réseau, cybersécurité…)');
   if (p.certificationDiscountPct > 0) out.push(`−${p.certificationDiscountPct} % sur les certifications`);
   if (typeof f['probe.devices'] === 'number') out.push(`Agent de collecte sur ${f['probe.devices']} machines`);
   if (f.sso) out.push('Connexion unique (SSO) et tableau de bord d’équipe');
@@ -84,7 +88,15 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               {p.priceCents === 0 ? (
                 <CardDescription>Inclus avec tout compte.</CardDescription>
               ) : p.purchasable ? (
-                <CheckoutButton plan={p.code} label={`Choisir ${p.name}`} />
+                <>
+                  {catalog.trialDays > 0 && (
+                    <CardDescription className="mb-2">
+                      {catalog.trialDays} jours d’essai gratuit au premier abonnement, puis prélèvement mensuel : résiliez avant la fin
+                      de l’essai et rien n’est débité.
+                    </CardDescription>
+                  )}
+                  <CheckoutButton plan={p.code} label={catalog.trialDays > 0 ? `Essayer ${p.name}` : `Choisir ${p.name}`} />
+                </>
               ) : (
                 <CardDescription>Bientôt disponible.</CardDescription>
               )}

@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Body, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  CheckoutSchema, COUPON_USES, CouponCreateSchema, CouponUpdateSchema,
+  CheckoutSchema, COUPON_USES, PlanLimitsSchema, CouponCreateSchema, CouponUpdateSchema,
   type AdminCouponDto, type BillingCatalogDto, type BillingStatusDto, type CouponCheckDto, type CouponUse, type RedirectDto,
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
@@ -54,6 +54,15 @@ export class BillingController {
   checkCoupon(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string, @Query('for') use: string): Promise<CouponCheckDto> {
     if (!(COUPON_USES as readonly string[]).includes(use)) throw new BadRequestException('Précisez for=subscription ou for=exam.');
     return this.billing.checkCoupon(user.id, code, use as CouponUse);
+  }
+
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Patch('admin/billing/plans/:code/limits')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Régler les plafonds d’une offre (questions IA/jour, diagnostics/mois, heures et catégories de labs) ; journalisé' })
+  planLimits(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string, @Body() body: unknown): Promise<void> {
+    return this.billing.setPlanLimits(code, parse(PlanLimitsSchema, body ?? {}), user.id);
   }
 
   @ApiBearerAuth()

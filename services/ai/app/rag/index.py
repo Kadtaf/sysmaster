@@ -118,10 +118,15 @@ class DocsIndex:
             points_selector=m.FilterSelector(filter=m.Filter(must=[m.FieldCondition(key="page_url", match=m.MatchValue(value=page_url))])),
         )
 
-    async def search(self, question: str, platform: str | None, limit: int = 3) -> list[Passage]:
+    async def search(self, question: str, platform: str | None, limit: int = 3, sources: tuple[str, ...] = ()) -> list[Passage]:
         [dense] = await asyncio.to_thread(self.embedder.embed, [question], "query")
         idx, val = sparse_vector(question)
-        where = m.Filter(must=[m.FieldCondition(key="platform", match=m.MatchAny(any=[platform, "cross_platform"]))]) if platform else None
+        must = []
+        if platform:
+            must.append(m.FieldCondition(key="platform", match=m.MatchAny(any=[platform, "cross_platform"])))
+        if sources:
+            must.append(m.FieldCondition(key="source_id", match=m.MatchAny(any=list(sources))))
+        where = m.Filter(must=must) if must else None
         prefetch = [m.Prefetch(query=dense, using="dense", limit=20, filter=where, score_threshold=self.min_similarity)]
         if idx:
             prefetch.append(m.Prefetch(query=m.SparseVector(indices=idx, values=val), using="sparse", limit=20, filter=where))

@@ -54,6 +54,12 @@ export class ApiClient {
     return (await this.read(res, path)) as T;
   }
 
+  /** Envoi d'un fichier (multipart) ; jamais mis en cache non plus. */
+  async postForm<T>(path: string, form: FormData, options: { timeoutMs?: number } = {}): Promise<T> {
+    const res = await this.send(path, 'POST', form, options.timeoutMs);
+    return (await this.read(res, path)) as T;
+  }
+
   async put<T = null>(path: string, body?: unknown): Promise<T> {
     const res = await this.send(path, 'PUT', body);
     return (await this.read(res, path)) as T;
@@ -68,6 +74,8 @@ export class ApiClient {
     const token = await this.options.accessToken(retried ? { force: true } : undefined).catch(() => null);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs ?? this.options.timeoutMs ?? 15_000);
+    // Un formulaire part tel quel : le moteur HTTP pose lui-même l'en-tête multipart et sa frontière.
+    const form = typeof FormData !== 'undefined' && body instanceof FormData;
     let res: Response;
     try {
       res = await this.http(`${this.options.baseUrl}${path}`, {
@@ -75,10 +83,10 @@ export class ApiClient {
         signal: controller.signal,
         headers: {
           Accept: 'application/json',
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: form ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
       if (controller.signal.aborted) throw new TimeoutError('SysMaster n’a pas répondu à temps.');
