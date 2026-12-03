@@ -6,7 +6,7 @@ import { PaymentGateway } from '../../billing/application/ports';
 import { lessonLocked } from '../../billing/domain/marketplace';
 import { coursePrerequisites } from '../domain/prerequisites';
 import { lessonStates } from '../domain/progression';
-import { AcademyRepository, CourseSaleState, flattenLessons, NextLesson, SkillProgress, Viewer } from './ports';
+import { AcademyRepository, CourseSaleState, flattenLessons, NextLesson, SkillProgress } from './ports';
 
 /** Leçon d'un cours vendu, sans accès : 402, avec de quoi proposer l'achat. */
 export function paywall(courseSlug: string, sale: CourseSaleState): HttpException {
