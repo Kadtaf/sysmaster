@@ -95,8 +95,18 @@ export default async function AccountPage() {
               <Link href="/admin/codes-promo" className="link">Codes promo</Link>
               {' · '}
               <Link href="/admin/offres" className="link">Plafonds des offres</Link>
+              {' · '}
+              <Link href="/admin/affiliation" className="link">Affiliation</Link>
             </>
           )}
+        </CardDescription>
+      </Card>
+
+      <Card>
+        <CardTitle>Affiliation</CardTitle>
+        <CardDescription>
+          Recommandez SysMaster avec votre lien d’invitation et touchez une commission sur les abonnements de vos filleuls.{' '}
+          <Link href="/affiliation" className="link">Mon affiliation</Link>
         </CardDescription>
       </Card>
 

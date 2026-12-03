@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import { affiliateSettings, availableAt, commissionCents, withinCommissionPeriod } from '../domain/affiliation';
 import type { BillingInvoiceDto, SubscriptionStatus } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
 import { isStale } from '../domain/billing';
@@ -23,6 +24,8 @@ export function slugFor(name: string, suffix: string): string {
 @Injectable()
 export class PgBillingRepository extends BillingRepository {
   private readonly logger = new Logger(PgBillingRepository.name);
+
+  private readonly affiliate = affiliateSettings();
 
   constructor(private readonly db: Database) {
     super();
@@ -453,9 +456,39 @@ export class PgBillingRepository extends BillingRepository {
                            THEN billing.invoices.status ELSE EXCLUDED.status END`,
           [customer, ev.invoiceId, ev.amountCents, ev.currency, ev.status, ev.url, ev.issuedAt],
         );
+        if (ev.status === 'paid' && ev.subscription && ev.baseCents > 0) await this.affiliateCommission(tx, customer, ev, at);
         return;
       }
     }
+  }
+
+  /**
+   * Facture d'abonnement payée par un filleul : commission de son affilié, une seule par facture,
+   * pendant la période ouverte par son premier paiement. Un affilié suspendu ou fermé ne gagne plus rien.
+   */
+  private async affiliateCommission(tx: PoolClient, customerId: string, ev: Extract<BillingEvent, { kind: 'invoice' }>, at: Date) {
+    const { rows } = await tx.query<{ referral_id: string; affiliate_id: string; commission_pct: string; status: string; converted_at: Date | null }>(
+      `SELECT r.id AS referral_id, a.id AS affiliate_id, a.commission_pct, a.status, r.converted_at
+         FROM billing.customers c
+         JOIN billing.referrals r ON r.referred_user_id = c.user_id
+         JOIN billing.affiliates a ON a.id = r.affiliate_id
+        WHERE c.id = $1
+        FOR UPDATE OF r`,
+      [customerId],
+    );
+    const ref = rows[0];
+    if (!ref || ref.status !== 'active') return;
+    if (!withinCommissionPeriod(ref.converted_at, ev.issuedAt, this.affiliate.months)) return;
+    const pct = Number(ref.commission_pct);
+    const amount = commissionCents(ev.baseCents, pct);
+    if (amount <= 0) return;
+    await tx.query(
+      `INSERT INTO billing.affiliate_commissions
+         (affiliate_id, referral_id, stripe_invoice_id, base_cents, commission_pct, amount_cents, currency, available_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (stripe_invoice_id) DO NOTHING`,
+      [ref.affiliate_id, ref.referral_id, ev.invoiceId, ev.baseCents, pct, amount, ev.currency, availableAt(at, this.affiliate.holdDays)],
+    );
+    await tx.query(`UPDATE billing.referrals SET converted_at = coalesce(converted_at, $2) WHERE id = $1`, [ref.referral_id, ev.issuedAt]);
   }
 
   /**

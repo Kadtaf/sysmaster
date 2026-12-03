@@ -78,6 +78,18 @@ const EXPORT: [string, string][] = [
                        FROM billing.exam_purchases WHERE user_id = $1 ORDER BY created_at`],
   ['achatsLicences', `SELECT action, organization_kind, organization_name, seats, unit_price_cents, amount_cents, currency, status, created_at, paid_at
                        FROM billing.seat_purchases WHERE buyer_id = $1 ORDER BY created_at`],
+  // Affiliation : le programme de la personne (code, taux, commissions, versements) et, si elle a été invitée, par quel code.
+  ['affiliation', `SELECT referral_code, commission_pct, status, terms_accepted_at, created_at, payouts_enabled,
+                          (stripe_connect_account_id IS NOT NULL) AS compte_versements
+                     FROM billing.affiliates WHERE user_id = $1`],
+  ['commissionsAffiliation', `SELECT m.base_cents, m.commission_pct, m.amount_cents, m.currency, m.status, m.available_at, m.void_reason, m.created_at
+                                FROM billing.affiliate_commissions m JOIN billing.affiliates a ON a.id = m.affiliate_id
+                               WHERE a.user_id = $1 ORDER BY m.created_at`],
+  ['versementsAffiliation', `SELECT p.amount_cents, p.currency, p.status, p.created_at, p.paid_at
+                               FROM billing.affiliate_payouts p JOIN billing.affiliates a ON a.id = p.affiliate_id
+                              WHERE a.user_id = $1 ORDER BY p.created_at`],
+  ['invitationRecue', `SELECT a.referral_code, r.created_at, r.converted_at
+                         FROM billing.referrals r JOIN billing.affiliates a ON a.id = r.affiliate_id WHERE r.referred_user_id = $1`],
   ['journalActions', `SELECT action, target_type, target_id, created_at FROM platform.audit_log WHERE actor_id = $1 ORDER BY created_at`],
 ];
 
@@ -265,6 +277,13 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('notification.preferences', `DELETE FROM notification.preferences WHERE user_id = $1`);
     await run('billing.coupon_redemptions', `DELETE FROM billing.coupon_redemptions WHERE user_id = $1`);
     await run('notification.push_devices', `DELETE FROM notification.push_devices WHERE user_id = $1`);
+    // Affiliation : le programme se ferme ; les commissions pas encore réservées pour un versement sont annulées.
+    // Commissions payées et versements restent (pièces comptables, rattachées à une ligne anonymisée).
+    await run('billing.affiliate_commissions', `UPDATE billing.affiliate_commissions SET status = 'void', void_reason = 'compte supprimé'
+                                                 WHERE status = 'pending' AND payout_id IS NULL
+                                                   AND affiliate_id IN (SELECT id FROM billing.affiliates WHERE user_id = $1)`);
+    await run('billing.affiliates', `UPDATE billing.affiliates SET status = 'closed', stripe_connect_account_id = NULL, payouts_enabled = false
+                                      WHERE user_id = $1`);
 
     // Invitations reçues (à l'adresse) ; celles envoyées ou acceptées par la personne perdent leur auteur.
     await run('iam.organization_invitations', `DELETE FROM iam.organization_invitations WHERE email = (SELECT email FROM iam.users WHERE id = $1)`);
@@ -311,6 +330,12 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('billing.invoices', `DELETE FROM billing.invoices WHERE issued_at < $1`, at(RETENTION_DAYS.billingRecords));
     await run('billing.exam_purchases', `DELETE FROM billing.exam_purchases WHERE created_at < $1`, at(RETENTION_DAYS.billingRecords));
     await run('billing.seat_purchases', `DELETE FROM billing.seat_purchases WHERE created_at < $1`, at(RETENTION_DAYS.billingRecords));
+    await run('billing.affiliate_commissions', `DELETE FROM billing.affiliate_commissions WHERE created_at < $1
+                                                 AND (payout_id IS NULL OR payout_id IN (SELECT id FROM billing.affiliate_payouts WHERE created_at < $1))`,
+              at(RETENTION_DAYS.billingRecords));
+    await run('billing.affiliate_payouts', `DELETE FROM billing.affiliate_payouts p WHERE created_at < $1
+                                             AND NOT EXISTS (SELECT 1 FROM billing.affiliate_commissions m WHERE m.payout_id = p.id)`,
+              at(RETENTION_DAYS.billingRecords));
     // Commandes de licence jamais payées : ce ne sont pas des pièces comptables, inutile de les garder.
     await run('billing.seat_purchases.unpaid', `DELETE FROM billing.seat_purchases
                                                  WHERE status IN ('pending', 'expired') AND created_at < $1`, at(RETENTION_DAYS.unpaidSeatOrders));

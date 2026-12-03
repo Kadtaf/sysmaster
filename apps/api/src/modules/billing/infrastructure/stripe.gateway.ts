@@ -111,6 +111,36 @@ export class StripeGateway extends PaymentGateway {
     return s.url;
   }
 
+  async createConnectAccount(userId: string): Promise<string> {
+    const a = await this.api().accounts.create(
+      { type: 'express', capabilities: { transfers: { requested: true } }, metadata: { user_id: userId } },
+      { idempotencyKey: `connect-${userId}` },
+    );
+    return a.id;
+  }
+
+  async connectOnboardingLink(accountId: string, refreshUrl: string, returnUrl: string): Promise<string> {
+    const link = await this.api().accountLinks.create({ account: accountId, type: 'account_onboarding', refresh_url: refreshUrl, return_url: returnUrl });
+    return link.url;
+  }
+
+  async connectDashboardLink(accountId: string): Promise<string> {
+    return (await this.api().accounts.createLoginLink(accountId)).url;
+  }
+
+  async connectPayoutsEnabled(accountId: string): Promise<boolean> {
+    const a = await this.api().accounts.retrieve(accountId);
+    return Boolean(a.payouts_enabled) && a.capabilities?.transfers === 'active';
+  }
+
+  async transfer(o: { accountId: string; amountCents: number; currency: string; payoutId: string }): Promise<string> {
+    const t = await this.api().transfers.create(
+      { amount: o.amountCents, currency: o.currency.toLowerCase(), destination: o.accountId, metadata: { payout_id: o.payoutId } },
+      { idempotencyKey: `payout-${o.payoutId}` },
+    );
+    return t.id;
+  }
+
   async cancelSubscriptionNow(subscriptionId: string): Promise<void> {
     const api = this.api();
     try {
@@ -265,6 +295,9 @@ export function translate(e: Stripe.Event): BillingEvent | null {
         status: i.status ?? 'draft',
         url: i.hosted_invoice_url ?? i.invoice_pdf ?? null,
         issuedAt: new Date(i.created * 1000),
+        // Facture d'abonnement (création, renouvellement, changement d'offre) : base de l'affiliation, hors taxes.
+        subscription: Boolean(i.billing_reason?.startsWith('subscription')),
+        baseCents: i.status === 'paid' ? Math.min(i.amount_paid, i.total_excluding_tax ?? i.amount_paid) : 0,
       };
     }
     default:

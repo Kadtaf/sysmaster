@@ -1424,6 +1424,98 @@ export interface LicenceOfferDto {
   addSeats: { remainingDays: number; pricePerSeatCents: number } | null;
 }
 
+// --- Affiliation (docs/03 §2.11) ---------------------------------------------------
+
+/** Règles du programme, affichées avant l'adhésion. */
+export interface AffiliateProgramDto {
+  /** Faux tant que le paiement est fermé : on peut adhérer et inviter, mais rien ne se verse. */
+  paymentEnabled: boolean;
+  commissionPct: number;
+  months: number;
+  holdDays: number;
+  minPayoutCents: number;
+  claimWindowDays: number;
+}
+
+export type AffiliateCommissionStatus = 'pending' | 'available' | 'paid' | 'void';
+
+export interface AffiliateCommissionDto {
+  createdAt: string;
+  amountCents: number;
+  currency: string;
+  status: AffiliateCommissionStatus;
+  availableAt: string;
+}
+
+export interface AffiliatePayoutDto {
+  createdAt: string;
+  amountCents: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed';
+}
+
+export interface AffiliateStatusDto {
+  program: AffiliateProgramDto;
+  affiliate: {
+    code: string;
+    status: 'active' | 'suspended' | 'closed';
+    commissionPct: number;
+    joinedAt: string;
+    /** Personnes qui ont accepté l'invitation, et celles qui ont payé au moins une fois (jamais leur identité). */
+    referrals: number;
+    converted: number;
+    pendingCents: number;
+    availableCents: number;
+    paidCents: number;
+    /** Compte de versement Stripe : créé, et prêt à recevoir des virements. */
+    connected: boolean;
+    payoutsEnabled: boolean;
+    commissions: AffiliateCommissionDto[];
+    payouts: AffiliatePayoutDto[];
+  } | null;
+}
+
+export const AffiliateJoinSchema = z.object({ acceptTerms: z.literal(true, { message: 'Acceptez les conditions du programme.' }) });
+
+/** Page publique d'une invitation : nom abrégé de l'affilié seulement. */
+export interface InvitationDto {
+  code: string;
+  valid: boolean;
+  invitedBy: string | null;
+}
+
+export const ReferralClaimSchema = z.object({ code: z.string().trim().min(6).max(16) });
+
+export interface AdminAffiliateDto {
+  id: string;
+  name: string;
+  email: string;
+  code: string;
+  status: 'active' | 'suspended' | 'closed';
+  commissionPct: number;
+  joinedAt: string;
+  referrals: number;
+  converted: number;
+  pendingCents: number;
+  availableCents: number;
+  paidCents: number;
+  payoutsEnabled: boolean;
+  payoutInProgress: boolean;
+}
+
+export interface AdminAffiliateCommissionDto extends AffiliateCommissionDto {
+  id: string;
+  baseCents: number;
+  voidReason: string | null;
+}
+
+export const AdminAffiliateUpdateSchema = z
+  .object({ status: z.enum(['active', 'suspended']).optional(), commissionPct: z.number().min(0).max(50).optional() })
+  .refine((v) => v.status !== undefined || v.commissionPct !== undefined, { message: 'Rien à modifier.' });
+export type AdminAffiliateUpdateInput = z.infer<typeof AdminAffiliateUpdateSchema>;
+
+export const VoidCommissionSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+
 /** Offres individuelles dont les plafonds se règlent dans /admin/offres. */
 export const LIMITED_PLANS = ['free', 'premium', 'pro'] as const;
 const planCap = z.union([z.number().int().min(0).max(100_000), z.literal('unlimited')]);
