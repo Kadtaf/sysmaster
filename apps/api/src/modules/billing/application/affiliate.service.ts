@@ -3,9 +3,9 @@ import type {
   AdminAffiliateCommissionDto, AdminAffiliateDto, AdminAffiliateUpdateInput, AffiliateProgramDto, AffiliateStatusDto, InvitationDto, RedirectDto,
 } from '@sysmaster/contracts';
 import { leaderboardName } from '../../gamification/domain/rules';
-import { webUrl } from '../../../shared/web/web-url';
 import { affiliateSettings, claimBlocker, newReferralCode, normalizeReferralCode, payoutBlocker } from '../domain/affiliation';
 import { AffiliateRepository, AffiliateRow } from './affiliate.ports';
+import { PayoutAccountService } from './payout-account.service';
 import { PaymentGateway } from './ports';
 
 /** Erreur de Stripe qui dit non (et non une réponse perdue). */
@@ -27,6 +27,7 @@ export class AffiliateService {
   constructor(
     private readonly repo: AffiliateRepository,
     private readonly gateway: PaymentGateway,
+    private readonly payoutAccounts: PayoutAccountService,
   ) {}
 
   program(): AffiliateProgramDto {
@@ -55,17 +56,10 @@ export class AffiliateService {
     };
   }
 
-  /** L'état du compte de versement se relit chez Stripe : la personne le complète là-bas. */
+  /** Compte de versement relu chez Stripe, reporté sur la ligne de l'affilié. */
   private async refreshConnect(a: AffiliateRow): Promise<AffiliateRow> {
-    if (!this.gateway.enabled || !a.connectAccountId) return a;
-    try {
-      const enabled = await this.gateway.connectPayoutsEnabled(a.connectAccountId);
-      if (enabled !== a.payoutsEnabled) await this.repo.setPayoutsEnabled(a.id, enabled);
-      return { ...a, payoutsEnabled: enabled };
-    } catch (err) {
-      this.logger.warn(`Compte de versement ${a.connectAccountId} illisible : ${(err as Error).message}`);
-      return a;
-    }
+    const account = await this.payoutAccounts.current(a.userId);
+    return { ...a, connectAccountId: account?.accountId ?? null, payoutsEnabled: account?.payoutsEnabled ?? false };
   }
 
   async join(userId: string): Promise<AffiliateStatusDto> {
@@ -98,20 +92,13 @@ export class AffiliateService {
     if (!(await this.repo.createReferral(affiliate!.id, userId))) throw new ConflictException('Vous avez déjà accepté une invitation.');
   }
 
-  /** Formulaire Stripe du compte de versement (créé au premier passage). */
+  /** Formulaire Stripe du compte de versement (créé au premier passage), ou espace Stripe une fois prêt. */
   async connectOnboarding(userId: string): Promise<RedirectDto> {
     if (!this.gateway.enabled) throw new ServiceUnavailableException('Le paiement en ligne n’est pas encore ouvert : les versements aussi.');
     const a = await this.repo.byUser(userId);
     if (!a) throw new NotFoundException('Rejoignez d’abord le programme.');
     if (a.status !== 'active') throw new ForbiddenException('Ce compte d’affiliation n’est pas actif.');
-    let account = a.connectAccountId;
-    if (!account) {
-      account = await this.gateway.createConnectAccount(userId);
-      await this.repo.setConnectAccount(a.id, account);
-    }
-    const page = `${webUrl()}/affiliation`;
-    if (a.payoutsEnabled) return { url: await this.gateway.connectDashboardLink(account) };
-    return { url: await this.gateway.connectOnboardingLink(account, `${page}?versements=relancer`, `${page}?versements=retour`) };
+    return this.payoutAccounts.link(userId, '/affiliation');
   }
 
   // --- Administration ---------------------------------------------------------------

@@ -72,6 +72,7 @@ describeDb('Affiliation (e2e)', () => {
     await pool.query(`DELETE FROM billing.affiliate_commissions WHERE affiliate_id IN (${aff})`, [users]);
     await pool.query(`DELETE FROM billing.affiliate_payouts WHERE affiliate_id IN (${aff})`, [users]);
     await pool.query(`DELETE FROM billing.referrals WHERE affiliate_id IN (${aff})`, [users]);
+    await pool.query(`DELETE FROM billing.payout_accounts WHERE user_id = ANY($1::uuid[])`, [users]);
     await pool.query(`DELETE FROM billing.affiliates WHERE user_id = ANY($1::uuid[])`, [users]);
     await pool.query(`DELETE FROM billing.invoices WHERE customer_id IN (SELECT id FROM billing.customers WHERE user_id = ANY($1::uuid[]))`, [users]);
     await pool.query(`DELETE FROM billing.subscriptions WHERE customer_id IN (SELECT id FROM billing.customers WHERE user_id = ANY($1::uuid[]))`, [users]);
@@ -240,8 +241,7 @@ describeDb('Affiliation (e2e)', () => {
     await a.as(http().post('/api/v1/me/privacy/erasure').send({ confirmation: 'SUPPRIMER' })).expect(200);
     await pool.query(`UPDATE iam.users SET deletion_due_at = now() - interval '1 second' WHERE id = $1`, [a.id]);
     await app.get(PrivacyService).eraseDue(new Date());
-    expect((await pool.query(`SELECT status, stripe_connect_account_id FROM billing.affiliates WHERE id = $1`, [id])).rows[0])
-      .toEqual({ status: 'closed', stripe_connect_account_id: null });
+    expect((await pool.query(`SELECT status FROM billing.affiliates WHERE id = $1`, [id])).rows[0]).toEqual({ status: 'closed' });
     expect((await pool.query(`SELECT status, void_reason FROM billing.affiliate_commissions WHERE affiliate_id = $1`, [id])).rows)
       .toEqual([{ status: 'void', void_reason: 'compte supprimé' }]);
     // Le filleul ne rapporte plus rien.

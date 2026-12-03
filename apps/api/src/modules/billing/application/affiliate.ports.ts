@@ -55,8 +55,6 @@ export abstract class AffiliateRepository {
   abstract claimContext(userId: string): Promise<ClaimContext | null>;
   /** Faux si la personne a déjà un parrain (course entre deux invitations). */
   abstract createReferral(affiliateId: string, userId: string): Promise<boolean>;
-  abstract setConnectAccount(affiliateId: string, accountId: string): Promise<void>;
-  abstract setPayoutsEnabled(affiliateId: string, enabled: boolean): Promise<void>;
   abstract list(now: Date): Promise<AdminAffiliateRow[]>;
   /** Journalisé. Faux si l'affilié est inconnu ou fermé. */
   abstract update(id: string, patch: { status?: 'active' | 'suspended'; commissionPct?: number }, adminId: string): Promise<boolean>;

@@ -5,16 +5,25 @@
 --  - Une commission naît d'une facture d'abonnement payée (webhook Stripe), une seule par facture.
 --  - Elle reste en attente pendant le délai de rétractation et de remboursement, puis devient
 --    versable ; un administrateur peut l'annuler (remboursement, fraude).
---  - Les versements passent par Stripe Connect (compte Express de l'affilié), fermés sans clé.
+--  - Les versements passent par Stripe Connect (compte Express de la personne), fermés sans clé.
+--    Ce compte est commun à l'affiliation et à la vente sur la marketplace : billing.payout_accounts.
 -- (Le script de migration ouvre lui-même la transaction.)
 -- =============================================================================
 
+-- Compte de versement Stripe Connect d'une personne (affiliation, ventes) : un seul par compte SysMaster.
+CREATE TABLE billing.payout_accounts (
+  user_id           uuid PRIMARY KEY REFERENCES iam.users(id),
+  stripe_account_id text UNIQUE NOT NULL,
+  -- Relu chez Stripe (prêt à recevoir des virements) à chaque consultation.
+  payouts_enabled   boolean NOT NULL DEFAULT false,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+
 ALTER TABLE billing.affiliates
+  DROP COLUMN stripe_connect_account_id,
   ADD COLUMN status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'closed')),
   ADD COLUMN terms_accepted_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(),
-  -- Relu chez Stripe (compte Connect prêt à recevoir des virements) à chaque consultation.
-  ADD COLUMN payouts_enabled boolean NOT NULL DEFAULT false,
   ADD CONSTRAINT affiliates_commission_pct_chk CHECK (commission_pct >= 0 AND commission_pct <= 50),
   ADD CONSTRAINT affiliates_code_chk CHECK (referral_code ~ '^[A-Z0-9]{6,16}$');
 

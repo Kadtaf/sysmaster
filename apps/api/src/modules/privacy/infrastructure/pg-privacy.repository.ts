@@ -79,9 +79,9 @@ const EXPORT: [string, string][] = [
   ['achatsLicences', `SELECT action, organization_kind, organization_name, seats, unit_price_cents, amount_cents, currency, status, created_at, paid_at
                        FROM billing.seat_purchases WHERE buyer_id = $1 ORDER BY created_at`],
   // Affiliation : le programme de la personne (code, taux, commissions, versements) et, si elle a été invitée, par quel code.
-  ['affiliation', `SELECT referral_code, commission_pct, status, terms_accepted_at, created_at, payouts_enabled,
-                          (stripe_connect_account_id IS NOT NULL) AS compte_versements
-                     FROM billing.affiliates WHERE user_id = $1`],
+  ['affiliation', `SELECT referral_code, commission_pct, status, terms_accepted_at, created_at FROM billing.affiliates WHERE user_id = $1`],
+  // Le compte Stripe lui-même (identité, banque) est chez Stripe : on dit seulement qu'il existe et s'il est prêt.
+  ['compteVersements', `SELECT payouts_enabled, created_at FROM billing.payout_accounts WHERE user_id = $1`],
   ['commissionsAffiliation', `SELECT m.base_cents, m.commission_pct, m.amount_cents, m.currency, m.status, m.available_at, m.void_reason, m.created_at
                                 FROM billing.affiliate_commissions m JOIN billing.affiliates a ON a.id = m.affiliate_id
                                WHERE a.user_id = $1 ORDER BY m.created_at`],
@@ -282,8 +282,8 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('billing.affiliate_commissions', `UPDATE billing.affiliate_commissions SET status = 'void', void_reason = 'compte supprimé'
                                                  WHERE status = 'pending' AND payout_id IS NULL
                                                    AND affiliate_id IN (SELECT id FROM billing.affiliates WHERE user_id = $1)`);
-    await run('billing.affiliates', `UPDATE billing.affiliates SET status = 'closed', stripe_connect_account_id = NULL, payouts_enabled = false
-                                      WHERE user_id = $1`);
+    await run('billing.affiliates', `UPDATE billing.affiliates SET status = 'closed' WHERE user_id = $1`);
+    await run('billing.payout_accounts', `DELETE FROM billing.payout_accounts WHERE user_id = $1`);
 
     // Invitations reçues (à l'adresse) ; celles envoyées ou acceptées par la personne perdent leur auteur.
     await run('iam.organization_invitations', `DELETE FROM iam.organization_invitations WHERE email = (SELECT email FROM iam.users WHERE id = $1)`);

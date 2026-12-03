@@ -16,7 +16,9 @@ type Row = {
   created_at: Date;
 };
 
-const COLUMNS = `a.id, a.user_id, a.referral_code, a.status, a.commission_pct, a.stripe_connect_account_id, a.payouts_enabled, a.created_at`;
+const COLUMNS = `a.id, a.user_id, a.referral_code, a.status, a.commission_pct, a.created_at,
+  (SELECT pa.stripe_account_id FROM billing.payout_accounts pa WHERE pa.user_id = a.user_id) AS stripe_connect_account_id,
+  coalesce((SELECT pa.payouts_enabled FROM billing.payout_accounts pa WHERE pa.user_id = a.user_id), false) AS payouts_enabled`;
 
 const toRow = (r: Row): AffiliateRow => ({
   id: r.id, userId: r.user_id, code: r.referral_code, status: r.status, commissionPct: Number(r.commission_pct),
@@ -134,14 +136,6 @@ export class PgAffiliateRepository extends AffiliateRepository {
       [affiliateId, userId],
     );
     return Boolean(rowCount);
-  }
-
-  async setConnectAccount(affiliateId: string, accountId: string): Promise<void> {
-    await this.db.query(`UPDATE billing.affiliates SET stripe_connect_account_id = $2 WHERE id = $1 AND stripe_connect_account_id IS NULL`, [affiliateId, accountId]);
-  }
-
-  async setPayoutsEnabled(affiliateId: string, enabled: boolean): Promise<void> {
-    await this.db.query(`UPDATE billing.affiliates SET payouts_enabled = $2 WHERE id = $1 AND payouts_enabled <> $2`, [affiliateId, enabled]);
   }
 
   async list(now: Date): Promise<AdminAffiliateRow[]> {
