@@ -21,7 +21,7 @@ function isDefiniteRefusal(err: unknown): boolean {
 }
 
 /**
- * Marketplace (docs/03 §2.11) : les auteurs vendent leurs cours et leurs labs relus. Le paiement passe par Stripe
+ * Marketplace (docs/03 §2.11) : les auteurs vendent leurs cours, labs et packs d'exercices relus. Le paiement passe par Stripe
  * Checkout sur le compte de la plateforme ; le vendeur reçoit sa part plus tard, par virement Stripe
  * Connect. Tout est fermé tant que le paiement l'est.
  */
@@ -72,12 +72,13 @@ export class MarketplaceService {
   }
 
   async saveListing(userId: string, kind: ItemKind, targetId: string, priceCents: number): Promise<SellerStatusDto> {
-    const [seller, owns, required, existing] = await Promise.all([
+    const [seller, owns, required, linked, existing] = await Promise.all([
       this.repo.seller(userId), this.repo.ownsSellable(userId, kind, targetId),
-      kind === 'lab' ? this.repo.requiredByCertification(targetId) : false, this.repo.productOf(kind, targetId),
+      kind === 'lab' ? this.repo.requiredByCertification(targetId) : false,
+      kind === 'quiz' ? this.repo.linkedToCommand(targetId) : false, this.repo.productOf(kind, targetId),
     ]);
     const blocker = listingBlocker({
-      seller: seller?.status ?? null, ownsPublishedCourse: owns, requiredByCertification: required,
+      seller: seller?.status ?? null, ownsPublishedCourse: owns, requiredByCertification: required, linkedToCommand: linked,
       otherSeller: existing !== null && existing.sellerId !== userId, priceCents,
     });
     if (blocker) throw new ConflictException(blocker);
@@ -112,10 +113,10 @@ export class MarketplaceService {
     await this.billing.refuseIfErasing(userId);
     const customerId = await this.billing.customerFor(userId);
     const orderId = await this.repo.createOrder({ productId: p.id, buyerId: userId, sellerId: p.sellerId, amountCents: p.priceCents, currency: p.currency });
-    const page = `${webUrl()}/${p.kind === 'lab' ? 'labs' : 'cours'}/${encodeURIComponent(p.slug)}`;
+    const page = `${webUrl()}/${{ course: 'cours', lab: 'labs', quiz: 'quiz' }[p.kind]}/${encodeURIComponent(p.slug)}`;
     // Même passage par Stripe pour un cours et un lab : la commande dit ce qui a été acheté.
     const { url, sessionId } = await this.gateway.createCourseCheckout({
-      customerId, userId, orderId, name: `${p.kind === 'lab' ? 'Lab' : 'Cours'} ${p.title}`, amountCents: p.priceCents, currency: p.currency,
+      customerId, userId, orderId, name: `${{ course: 'Cours', lab: 'Lab', quiz: 'Exercices' }[p.kind]} ${p.title}`, amountCents: p.priceCents, currency: p.currency,
       successUrl: `${page}?achat=ok`, cancelUrl: `${page}?achat=annule`,
     });
     await this.repo.attachCheckout(orderId, sessionId);

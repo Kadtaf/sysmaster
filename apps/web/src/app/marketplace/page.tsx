@@ -6,12 +6,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { formatPrice } from '@/lib/billing';
-import { difficultyLabel, itemHref, topicLabel } from '@/lib/labels';
+import { difficultyLabel, itemHref, itemKindLabel, topicLabel } from '@/lib/labels';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Marketplace',
-  description: 'Cours et labs écrits par des auteurs de la communauté, relus avant publication, vendus à l’unité.',
+  description: 'Cours, labs et exercices écrits par des auteurs de la communauté, relus avant publication, vendus à l’unité.',
 };
 
 export default async function MarketplacePage() {
@@ -27,9 +27,9 @@ export default async function MarketplacePage() {
       <div>
         <h1 className="text-3xl font-bold">Marketplace</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
-          Des cours et des labs écrits par des auteurs de la communauté, relus par l’équipe avant publication, vendus à l’unité et en
-          dehors des abonnements. La première leçon de chaque cours et l’énoncé de chaque lab sont en accès libre. Vous écrivez des
-          cours ou des labs ? <Link href="/vendre" className="link">Vendez les vôtres</Link>.
+          Des cours, des labs et des packs d’exercices écrits par des auteurs de la communauté, relus par l’équipe avant publication, vendus à l’unité et en
+          dehors des abonnements. La première leçon de chaque cours, l’énoncé de chaque lab et la première question de chaque pack sont en accès libre. Vous écrivez des
+          cours, des labs ou des exercices ? <Link href="/vendre" className="link">Vendez les vôtres</Link>.
         </p>
       </div>
       {!items?.length ? (
@@ -46,11 +46,12 @@ export default async function MarketplacePage() {
                   <CardDescription>{i.summary}</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Badge>{i.kind === 'lab' ? 'Lab' : 'Cours'}</Badge>
+                  <Badge>{itemKindLabel[i.kind]}</Badge>
                   <Badge>{topicLabel(i.topic)}</Badge>
                   <Badge>{difficultyLabel[i.difficulty]}</Badge>
                   {i.lessons !== null && <Badge>{i.lessons} leçon{i.lessons > 1 ? 's' : ''}</Badge>}
                   {i.ttlMinutes !== null && <Badge>{i.ttlMinutes} min</Badge>}
+                  {i.questions !== null && <Badge>{i.questions} question{i.questions > 1 ? 's' : ''}</Badge>}
                 </div>
                 <p className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">par {i.seller}</span>

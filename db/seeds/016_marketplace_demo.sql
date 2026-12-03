@@ -1,6 +1,7 @@
--- Marketplace de démonstration (docs/03 §2.11) : un cours et un lab écrits par Nadia (mentor@, autrice), relus
--- par l'administrateur, mis en vente (19 € et 9 €) et validés. Alice n'y a pas accès : la page du cours montre
--- l'aperçu et l'encadré d'achat, celle du lab l'énoncé et l'encadré d'achat. Sert aussi à l'audit
+-- Marketplace de démonstration (docs/03 §2.11) : un cours, un lab et un pack d'exercices écrits par Nadia
+-- (mentor@, autrice), relus par l'administrateur, mis en vente (19 €, 9 € et 5 €) et validés. Alice n'y a pas
+-- accès : la page du cours montre l'aperçu, celle du lab l'énoncé, celle du pack sa première question, chacune
+-- avec l'encadré d'achat. Sert aussi à l'audit
 -- d'accessibilité (apps/web/a11y). Rejouable. Le lab est le même que apps/api/test/fixtures/lab-identifiants.json.
 
 INSERT INTO learning.courses (id, slug, title, summary, platform, difficulty, status, is_premium) VALUES
@@ -61,4 +62,53 @@ INSERT INTO billing.marketplace_products (id, seller_id, lab_id, price_cents, st
 SELECT '00000000-0000-4000-8b00-000000000902', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8c00-000000000901', 900,
        'published', '00000000-0000-4000-8000-000000000001', now(), now()
  WHERE EXISTS (SELECT 1 FROM labs.lab_templates WHERE id = '00000000-0000-4000-8c00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+
+-- Pack d'exercices vendu : quatre questions sur les scripts Bash (hors fiches, donc hors banque d'examen une fois en vente).
+INSERT INTO assessment.quizzes (id, slug, title, kind, platform, status)
+VALUES ('00000000-0000-4000-8d00-000000000901', 'exercices-bash-production', 'Exercices : scripts Bash pour la production', 'practice', 'linux', 'published')
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.questions (id, type, prompt_md, choices, answer, explanation, difficulty, platform, reviewed)
+SELECT '00000000-0000-4000-8e00-000000000901', 'single', $q$Dans un script lancé avec `set -euo pipefail`, que se passe-t-il si `grep motif fichier | wc -l` ne trouve aucune ligne ?$q$, $q$[{"id": "a", "text": "Le script s’arrête : grep sort en 1 et pipefail fait échouer tout le tube."}, {"id": "b", "text": "Le script continue : seul le code de wc -l compte."}, {"id": "c", "text": "Le script affiche 0 et continue."}, {"id": "d", "text": "Bash ignore pipefail dans les tubes de deux commandes."}]$q$::jsonb, $q$["a"]$q$::jsonb, $q$Avec `pipefail`, le code d’un tube est celui de la dernière commande en échec : grep sort en 1 quand il ne trouve rien, donc le tube échoue et `-e` arrête le script. Pour accepter « aucune ligne », écrivez `grep motif fichier || true` ou utilisez `grep -c`. Sans pipefail, seul le code de wc compterait.$q$,
+       'intermediate', 'linux', true
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO assessment.quiz_questions (quiz_id, question_id, position)
+SELECT '00000000-0000-4000-8d00-000000000901', '00000000-0000-4000-8e00-000000000901', 0 WHERE EXISTS (SELECT 1 FROM assessment.questions WHERE id = '00000000-0000-4000-8e00-000000000901')
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.questions (id, type, prompt_md, choices, answer, explanation, difficulty, platform, reviewed)
+SELECT '00000000-0000-4000-8e00-000000000902', 'single', $q$Quel `trap` garantit la suppression d’un fichier temporaire, que le script réussisse, échoue ou soit interrompu par Ctrl+C ?$q$, $q$[{"id": "a", "text": "trap 'rm -f \"$tmp\"' EXIT"}, {"id": "b", "text": "trap 'rm -f \"$tmp\"' ERR"}, {"id": "c", "text": "trap 'rm -f \"$tmp\"' SIGKILL"}, {"id": "d", "text": "trap 'rm -f \"$tmp\"' RETURN"}]$q$::jsonb, $q$["a"]$q$::jsonb, $q$`EXIT` est déclenché à toute sortie du shell, y compris après une erreur avec `set -e` ou un SIGINT géré par Bash. `ERR` ne couvre que les échecs de commande, `SIGKILL` ne peut pas être intercepté, et `RETURN` concerne la fin d’une fonction ou d’un `source`.$q$,
+       'intermediate', 'linux', true
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO assessment.quiz_questions (quiz_id, question_id, position)
+SELECT '00000000-0000-4000-8d00-000000000901', '00000000-0000-4000-8e00-000000000902', 1 WHERE EXISTS (SELECT 1 FROM assessment.questions WHERE id = '00000000-0000-4000-8e00-000000000902')
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.questions (id, type, prompt_md, choices, answer, explanation, difficulty, platform, reviewed)
+SELECT '00000000-0000-4000-8e00-000000000903', 'multiple', $q$Lesquelles de ces commandes peut-on relancer sans risque (idempotentes) ?$q$, $q$[{"id": "a", "text": "mkdir -p /srv/app/logs"}, {"id": "b", "text": "grep -qxF 'vm.swappiness=10' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf"}, {"id": "c", "text": "echo 'vm.swappiness=10' >> /etc/sysctl.conf"}, {"id": "d", "text": "useradd deploy"}]$q$::jsonb, $q$["a", "b"]$q$::jsonb, $q$`mkdir -p` ne fait rien si le dossier existe, et la ligne n’est ajoutée que si `grep -qxF` ne la trouve pas. Le simple `>>` ajoute une ligne à chaque exécution, et `useradd` échoue au deuxième passage (utilisez `id -u deploy || useradd deploy`).$q$,
+       'intermediate', 'linux', true
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO assessment.quiz_questions (quiz_id, question_id, position)
+SELECT '00000000-0000-4000-8d00-000000000901', '00000000-0000-4000-8e00-000000000903', 2 WHERE EXISTS (SELECT 1 FROM assessment.questions WHERE id = '00000000-0000-4000-8e00-000000000903')
+ON CONFLICT DO NOTHING;
+INSERT INTO assessment.questions (id, type, prompt_md, choices, answer, explanation, difficulty, platform, reviewed)
+SELECT '00000000-0000-4000-8e00-000000000904', 'single', $q$Pourquoi écrire `"$fichier"` entre guillemets plutôt que `$fichier` dans `rm -f $fichier` ?$q$, $q$[{"id": "a", "text": "Sans guillemets, un nom avec des espaces ou un joker (*) est découpé ou développé, et rm peut supprimer d’autres fichiers."}, {"id": "b", "text": "Les guillemets accélèrent l’exécution."}, {"id": "c", "text": "Sans guillemets, la variable n’est pas lue."}, {"id": "d", "text": "C’est seulement une convention de style."}]$q$::jsonb, $q$["a"]$q$::jsonb, $q$Bash découpe une variable non protégée sur les espaces et développe les jokers : `fichier='rapport final.txt'` deviendrait deux arguments, et `fichier='*'` effacerait tout le dossier. Les guillemets gardent la valeur intacte. Les autres réponses sont fausses : ni vitesse, ni lecture, ni simple style.$q$,
+       'beginner', 'linux', true
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO assessment.quiz_questions (quiz_id, question_id, position)
+SELECT '00000000-0000-4000-8d00-000000000901', '00000000-0000-4000-8e00-000000000904', 3 WHERE EXISTS (SELECT 1 FROM assessment.questions WHERE id = '00000000-0000-4000-8e00-000000000904')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO editorial.revisions (id, kind, quiz_id, is_new, content, status, author_id, reviewer_id, submitted_at, reviewed_at)
+SELECT '00000000-0000-4000-8a00-000000000903', 'quiz', '00000000-0000-4000-8d00-000000000901', true, $json${"slug": "exercices-bash-production", "title": "Exercices : scripts Bash pour la production", "platform": "linux", "commandSlug": null, "questions": [{"type": "single", "promptMd": "Dans un script lancé avec `set -euo pipefail`, que se passe-t-il si `grep motif fichier | wc -l` ne trouve aucune ligne ?", "choices": [{"id": "a", "text": "Le script s’arrête : grep sort en 1 et pipefail fait échouer tout le tube."}, {"id": "b", "text": "Le script continue : seul le code de wc -l compte."}, {"id": "c", "text": "Le script affiche 0 et continue."}, {"id": "d", "text": "Bash ignore pipefail dans les tubes de deux commandes."}], "answer": ["a"], "explanation": "Avec `pipefail`, le code d’un tube est celui de la dernière commande en échec : grep sort en 1 quand il ne trouve rien, donc le tube échoue et `-e` arrête le script. Pour accepter « aucune ligne », écrivez `grep motif fichier || true` ou utilisez `grep -c`. Sans pipefail, seul le code de wc compterait.", "difficulty": "intermediate", "generatedByAi": false}, {"type": "single", "promptMd": "Quel `trap` garantit la suppression d’un fichier temporaire, que le script réussisse, échoue ou soit interrompu par Ctrl+C ?", "choices": [{"id": "a", "text": "trap 'rm -f \"$tmp\"' EXIT"}, {"id": "b", "text": "trap 'rm -f \"$tmp\"' ERR"}, {"id": "c", "text": "trap 'rm -f \"$tmp\"' SIGKILL"}, {"id": "d", "text": "trap 'rm -f \"$tmp\"' RETURN"}], "answer": ["a"], "explanation": "`EXIT` est déclenché à toute sortie du shell, y compris après une erreur avec `set -e` ou un SIGINT géré par Bash. `ERR` ne couvre que les échecs de commande, `SIGKILL` ne peut pas être intercepté, et `RETURN` concerne la fin d’une fonction ou d’un `source`.", "difficulty": "intermediate", "generatedByAi": false}, {"type": "multiple", "promptMd": "Lesquelles de ces commandes peut-on relancer sans risque (idempotentes) ?", "choices": [{"id": "a", "text": "mkdir -p /srv/app/logs"}, {"id": "b", "text": "grep -qxF 'vm.swappiness=10' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf"}, {"id": "c", "text": "echo 'vm.swappiness=10' >> /etc/sysctl.conf"}, {"id": "d", "text": "useradd deploy"}], "answer": ["a", "b"], "explanation": "`mkdir -p` ne fait rien si le dossier existe, et la ligne n’est ajoutée que si `grep -qxF` ne la trouve pas. Le simple `>>` ajoute une ligne à chaque exécution, et `useradd` échoue au deuxième passage (utilisez `id -u deploy || useradd deploy`).", "difficulty": "intermediate", "generatedByAi": false}, {"type": "single", "promptMd": "Pourquoi écrire `\"$fichier\"` entre guillemets plutôt que `$fichier` dans `rm -f $fichier` ?", "choices": [{"id": "a", "text": "Sans guillemets, un nom avec des espaces ou un joker (*) est découpé ou développé, et rm peut supprimer d’autres fichiers."}, {"id": "b", "text": "Les guillemets accélèrent l’exécution."}, {"id": "c", "text": "Sans guillemets, la variable n’est pas lue."}, {"id": "d", "text": "C’est seulement une convention de style."}], "answer": ["a"], "explanation": "Bash découpe une variable non protégée sur les espaces et développe les jokers : `fichier='rapport final.txt'` deviendrait deux arguments, et `fichier='*'` effacerait tout le dossier. Les guillemets gardent la valeur intacte. Les autres réponses sont fausses : ni vitesse, ni lecture, ni simple style.", "difficulty": "beginner", "generatedByAi": false}]}$json$::jsonb, 'published',
+       '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001', now(), now()
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO billing.marketplace_products (id, seller_id, quiz_id, price_cents, status, reviewed_by, reviewed_at, published_at)
+SELECT '00000000-0000-4000-8b00-000000000903', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8d00-000000000901', 500,
+       'published', '00000000-0000-4000-8000-000000000001', now(), now()
+ WHERE EXISTS (SELECT 1 FROM assessment.quizzes WHERE id = '00000000-0000-4000-8d00-000000000901')
 ON CONFLICT (id) DO NOTHING;

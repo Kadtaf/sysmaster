@@ -18,7 +18,7 @@ export class MarketplaceController {
 
   @Public()
   @Get('marketplace')
-  @ApiOperation({ summary: 'Cours et labs en vente sur la marketplace' })
+  @ApiOperation({ summary: 'Cours, labs et packs d’exercices en vente sur la marketplace' })
   catalog(): Promise<MarketplaceItemDto[]> {
     return this.marketplace.catalog();
   }
@@ -60,10 +60,12 @@ export class MarketplaceController {
   @Roles('author', 'admin')
   @Post('me/seller/listings')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Mettre un de mes cours ou labs en vente, ou changer son prix ({ courseId | labId, priceCents }) ; validation par un administrateur' })
+  @ApiOperation({ summary: 'Mettre un de mes cours, labs ou packs d’exercices en vente, ou changer son prix ({ courseId | labId | quizId, priceCents }) ; validation par un administrateur' })
   saveListing(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown): Promise<SellerStatusDto> {
-    const { courseId, labId, priceCents } = parse(ListingSchema, body ?? {});
-    return labId ? this.marketplace.saveListing(user.id, 'lab', labId, priceCents) : this.marketplace.saveListing(user.id, 'course', courseId!, priceCents);
+    const { courseId, labId, quizId, priceCents } = parse(ListingSchema, body ?? {});
+    if (labId) return this.marketplace.saveListing(user.id, 'lab', labId, priceCents);
+    if (quizId) return this.marketplace.saveListing(user.id, 'quiz', quizId, priceCents);
+    return this.marketplace.saveListing(user.id, 'course', courseId!, priceCents);
   }
 
   @ApiBearerAuth()

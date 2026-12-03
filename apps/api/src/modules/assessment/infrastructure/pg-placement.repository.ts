@@ -5,9 +5,10 @@ import type { PlacementCatalog, PlacementTest } from '../application/placement-p
 import { PlacementRepository } from '../application/placement-ports';
 import type { LevelScore } from '../domain/placement';
 import type { KeyedQuestion } from '../domain/scoring';
+import { NOT_SOLD } from './bank.sql';
 
-/** Questions utilisables : relues, à choix (comme les examens). */
-const BANK = `x.reviewed AND x.type IN ('single', 'multiple')`;
+/** Questions utilisables : relues, à choix (comme les examens), hors packs d'exercices vendus. */
+const BANK = `x.reviewed AND x.type IN ('single', 'multiple') AND ${NOT_SOLD}`;
 const DIFFICULTY_ORDER = `array_position(ARRAY['beginner','intermediate','advanced','expert']::platform.difficulty[], x.difficulty)`;
 
 function toTest(r: Record<string, any>): PlacementTest {

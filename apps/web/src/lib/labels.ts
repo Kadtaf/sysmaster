@@ -142,7 +142,10 @@ export function topicLabel(topic: string): string {
 }
 
 /** Page publique d'un article de la marketplace. */
-export const itemHref = (i: { kind: 'course' | 'lab'; slug: string }) => `/${i.kind === 'lab' ? 'labs' : 'cours'}/${i.slug}`;
+export const itemHref = (i: { kind: 'course' | 'lab' | 'quiz'; slug: string }) => `/${{ course: 'cours', lab: 'labs', quiz: 'quiz' }[i.kind]}/${i.slug}`;
+
+/** Nom d'un article de la marketplace selon sa nature. */
+export const itemKindLabel: Record<'course' | 'lab' | 'quiz', string> = { course: 'Cours', lab: 'Lab', quiz: 'Exercices' };
 
 export const platformLabel: Record<Platform, string> = {
   windows: 'Windows', linux: 'Linux', macos: 'macOS', ios: 'iOS', ipados: 'iPadOS', android: 'Android',

@@ -18,11 +18,11 @@ export class QuizController {
     return this.practice.forCommand(command);
   }
 
-  @Public()
+  @OptionalAuth()
   @Get(':slug')
-  @ApiOperation({ summary: 'Un quiz d’entraînement, sans les réponses' })
-  get(@Param('slug') slug: string): Promise<PracticeQuizDto> {
-    return this.practice.get(slug);
+  @ApiOperation({ summary: 'Un quiz d’entraînement, sans les réponses ; pack vendu sans accès : la première question seule' })
+  get(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | null): Promise<PracticeQuizDto> {
+    return this.practice.get(slug, user);
   }
 
   @OptionalAuth()

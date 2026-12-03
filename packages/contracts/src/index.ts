@@ -752,6 +752,10 @@ export interface PracticeQuizDto {
   platform: Platform | null;
   commandSlug: string | null;
   passScore: number;
+  /** Nombre total de questions : plus que `questions` quand un pack vendu n'en montre que l'aperçu. */
+  questionCount: number;
+  /** Pack d'exercices vendu sur la marketplace (null s'il est libre). Sans accès, seule la première question est servie. */
+  sale: CourseSaleDto | null;
   /** Pour « ordering », les étapes arrivent mélangées ; pour « command », `choices` est vide. */
   questions: { id: string; type: QuizQuestionType; promptMd: string; choices: { id: string; text: string }[]; difficulty: Difficulty }[];
 }
@@ -1543,8 +1547,8 @@ export const VoidCommissionSchema = z.object({ reason: z.string().trim().min(3).
 
 export type MarketplaceProductStatus = 'pending' | 'published' | 'rejected' | 'retired';
 export type SellerEarningStatus = 'pending' | 'available' | 'paid' | 'void';
-/** Ce qui se vend : un cours (page /cours/<slug>) ou un lab simulé (page /labs/<slug>). */
-export type MarketplaceItemKind = 'course' | 'lab';
+/** Ce qui se vend : un cours (page /cours/<slug>), un lab simulé (/labs/<slug>) ou un pack d'exercices (quiz, /quiz/<slug>). */
+export type MarketplaceItemKind = 'course' | 'lab' | 'quiz';
 
 /** Cours ou lab en vente, dans le catalogue public. */
 export interface MarketplaceItemDto {
@@ -1552,15 +1556,17 @@ export interface MarketplaceItemDto {
   kind: MarketplaceItemKind;
   slug: string;
   title: string;
-  /** Résumé du cours, ou premier objectif du lab. */
+  /** Résumé du cours, premier objectif du lab, ou rien pour un pack d'exercices. */
   summary: string;
-  /** Plateforme du cours ou catégorie du lab. */
+  /** Plateforme du cours ou du pack, ou catégorie du lab. */
   topic: Platform | LabCategory;
   difficulty: Difficulty;
   /** Nombre de leçons (cours) ; null pour un lab. */
   lessons: number | null;
-  /** Durée d'une session (lab) ; null pour un cours. */
+  /** Durée d'une session (lab) ; null sinon. */
   ttlMinutes: number | null;
+  /** Nombre de questions (pack d'exercices) ; null sinon. */
+  questions: number | null;
   priceCents: number;
   currency: string;
   seller: string;
@@ -1626,8 +1632,13 @@ export interface SellerStatusDto {
 
 export const SellerJoinSchema = z.object({ acceptTerms: z.literal(true, { message: 'Acceptez les conditions de vente.' }) });
 export const ListingSchema = z
-  .object({ courseId: z.string().uuid().optional(), labId: z.string().uuid().optional(), priceCents: z.number().int().min(100).max(50000) })
-  .refine((v) => (v.courseId === undefined) !== (v.labId === undefined), { message: 'Choisissez un cours ou un lab.' });
+  .object({
+    courseId: z.string().uuid().optional(),
+    labId: z.string().uuid().optional(),
+    quizId: z.string().uuid().optional(),
+    priceCents: z.number().int().min(100).max(50000),
+  })
+  .refine((v) => [v.courseId, v.labId, v.quizId].filter((x) => x !== undefined).length === 1, { message: 'Choisissez un cours, un lab ou un pack d’exercices.' });
 export const CoursePurchaseSchema = z.object({
   withdrawalWaiver: z.literal(true, { message: 'Confirmez l’accès immédiat et le renoncement au droit de rétractation.' }),
 });

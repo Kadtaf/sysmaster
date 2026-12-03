@@ -9,9 +9,11 @@ import { ANONYMIZED_NAME, anonymizedEmail, ErasureState, RETENTION_DAYS, retenti
  * Rubriques de l'export (droit d'accès et portabilité). Chaque requête ne lit que des données
  * de la personne elle-même ($1) : jamais le nom ni les messages d'autres membres.
  */
-/** Ce qu'une mise en vente (alias p) vise : cours (c) ou lab (t), avec son titre. */
-const ITEM_JOIN = `LEFT JOIN learning.courses c ON c.id = p.course_id LEFT JOIN labs.lab_templates t ON t.id = p.lab_id`;
-const ITEM_TITLE = `CASE WHEN p.lab_id IS NULL THEN 'cours' ELSE 'lab' END AS type, coalesce(c.title, t.title) AS titre`;
+/** Ce qu'une mise en vente (alias p) vise : cours (c), lab (t) ou pack d'exercices (z), avec son titre. */
+const ITEM_JOIN = `LEFT JOIN learning.courses c ON c.id = p.course_id LEFT JOIN labs.lab_templates t ON t.id = p.lab_id
+                   LEFT JOIN assessment.quizzes z ON z.id = p.quiz_id`;
+const ITEM_TITLE = `CASE WHEN p.course_id IS NOT NULL THEN 'cours' WHEN p.lab_id IS NOT NULL THEN 'lab' ELSE 'exercices' END AS type,
+                    coalesce(c.title, t.title, z.title) AS titre`;
 
 const EXPORT: [string, string][] = [
   ['profil', `SELECT id, email, email_verified, display_name, username, locale, timezone, status, created_at, last_login_at,
@@ -94,7 +96,7 @@ const EXPORT: [string, string][] = [
                               WHERE a.user_id = $1 ORDER BY p.created_at`],
   ['invitationRecue', `SELECT a.referral_code, r.created_at, r.converted_at
                          FROM billing.referrals r JOIN billing.affiliates a ON a.id = r.affiliate_id WHERE r.referred_user_id = $1`],
-  // Marketplace, côté acheteur : cours et labs achetés, accès ; côté vendeur : conditions, mises en vente, ventes (sans les acheteurs), versements.
+  // Marketplace, côté acheteur : cours, labs et exercices achetés, accès ; côté vendeur : conditions, mises en vente, ventes (sans les acheteurs), versements.
   ['achatsMarketplace', `SELECT ${ITEM_TITLE}, o.amount_cents, o.currency, o.status, o.withdrawal_waiver_at, o.created_at, o.paid_at, o.refunded_at
                            FROM billing.marketplace_orders o JOIN billing.marketplace_products p ON p.id = o.product_id ${ITEM_JOIN}
                           WHERE o.buyer_id = $1 ORDER BY o.created_at`],
@@ -303,7 +305,7 @@ export class PgPrivacyRepository extends PrivacyRepository {
     await run('billing.affiliates', `UPDATE billing.affiliates SET status = 'closed' WHERE user_id = $1`);
     // Marketplace : les accès de la personne se ferment ; ses commandes restent (pièces comptables, compte anonymisé).
     await run('billing.marketplace_access', `DELETE FROM billing.marketplace_access WHERE user_id = $1`);
-    // Vendeur : ses cours et labs quittent la vente (les acheteurs gardent l'accès), les gains pas encore réservés sont annulés.
+    // Vendeur : ses cours, labs et exercices quittent la vente (les acheteurs gardent l'accès), les gains pas encore réservés sont annulés.
     await run('billing.marketplace_products', `UPDATE billing.marketplace_products SET status = 'retired', updated_at = now()
                                                 WHERE seller_id = $1 AND status IN ('pending', 'published')`);
     await run('billing.marketplace_orders', `UPDATE billing.marketplace_orders SET earning_status = 'void', void_reason = 'compte supprimé'

@@ -49,6 +49,8 @@ const PUBLIC = [
   '/cours/scripts-bash-production/idempotence',
   // Lab vendu de démonstration (même graine) : énoncé public, encadré d'achat à la place de la machine.
   '/labs/linux-identifiants-sauvegarde',
+  // Pack d'exercices vendu (même graine) : première question en aperçu.
+  '/quiz/exercices-bash-production',
 ];
 
 test.describe('visiteur', () => {
@@ -80,6 +82,7 @@ test.describe('apprenant connecté', () => {
     '/vendre',
     '/cours/scripts-bash-production',
     '/labs/linux-identifiants-sauvegarde',
+    '/quiz/exercices-bash-production',
   ]) {
     test(url, async ({ page }) => auditPage(page, url));
   }

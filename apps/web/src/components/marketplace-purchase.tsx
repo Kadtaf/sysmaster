@@ -11,13 +11,14 @@ import { apiRequest } from '@/lib/client-api';
 /** Ce qui change entre un cours et un lab : le nom, la page, ce qui reste libre. */
 const WORDING = {
   course: { noun: 'cours', page: 'cours', all: 'Vous avez accès à tout le cours.', free: 'La première leçon reste lisible.', freeNow: 'la première leçon est lisible dès maintenant', preview: 'La première leçon est en accès libre pour juger du contenu.' },
+  quiz: { noun: 'pack d’exercices', page: 'quiz', all: 'Vous avez accès à toutes les questions et à leurs corrections.', free: 'La première question reste ouverte.', freeNow: 'la première question est ouverte dès maintenant', preview: 'La première question est en accès libre, corrigée et expliquée, pour juger du contenu.' },
   lab: { noun: 'lab', page: 'labs', all: 'Vous avez accès à ce lab : démarrez-le ci-dessous.', free: 'L’énoncé reste lisible.', freeNow: 'l’énoncé est lisible dès maintenant', preview: 'L’énoncé et ce qui sera vérifié sont en accès libre pour juger du contenu.' },
 } as const;
 
 /** Encadré d'achat d'un cours ou d'un lab de la marketplace, sur sa page. */
 export function MarketplacePurchase({ sale, kind, slug, returned }: {
   sale: CourseSaleDto;
-  kind: 'course' | 'lab';
+  kind: 'course' | 'lab' | 'quiz';
   slug: string;
   returned: 'ok' | 'annule' | null;
 }) {
@@ -74,7 +75,7 @@ export function MarketplacePurchase({ sale, kind, slug, returned }: {
   return (
     <Card id="achat" className="space-y-3">
       <div>
-        <CardTitle>{kind === 'lab' ? 'Lab' : 'Cours'} de {sale.seller}, vendu sur la marketplace</CardTitle>
+        <CardTitle>{{ course: 'Cours', lab: 'Lab', quiz: 'Pack d’exercices' }[kind]} de {sale.seller}, vendu sur la marketplace</CardTitle>
         <CardDescription>
           {price} TTC, paiement unique, accès sans limite de durée. {w.preview}
           Le paiement passe par Stripe : SysMaster ne voit jamais votre carte.
