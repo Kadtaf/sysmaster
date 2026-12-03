@@ -196,6 +196,8 @@ export interface LessonRef {
   estMinutes: number | null;
   /** null pour un visiteur anonyme : la progression n'existe que pour un compte. */
   status: LessonStatus | null;
+  /** Cours vendu sur la marketplace, sans accès : la leçon ne s'ouvre qu'après achat (la première reste en aperçu). */
+  paywalled: boolean;
 }
 
 export interface CourseDetail {
@@ -211,6 +213,22 @@ export interface CourseDetail {
    * `completed` : cours terminé par l'apprenant connecté, null sans compte.
    */
   prerequisites: { slug: string; title: string; skills: { code: string; name: string }[]; completed: boolean | null }[];
+  /** Cours vendu sur la marketplace (null s'il est libre). */
+  sale: CourseSaleDto | null;
+}
+
+export interface CourseSaleDto {
+  productId: string;
+  priceCents: number;
+  currency: string;
+  /** Faux quand la mise en vente est retirée : l'aperçu reste, l'achat non. */
+  onSale: boolean;
+  /** Nom abrégé de l'auteur ou de l'autrice. */
+  seller: string;
+  /** null sans compte. */
+  hasAccess: boolean | null;
+  /** Le paiement en ligne est ouvert. */
+  paymentEnabled: boolean;
 }
 
 export interface LessonDetail extends LessonRef {
@@ -1515,6 +1533,135 @@ export const AdminAffiliateUpdateSchema = z
 export type AdminAffiliateUpdateInput = z.infer<typeof AdminAffiliateUpdateSchema>;
 
 export const VoidCommissionSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+
+// --- Marketplace (docs/03 §2.11) ---------------------------------------------------
+
+export type MarketplaceProductStatus = 'pending' | 'published' | 'rejected' | 'retired';
+export type SellerEarningStatus = 'pending' | 'available' | 'paid' | 'void';
+
+/** Cours en vente, dans le catalogue public. */
+export interface MarketplaceItemDto {
+  productId: string;
+  courseSlug: string;
+  title: string;
+  summary: string;
+  platform: Platform;
+  difficulty: Difficulty;
+  lessons: number;
+  priceCents: number;
+  currency: string;
+  seller: string;
+}
+
+export interface MarketplaceProgramDto {
+  paymentEnabled: boolean;
+  sellerSharePct: number;
+  holdDays: number;
+  minPayoutCents: number;
+  minPriceCents: number;
+  maxPriceCents: number;
+}
+
+export interface SellerCourseDto {
+  courseId: string;
+  slug: string;
+  title: string;
+  product: {
+    id: string;
+    priceCents: number;
+    currency: string;
+    status: MarketplaceProductStatus;
+    reviewNote: string | null;
+    sales: number;
+  } | null;
+}
+
+export interface SellerSaleDto {
+  date: string;
+  course: string;
+  amountCents: number;
+  sellerCents: number;
+  currency: string;
+  status: SellerEarningStatus;
+  availableAt: string | null;
+  refunded: boolean;
+}
+
+export interface SellerStatusDto {
+  program: MarketplaceProgramDto;
+  seller: {
+    status: 'active' | 'suspended' | 'closed';
+    sharePct: number;
+    joinedAt: string;
+    sales: number;
+    pendingCents: number;
+    availableCents: number;
+    paidCents: number;
+    connected: boolean;
+    payoutsEnabled: boolean;
+    courses: SellerCourseDto[];
+    recentSales: SellerSaleDto[];
+    payouts: { createdAt: string; amountCents: number; currency: string; status: 'pending' | 'paid' | 'failed' }[];
+  } | null;
+}
+
+export const SellerJoinSchema = z.object({ acceptTerms: z.literal(true, { message: 'Acceptez les conditions de vente.' }) });
+export const ListingSchema = z.object({ courseId: z.string().uuid(), priceCents: z.number().int().min(100).max(50000) });
+export const CoursePurchaseSchema = z.object({
+  withdrawalWaiver: z.literal(true, { message: 'Confirmez l’accès immédiat et le renoncement au droit de rétractation.' }),
+});
+
+export interface AdminProductDto {
+  id: string;
+  courseSlug: string;
+  title: string;
+  seller: string;
+  sellerEmail: string;
+  priceCents: number;
+  currency: string;
+  status: MarketplaceProductStatus;
+  reviewNote: string | null;
+  createdAt: string;
+  sales: number;
+}
+
+export interface AdminSellerDto {
+  userId: string;
+  name: string;
+  email: string;
+  status: 'active' | 'suspended' | 'closed';
+  sharePct: number;
+  joinedAt: string;
+  sales: number;
+  pendingCents: number;
+  availableCents: number;
+  paidCents: number;
+  payoutsEnabled: boolean;
+  payoutInProgress: boolean;
+}
+
+export const ListingReviewSchema = z
+  .object({ decision: z.enum(['publish', 'reject', 'retire']), note: z.string().trim().max(500).optional() })
+  .refine((v) => v.decision === 'publish' || (v.note?.length ?? 0) >= 3, { message: 'Indiquez un motif.' });
+export const AdminSellerUpdateSchema = z
+  .object({ status: z.enum(['active', 'suspended']).optional(), sharePct: z.number().min(0).max(100).optional() })
+  .refine((v) => v.status !== undefined || v.sharePct !== undefined, { message: 'Rien à modifier.' });
+export type AdminSellerUpdateInput = z.infer<typeof AdminSellerUpdateSchema>;
+export const CourseGiftSchema = z.object({ email: z.string().trim().email() });
+
+/** Ventes d'une année par vendeur, pour la déclaration DAC7 (directive 2021/514). */
+export interface SalesReportRowDto {
+  sellerId: string;
+  name: string;
+  email: string;
+  sales: number;
+  /** Montants TTC encaissés par trimestre, remboursements déduits. */
+  quarterCents: [number, number, number, number];
+  /** Commission retenue par la plateforme (montant hors taxes moins la part du vendeur). */
+  feesCents: number;
+  /** Versé au vendeur dans l'année. */
+  paidOutCents: number;
+}
 
 /** Offres individuelles dont les plafonds se règlent dans /admin/offres. */
 export const LIMITED_PLANS = ['free', 'premium', 'pro'] as const;

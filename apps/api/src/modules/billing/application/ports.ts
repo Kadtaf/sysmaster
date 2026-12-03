@@ -32,6 +32,16 @@ export type BillingEvent =
       paymentIntentId: string | null;
       outcome: 'paid' | 'pending' | 'failed' | 'expired';
     }
+  | {
+      /** Paiement d'un cours de la marketplace ; montant TTC et taxes connus quand il est payé. */
+      kind: 'marketplace_payment';
+      orderId: string;
+      checkoutSessionId: string;
+      paymentIntentId: string | null;
+      outcome: 'paid' | 'pending' | 'failed' | 'expired';
+      amountCents: number;
+      taxCents: number;
+    }
   | { kind: 'refund'; paymentIntentId: string }
   | {
       kind: 'invoice';
@@ -92,7 +102,7 @@ export abstract class PaymentGateway {
   /** Remboursement total d'un paiement. Sans effet s'il est déjà remboursé. */
   abstract refundPayment(paymentIntentId: string): Promise<void>;
   /**
-   * Versements d'affiliation (Stripe Connect, comptes Express). Le compte se crée sans donnée
+   * Versements aux affiliés et aux vendeurs (Stripe Connect, comptes Express). Le compte se crée sans donnée
    * personnelle : la personne les saisit elle-même chez Stripe, qui vérifie son identité.
    */
   abstract createConnectAccount(userId: string): Promise<string>;
@@ -104,6 +114,10 @@ export abstract class PaymentGateway {
   abstract connectPayoutsEnabled(accountId: string): Promise<boolean>;
   /** Virement vers le compte de l'affilié ; idempotent par versement. Renvoie l'identifiant Stripe. */
   abstract transfer(o: { accountId: string; amountCents: number; currency: string; payoutId: string }): Promise<string>;
+  /** Paiement unique d'un cours de la marketplace (le vendeur est payé plus tard, par virement). */
+  abstract createCourseCheckout(o: {
+    customerId: string; userId: string; orderId: string; name: string; amountCents: number; currency: string; successUrl: string; cancelUrl: string;
+  }): Promise<{ url: string; sessionId: string }>;
   /** Vérifie la signature et traduit l'événement. Lève InvalidWebhookError si la signature est fausse. */
   abstract verifyWebhook(rawBody: Buffer, signature: string | undefined): VerifiedEvent;
 }

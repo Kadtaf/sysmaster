@@ -5,11 +5,14 @@ import type {
   CompleteLessonResult, CourseDetail, EnrollmentDto, LearningPathDetail, LearningPathSummary, LessonDetail, SkillNodeDto,
 } from '@sysmaster/contracts';
 import { SkillPrerequisitesSchema } from '@sysmaster/contracts';
-import type { AuthenticatedUser } from '../../iam/domain/identity';
+import { hasAnyRole, type AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, OptionalAuth, Public, Roles } from '../../iam/interface/auth.decorators';
 import { parse } from '../../editorial/application/editorial.service';
 import { CompleteLessonCommand, EnrollCommand, SetSkillPrerequisitesCommand } from '../application/commands';
 import { GetCourseQuery, GetLessonQuery, GetPathQuery, ListPathsQuery, MyEnrollmentsQuery, SkillGraphQuery } from '../application/queries';
+
+/** Relecteurs et administrateurs lisent tous les cours, vendus compris. */
+const isStaff = (user: AuthenticatedUser) => hasAnyRole(user, ['reviewer', 'admin']);
 
 @ApiTags('learning')
 @ApiBearerAuth()
@@ -44,7 +47,7 @@ export class LearningController {
   @OptionalAuth()
   @ApiOperation({ summary: 'Plan du cours ; avec un compte, état de chaque leçon (validée, disponible, verrouillée)' })
   course(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | null): Promise<CourseDetail> {
-    return this.queries.execute(new GetCourseQuery(slug, user?.id ?? null));
+    return this.queries.execute(new GetCourseQuery(slug, user?.id ?? null, user ? isStaff(user) : false));
   }
 
   @Get('learning/courses/:course/lessons/:lesson')
@@ -55,14 +58,14 @@ export class LearningController {
     @Param('lesson') lesson: string,
     @CurrentUser() user: AuthenticatedUser | null,
   ): Promise<LessonDetail> {
-    return this.queries.execute(new GetLessonQuery(course, lesson, user?.id ?? null));
+    return this.queries.execute(new GetLessonQuery(course, lesson, user?.id ?? null, user ? isStaff(user) : false));
   }
 
   @Post('learning/lessons/:id/complete')
   @HttpCode(200)
   @ApiOperation({ summary: 'Valider une leçon ; 409 si la leçon précédente n\'est pas validée' })
   complete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser): Promise<CompleteLessonResult> {
-    return this.commands.execute(new CompleteLessonCommand(id, user.id));
+    return this.commands.execute(new CompleteLessonCommand(id, user.id, isStaff(user)));
   }
 
   @Get('me/learning')

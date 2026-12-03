@@ -57,6 +57,10 @@ export class EditorialService {
       const existing = await adapter.published(from);
       if (!existing) throw new NotFoundException(`Aucun(e) ${adapter.noun} publié(e) « ${from} ».`);
       ({ targetId, content } = existing);
+      const owner = adapter.reservedTo ? await adapter.reservedTo(targetId) : null;
+      if (owner && owner !== user.id && !hasAnyRole(user, ['admin'])) {
+        throw new ForbiddenException('Ce cours est vendu sur la marketplace : seul son auteur ou son autrice le modifie.');
+      }
     }
     try {
       const id = await this.repo.create(kind, user.id, targetId, content);

@@ -176,9 +176,15 @@ export class StripeGateway extends PaymentGateway {
     return this.paymentCheckout({ ...o, kind: 'seats' });
   }
 
-  /** Paiement unique (examen, commande de sièges) : montant calculé par la plateforme, facture émise. */
+  createCourseCheckout(o: {
+    customerId: string; userId: string; orderId: string; name: string; amountCents: number; currency: string; successUrl: string; cancelUrl: string;
+  }): Promise<{ url: string; sessionId: string }> {
+    return this.paymentCheckout({ ...o, kind: 'course', purchaseId: o.orderId, quantity: 1, unitAmountCents: o.amountCents });
+  }
+
+  /** Paiement unique (examen, commande de sièges, cours) : montant calculé par la plateforme, facture émise. */
   private async paymentCheckout(o: {
-    kind: 'exam' | 'seats'; customerId: string; userId: string; purchaseId: string; name: string; quantity: number; unitAmountCents: number;
+    kind: 'exam' | 'seats' | 'course'; customerId: string; userId: string; purchaseId: string; name: string; quantity: number; unitAmountCents: number;
     currency: string; successUrl: string; cancelUrl: string;
   }): Promise<{ url: string; sessionId: string }> {
     const tax = this.settings.automaticTax;
@@ -240,13 +246,20 @@ export function translate(e: Stripe.Event): BillingEvent | null {
     case 'checkout.session.async_payment_failed':
     case 'checkout.session.expired': {
       const s = e.data.object;
-      const paymentKind = s.metadata?.kind === 'exam' ? 'exam_payment' : s.metadata?.kind === 'seats' ? 'seat_payment' : null;
+      const paymentKind = s.metadata?.kind === 'exam' ? 'exam_payment' : s.metadata?.kind === 'seats' ? 'seat_payment'
+        : s.metadata?.kind === 'course' ? 'marketplace_payment' : null;
       if (s.mode === 'payment' && paymentKind && s.metadata?.purchase_id) {
         const outcome =
           e.type === 'checkout.session.expired' ? 'expired'
           : e.type === 'checkout.session.async_payment_failed' ? 'failed'
           : s.payment_status === 'paid' || s.payment_status === 'no_payment_required' ? 'paid'
           : 'pending'; // prélèvement SEPA : la confirmation arrive plus tard (async_payment_succeeded)
+        if (paymentKind === 'marketplace_payment') {
+          return {
+            kind: paymentKind, orderId: s.metadata.purchase_id, checkoutSessionId: s.id, paymentIntentId: idOf(s.payment_intent), outcome,
+            amountCents: s.amount_total ?? 0, taxCents: s.total_details?.amount_tax ?? 0,
+          };
+        }
         return { kind: paymentKind, purchaseId: s.metadata.purchase_id, checkoutSessionId: s.id, paymentIntentId: idOf(s.payment_intent), outcome };
       }
       const customerId = idOf(s.customer);

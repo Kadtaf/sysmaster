@@ -1,9 +1,20 @@
-import { NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { CourseDetail, EnrollmentDto, SkillNodeDto, LearningPathDetail, LearningPathSummary, LessonDetail } from '@sysmaster/contracts';
+import { leaderboardName } from '../../gamification/domain/rules';
+import { PaymentGateway } from '../../billing/application/ports';
+import { lessonLocked } from '../../billing/domain/marketplace';
 import { coursePrerequisites } from '../domain/prerequisites';
 import { lessonStates } from '../domain/progression';
-import { AcademyRepository, flattenLessons, NextLesson, SkillProgress } from './ports';
+import { AcademyRepository, CourseSaleState, flattenLessons, NextLesson, SkillProgress, Viewer } from './ports';
+
+/** Leçon d'un cours vendu, sans accès : 402, avec de quoi proposer l'achat. */
+export function paywall(courseSlug: string, sale: CourseSaleState): HttpException {
+  return new HttpException(
+    { message: 'Cette leçon fait partie d’un cours vendu sur la marketplace : achetez-le pour la lire.', courseSlug, priceCents: sale.priceCents },
+    HttpStatus.PAYMENT_REQUIRED,
+  );
+}
 
 export class ListPathsQuery {}
 
@@ -43,17 +54,22 @@ export class GetPathHandler implements IQueryHandler<GetPathQuery, LearningPathD
 }
 
 export class GetCourseQuery {
-  constructor(readonly slug: string, readonly userId: string | null) {}
+  constructor(readonly slug: string, readonly userId: string | null, readonly staff = false) {}
 }
 
 @QueryHandler(GetCourseQuery)
 export class GetCourseHandler implements IQueryHandler<GetCourseQuery, CourseDetail> {
-  constructor(private readonly repo: AcademyRepository) {}
+  constructor(
+    private readonly repo: AcademyRepository,
+    private readonly gateway: PaymentGateway,
+  ) {}
 
-  async execute({ slug, userId }: GetCourseQuery): Promise<CourseDetail> {
+  async execute({ slug, userId, staff }: GetCourseQuery): Promise<CourseDetail> {
     const outline = await this.repo.findCourseOutline({ slug });
     if (!outline) throw new NotFoundException(`Cours « ${slug} » introuvable`);
     const lessons = flattenLessons(outline);
+    const sale = await this.repo.courseSale(outline.id, userId ? { id: userId, staff } : null);
+    const paywalled = new Set(lessons.filter((_, i) => lessonLocked({ forSale: Boolean(sale), hasAccess: sale?.hasAccess === true, lessonIndex: i })).map((l) => l.id));
     const states = userId
       ? new Map(lessonStates(lessons, await this.repo.completedLessonIds(userId, lessons.map((l) => l.id))).map((s) => [s.id, s.status]))
       : null;
@@ -67,7 +83,7 @@ export class GetCourseHandler implements IQueryHandler<GetCourseQuery, CourseDet
       ...rest,
       modules: modules.map((m) => ({
         title: m.title,
-        lessons: m.lessons.map((l) => ({ ...l, status: states?.get(l.id) ?? null })),
+        lessons: m.lessons.map((l) => ({ ...l, status: states?.get(l.id) ?? null, paywalled: paywalled.has(l.id) })),
       })),
       prerequisites: before.map((p) => ({
         slug: p.slug,
@@ -75,23 +91,29 @@ export class GetCourseHandler implements IQueryHandler<GetCourseQuery, CourseDet
         skills: p.skills.map((code) => ({ code, name: names.get(code) ?? code })),
         completed: done ? done.has(p.id) : null,
       })),
+      sale: sale && {
+        productId: sale.productId, priceCents: sale.priceCents, currency: sale.currency, onSale: sale.onSale,
+        seller: leaderboardName(sale.sellerName), hasAccess: sale.hasAccess, paymentEnabled: this.gateway.enabled,
+      },
     };
   }
 }
 
 export class GetLessonQuery {
-  constructor(readonly courseSlug: string, readonly lessonSlug: string, readonly userId: string | null) {}
+  constructor(readonly courseSlug: string, readonly lessonSlug: string, readonly userId: string | null, readonly staff = false) {}
 }
 
 @QueryHandler(GetLessonQuery)
 export class GetLessonHandler implements IQueryHandler<GetLessonQuery, LessonDetail> {
   constructor(private readonly repo: AcademyRepository) {}
 
-  async execute({ courseSlug, lessonSlug, userId }: GetLessonQuery): Promise<LessonDetail> {
+  async execute({ courseSlug, lessonSlug, userId, staff }: GetLessonQuery): Promise<LessonDetail> {
     const outline = await this.repo.findCourseOutline({ slug: courseSlug });
     const lessons = outline ? flattenLessons(outline) : [];
     const index = lessons.findIndex((l) => l.slug === lessonSlug);
     if (!outline || index < 0) throw new NotFoundException('Leçon introuvable');
+    const sale = await this.repo.courseSale(outline.id, userId ? { id: userId, staff } : null);
+    if (sale && lessonLocked({ forSale: true, hasAccess: sale.hasAccess === true, lessonIndex: index })) throw paywall(outline.slug, sale);
     const lesson = lessons[index];
     const content = (await this.repo.findLessonContent(lesson.id))!;
     const state = userId
@@ -101,6 +123,7 @@ export class GetLessonHandler implements IQueryHandler<GetLessonQuery, LessonDet
     return {
       ...lesson,
       status: state?.status ?? null,
+      paywalled: false,
       courseSlug: outline.slug,
       courseTitle: outline.title,
       moduleTitle: outline.modules.find((m) => m.lessons.some((l) => l.id === lesson.id))!.title,

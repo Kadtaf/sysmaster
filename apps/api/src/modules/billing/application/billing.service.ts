@@ -412,13 +412,15 @@ export class BillingService {
     return (await this.coupons()).find((c) => c.id === id)!;
   }
 
-  private async refuseIfErasing(userId: string) {
+  /** Refuse un nouveau paiement tant qu’une suppression de compte est demandée. */
+  async refuseIfErasing(userId: string) {
     if (await this.repo.erasureScheduled(userId)) {
       throw new ConflictException('La suppression de votre compte est demandée : annulez-la depuis Mon compte avant de payer.');
     }
   }
 
-  private async customerFor(userId: string): Promise<string> {
+  /** Client Stripe de la personne, créé au premier paiement. */
+  async customerFor(userId: string): Promise<string> {
     const existing = await this.repo.customerId(userId);
     if (existing) return existing;
     return this.repo.linkCustomer(userId, await this.gateway.createCustomer(userId));

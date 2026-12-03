@@ -29,6 +29,10 @@ export class OfflineStripe extends StripeGateway {
     this.calls.push({ method: 'createSeatCheckout', args: o });
     return { url: `https://checkout.stripe.test/c/pay/cs_seats_${o.purchaseId}`, sessionId: `cs_seats_${o.purchaseId}` };
   }
+  override async createCourseCheckout(o: Parameters<StripeGateway['createCourseCheckout']>[0]) {
+    this.calls.push({ method: 'createCourseCheckout', args: o });
+    return { url: `https://checkout.stripe.test/c/pay/cs_course_${o.orderId}`, sessionId: `cs_course_${o.orderId}` };
+  }
   override async cancelSubscriptionNow(subscriptionId: string) {
     this.calls.push({ method: 'cancelSubscriptionNow', args: subscriptionId });
     if (this.failing) throw new Error('Stripe injoignable (simulé)');

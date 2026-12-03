@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EnrollmentDto, LearningPathSummary, LessonCompletedV1, PathCompletedV1, SkillNodeDto } from '@sysmaster/contracts';
 import type { PoolClient } from 'pg';
 import { Database } from '../../../shared/database.module';
-import { AcademyRepository, CourseOutline, NextLesson, PathRecord, SkillProgress } from '../application/ports';
+import { AcademyRepository, CourseOutline, CourseSaleState, NextLesson, PathRecord, SkillProgress, Viewer } from '../application/ports';
 import type { CourseSkills, SkillEdge } from '../domain/prerequisites';
 import { progressPct } from '../domain/progression';
 
@@ -155,6 +155,22 @@ export class PgAcademyRepository extends AcademyRepository {
     return rows.map((r) => ({
       pathSlug: r.path_slug, pathTitle: r.path_title, courseSlug: r.course_slug, lessonSlug: r.lesson_slug, lessonTitle: r.lesson_title,
     }));
+  }
+
+  async courseSale(courseId: string, viewer: Viewer | null): Promise<CourseSaleState | null> {
+    const { rows } = await this.db.query<{ id: string; price_cents: number; currency: string; status: string; seller_id: string; seller_name: string; access: boolean }>(
+      `SELECT p.id, p.price_cents, p.currency, p.status, p.seller_id, u.display_name AS seller_name,
+              EXISTS (SELECT 1 FROM billing.marketplace_access a WHERE a.product_id = p.id AND a.user_id = $2) AS access
+         FROM billing.marketplace_products p JOIN iam.users u ON u.id = p.seller_id
+        WHERE p.course_id = $1 AND p.status IN ('published', 'retired')`,
+      [courseId, viewer?.id ?? null],
+    );
+    const p = rows[0];
+    if (!p) return null;
+    return {
+      productId: p.id, priceCents: p.price_cents, currency: p.currency, onSale: p.status === 'published', sellerName: p.seller_name,
+      hasAccess: viewer ? viewer.staff || viewer.id === p.seller_id || p.access : null,
+    };
   }
 
   async findLessonContent(lessonId: string) {
