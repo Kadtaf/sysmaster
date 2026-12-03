@@ -7,7 +7,7 @@ import type {
 } from '@sysmaster/contracts';
 import { webUrl } from '../../../shared/web/web-url';
 import {
-  listingBlocker, marketplaceSettings, MAX_PRICE_CENTS, MIN_PRICE_CENTS, purchaseBlocker, sellerPayoutBlocker,
+  ItemKind, listingBlocker, marketplaceSettings, MAX_PRICE_CENTS, MIN_PRICE_CENTS, purchaseBlocker, sellerPayoutBlocker,
 } from '../domain/marketplace';
 import { BillingService } from './billing.service';
 import { MarketplaceRepository } from './marketplace.ports';
@@ -21,7 +21,7 @@ function isDefiniteRefusal(err: unknown): boolean {
 }
 
 /**
- * Marketplace (docs/03 §2.11) : les auteurs vendent leurs cours relus. Le paiement passe par Stripe
+ * Marketplace (docs/03 §2.11) : les auteurs vendent leurs cours et leurs labs relus. Le paiement passe par Stripe
  * Checkout sur le compte de la plateforme ; le vendeur reçoit sa part plus tard, par virement Stripe
  * Connect. Tout est fermé tant que le paiement l'est.
  */
@@ -52,8 +52,8 @@ export class MarketplaceService {
   async status(userId: string, now = new Date()): Promise<SellerStatusDto> {
     const seller = await this.repo.seller(userId);
     if (!seller) return { program: this.program(), seller: null };
-    const [account, totals, courses, recentSales, payouts] = await Promise.all([
-      this.payoutAccounts.current(userId), this.repo.totals(userId, now), this.repo.authoredCourses(userId),
+    const [account, totals, items, recentSales, payouts] = await Promise.all([
+      this.payoutAccounts.current(userId), this.repo.totals(userId, now), this.repo.authoredItems(userId),
       this.repo.sales(userId, now, 50), this.repo.payouts(userId, 20),
     ]);
     return {
@@ -61,7 +61,7 @@ export class MarketplaceService {
       seller: {
         status: seller.status, sharePct: seller.sharePct, joinedAt: seller.createdAt.toISOString(),
         sales: totals.sales, pendingCents: totals.pendingCents, availableCents: totals.availableCents, paidCents: totals.paidCents,
-        connected: account !== null, payoutsEnabled: account?.payoutsEnabled ?? false, courses, recentSales, payouts,
+        connected: account !== null, payoutsEnabled: account?.payoutsEnabled ?? false, items, recentSales, payouts,
       },
     };
   }
@@ -71,20 +71,22 @@ export class MarketplaceService {
     return this.status(userId);
   }
 
-  async saveListing(userId: string, courseId: string, priceCents: number): Promise<SellerStatusDto> {
-    const [seller, owns, existing] = await Promise.all([
-      this.repo.seller(userId), this.repo.ownsSellableCourse(userId, courseId), this.repo.productOfCourse(courseId),
+  async saveListing(userId: string, kind: ItemKind, targetId: string, priceCents: number): Promise<SellerStatusDto> {
+    const [seller, owns, required, existing] = await Promise.all([
+      this.repo.seller(userId), this.repo.ownsSellable(userId, kind, targetId),
+      kind === 'lab' ? this.repo.requiredByCertification(targetId) : false, this.repo.productOf(kind, targetId),
     ]);
     const blocker = listingBlocker({
-      seller: seller?.status ?? null, ownsPublishedCourse: owns, otherSeller: existing !== null && existing.sellerId !== userId, priceCents,
+      seller: seller?.status ?? null, ownsPublishedCourse: owns, requiredByCertification: required,
+      otherSeller: existing !== null && existing.sellerId !== userId, priceCents,
     });
     if (blocker) throw new ConflictException(blocker);
-    await this.repo.saveListing(userId, courseId, priceCents);
+    await this.repo.saveListing(userId, kind, targetId, priceCents);
     return this.status(userId);
   }
 
   async retire(userId: string, productId: string): Promise<SellerStatusDto> {
-    if (!(await this.repo.retire(productId, userId))) throw new NotFoundException('Aucune mise en vente active pour ce cours.');
+    if (!(await this.repo.retire(productId, userId))) throw new NotFoundException('Aucune mise en vente active à retirer.');
     return this.status(userId);
   }
 
@@ -95,12 +97,12 @@ export class MarketplaceService {
     return this.payoutAccounts.link(userId, '/vendre');
   }
 
-  /** Achat d'un cours : Stripe Checkout, l'accès s'ouvre au webhook de paiement. */
+  /** Achat d'un cours ou d'un lab : Stripe Checkout, l'accès s'ouvre au webhook de paiement. */
   async purchase(userId: string, productId: string, withdrawalWaiver: boolean): Promise<RedirectDto> {
     const p = /^[0-9a-f-]{36}$/i.test(productId) ? await this.repo.product(productId) : null;
-    if (!p) throw new NotFoundException('Cours introuvable sur la marketplace.');
+    if (!p) throw new NotFoundException('Introuvable sur la marketplace.');
     const blocker = purchaseBlocker({
-      enabled: this.gateway.enabled, status: p.status, sellerActive: p.sellerStatus === 'active', isSeller: p.sellerId === userId,
+      enabled: this.gateway.enabled, kind: p.kind, status: p.status, sellerActive: p.sellerStatus === 'active', isSeller: p.sellerId === userId,
       hasAccess: await this.repo.hasAccess(p.id, userId), waiver: withdrawalWaiver,
     });
     if (blocker) {
@@ -110,9 +112,10 @@ export class MarketplaceService {
     await this.billing.refuseIfErasing(userId);
     const customerId = await this.billing.customerFor(userId);
     const orderId = await this.repo.createOrder({ productId: p.id, buyerId: userId, sellerId: p.sellerId, amountCents: p.priceCents, currency: p.currency });
-    const page = `${webUrl()}/cours/${encodeURIComponent(p.courseSlug)}`;
+    const page = `${webUrl()}/${p.kind === 'lab' ? 'labs' : 'cours'}/${encodeURIComponent(p.slug)}`;
+    // Même passage par Stripe pour un cours et un lab : la commande dit ce qui a été acheté.
     const { url, sessionId } = await this.gateway.createCourseCheckout({
-      customerId, userId, orderId, name: `Cours ${p.courseTitle}`, amountCents: p.priceCents, currency: p.currency,
+      customerId, userId, orderId, name: `${p.kind === 'lab' ? 'Lab' : 'Cours'} ${p.title}`, amountCents: p.priceCents, currency: p.currency,
       successUrl: `${page}?achat=ok`, cancelUrl: `${page}?achat=annule`,
     });
     await this.repo.attachCheckout(orderId, sessionId);
@@ -146,7 +149,7 @@ export class MarketplaceService {
   async gift(productId: string, email: string, adminId: string): Promise<void> {
     const done = await this.repo.gift(productId, email, adminId);
     if (done === null) throw new NotFoundException('Aucun compte à cette adresse.');
-    if (!done) throw new ConflictException('Cette personne a déjà accès à ce cours.');
+    if (!done) throw new ConflictException('Cette personne y a déjà accès.');
   }
 
   salesReport(year: number): Promise<SalesReportRowDto[]> {

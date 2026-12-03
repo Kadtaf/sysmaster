@@ -47,6 +47,8 @@ const PUBLIC = [
   // Cours vendu de démonstration (db/seeds/016) : aperçu, leçon réservée.
   '/cours/scripts-bash-production',
   '/cours/scripts-bash-production/idempotence',
+  // Lab vendu de démonstration (même graine) : énoncé public, encadré d'achat à la place de la machine.
+  '/labs/linux-identifiants-sauvegarde',
 ];
 
 test.describe('visiteur', () => {
@@ -77,6 +79,7 @@ test.describe('apprenant connecté', () => {
     `/organisation/${DEMO_ORGANIZATION}`,
     '/vendre',
     '/cours/scripts-bash-production',
+    '/labs/linux-identifiants-sauvegarde',
   ]) {
     test(url, async ({ page }) => auditPage(page, url));
   }

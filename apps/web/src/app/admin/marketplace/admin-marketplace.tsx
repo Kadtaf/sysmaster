@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/lib/billing';
 import { apiRequest } from '@/lib/client-api';
+import { itemHref } from '@/lib/labels';
 
 const field = 'rounded-md border bg-card p-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 const productLabel: Record<MarketplaceProductStatus, string> = { pending: 'à valider', published: 'en vente', rejected: 'refusée', retired: 'retirée' };
@@ -90,7 +91,7 @@ export function AdminMarketplace({ products: p0, sellers: s0, program }: { produ
         <h1 className="text-3xl font-bold">Marketplace</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
           Part du vendeur par défaut {program.sellerSharePct} % du hors taxes, versable {program.holdDays} jours après la vente, versement à partir
-          de {formatPrice(program.minPayoutCents)}. Vérifiez avant de publier que le cours est de qualité et que le prix est raisonnable.
+          de {formatPrice(program.minPayoutCents)}. Vérifiez avant de publier que le cours ou le lab est de qualité et que le prix est raisonnable.
           Un remboursement fait dans Stripe ferme l’accès et annule la part non versée.
         </p>
         {!program.paymentEnabled && <p className="mt-2 text-sm font-medium">Le paiement en ligne est fermé (clés Stripe absentes) : aucune vente pour l’instant.</p>}
@@ -104,7 +105,8 @@ export function AdminMarketplace({ products: p0, sellers: s0, program }: { produ
         {products.map((p) => (
           <Card key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1 space-y-1">
-              <CardTitle><Link href={`/cours/${p.courseSlug}`} className="hover:underline">{p.title}</Link></CardTitle>
+              <CardTitle><Link href={itemHref(p)} className="hover:underline">{p.title}</Link>
+                <span className="ml-2 text-sm font-normal text-muted-foreground">{p.kind === 'lab' ? 'Lab' : 'Cours'}</span></CardTitle>
               <p className="text-sm text-muted-foreground">
                 {p.seller} ({p.sellerEmail}) · {formatPrice(p.priceCents, p.currency)} · {productLabel[p.status]} · {p.sales} vente{p.sales > 1 ? 's' : ''}
                 {p.reviewNote && ` · motif : ${p.reviewNote}`}

@@ -106,7 +106,9 @@ export class PgBillingRepository extends BillingRepository {
   async labMinutesSince(userId: string, since: Date): Promise<number> {
     const { rows } = await this.db.query<{ minutes: number }>(
       `SELECT coalesce(sum(extract(epoch FROM least(coalesce(ended_at, now()), expires_at, now()) - started_at)), 0) / 60 AS minutes
-         FROM labs.instances WHERE user_id = $1 AND started_at >= $2`,
+         FROM labs.instances i WHERE user_id = $1 AND started_at >= $2
+          -- Un lab acheté sur la marketplace est payé à part : il n'entame pas les heures de l'offre.
+          AND NOT EXISTS (SELECT 1 FROM billing.marketplace_products p WHERE p.lab_id = i.template_id AND p.status IN ('published', 'retired'))`,
       [userId, since],
     );
     return Math.max(0, Math.floor(Number(rows[0].minutes)));

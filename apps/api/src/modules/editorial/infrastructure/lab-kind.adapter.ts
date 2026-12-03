@@ -39,6 +39,13 @@ export class LabKindAdapter implements ContentKindAdapter<LabContent> {
     return Promise.resolve(labIssues(c));
   }
 
+  async reservedTo(labId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ seller_id: string }>(
+      `SELECT seller_id FROM billing.marketplace_products WHERE lab_id = $1 AND status IN ('pending', 'published', 'retired')`, [labId],
+    );
+    return rows[0]?.seller_id ?? null;
+  }
+
   async published(slug: string): Promise<{ targetId: string; content: LabContent } | null> {
     const { rows } = await this.db.query<Record<string, any>>(
       `SELECT id, slug, title, category, difficulty::text AS difficulty, ttl_minutes, brief_md, objectives, hints, solution_md, simulation

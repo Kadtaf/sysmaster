@@ -217,6 +217,7 @@ export interface CourseDetail {
   sale: CourseSaleDto | null;
 }
 
+/** Cours ou lab vendu sur la marketplace, vu par la personne qui le consulte. */
 export interface CourseSaleDto {
   productId: string;
   priceCents: number;
@@ -555,12 +556,16 @@ export interface LabSummaryDto {
   runtime: 'simulation' | 'container' | 'microvm' | 'windows_vm';
   ttlMinutes: number;
   objectives: string[];
+  /** Prix TTC si le lab est en vente sur la marketplace, sinon null. */
+  priceCents?: number | null;
 }
 export interface LabDetailDto extends LabSummaryDto {
   briefMd: string;
   hintCount: number;
   /** Ce que la validation vérifiera : l'objectif est connu, pas le chemin pour y arriver. */
   checks: string[];
+  /** Lab vendu sur la marketplace (null s'il est libre) : l'énoncé reste public, la machine demande un accès. */
+  sale: CourseSaleDto | null;
 }
 export interface LabTranscriptEntry {
   command: string;
@@ -1538,16 +1543,24 @@ export const VoidCommissionSchema = z.object({ reason: z.string().trim().min(3).
 
 export type MarketplaceProductStatus = 'pending' | 'published' | 'rejected' | 'retired';
 export type SellerEarningStatus = 'pending' | 'available' | 'paid' | 'void';
+/** Ce qui se vend : un cours (page /cours/<slug>) ou un lab simulé (page /labs/<slug>). */
+export type MarketplaceItemKind = 'course' | 'lab';
 
-/** Cours en vente, dans le catalogue public. */
+/** Cours ou lab en vente, dans le catalogue public. */
 export interface MarketplaceItemDto {
   productId: string;
-  courseSlug: string;
+  kind: MarketplaceItemKind;
+  slug: string;
   title: string;
+  /** Résumé du cours, ou premier objectif du lab. */
   summary: string;
-  platform: Platform;
+  /** Plateforme du cours ou catégorie du lab. */
+  topic: Platform | LabCategory;
   difficulty: Difficulty;
-  lessons: number;
+  /** Nombre de leçons (cours) ; null pour un lab. */
+  lessons: number | null;
+  /** Durée d'une session (lab) ; null pour un cours. */
+  ttlMinutes: number | null;
   priceCents: number;
   currency: string;
   seller: string;
@@ -1562,8 +1575,11 @@ export interface MarketplaceProgramDto {
   maxPriceCents: number;
 }
 
+/** Cours ou lab que la personne a écrit et peut vendre, avec sa mise en vente. */
 export interface SellerCourseDto {
-  courseId: string;
+  kind: MarketplaceItemKind;
+  /** Identifiant du cours ou du lab. */
+  id: string;
   slug: string;
   title: string;
   product: {
@@ -1578,7 +1594,9 @@ export interface SellerCourseDto {
 
 export interface SellerSaleDto {
   date: string;
-  course: string;
+  kind: MarketplaceItemKind;
+  /** Titre du cours ou du lab vendu. */
+  title: string;
   amountCents: number;
   sellerCents: number;
   currency: string;
@@ -1599,21 +1617,25 @@ export interface SellerStatusDto {
     paidCents: number;
     connected: boolean;
     payoutsEnabled: boolean;
-    courses: SellerCourseDto[];
+    /** Cours et labs vendables. */
+    items: SellerCourseDto[];
     recentSales: SellerSaleDto[];
     payouts: { createdAt: string; amountCents: number; currency: string; status: 'pending' | 'paid' | 'failed' }[];
   } | null;
 }
 
 export const SellerJoinSchema = z.object({ acceptTerms: z.literal(true, { message: 'Acceptez les conditions de vente.' }) });
-export const ListingSchema = z.object({ courseId: z.string().uuid(), priceCents: z.number().int().min(100).max(50000) });
+export const ListingSchema = z
+  .object({ courseId: z.string().uuid().optional(), labId: z.string().uuid().optional(), priceCents: z.number().int().min(100).max(50000) })
+  .refine((v) => (v.courseId === undefined) !== (v.labId === undefined), { message: 'Choisissez un cours ou un lab.' });
 export const CoursePurchaseSchema = z.object({
   withdrawalWaiver: z.literal(true, { message: 'Confirmez l’accès immédiat et le renoncement au droit de rétractation.' }),
 });
 
 export interface AdminProductDto {
   id: string;
-  courseSlug: string;
+  kind: MarketplaceItemKind;
+  slug: string;
   title: string;
   seller: string;
   sellerEmail: string;

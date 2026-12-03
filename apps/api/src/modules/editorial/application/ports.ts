@@ -54,7 +54,7 @@ export interface ContentKindAdapter<C = unknown> {
    * Absent : auteurs et relecteurs habituels.
    */
   readonly restrictedTo?: GlobalRole[];
-  /** Contenu réservé à une personne (cours vendu : seul son vendeur le modifie) ; null s'il est ouvert à tous les auteurs. */
+  /** Contenu réservé à une personne (cours ou lab vendu : seul son vendeur le modifie) ; null s'il est ouvert à tous les auteurs. */
   reservedTo?(targetId: string): Promise<string | null>;
   /** Simulation avant publication (causes de diagnostic). */
   simulate?(content: C): Promise<SimulationDto>;

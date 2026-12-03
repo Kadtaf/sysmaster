@@ -5,6 +5,7 @@ import { ApiUnavailable } from '@/components/api-unavailable';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { formatPrice } from '@/lib/billing';
 import { difficultyLabel, labCategoryLabel } from '@/lib/labels';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,7 @@ export default async function LabsPage() {
               <div className="flex flex-wrap gap-2">
                 <Badge>{labCategoryLabel[l.category]}</Badge>
                 <Badge>{difficultyLabel[l.difficulty]}</Badge>
+                {l.priceCents != null && <Badge>Marketplace · {formatPrice(l.priceCents)}</Badge>}
               </div>
               <CardTitle className="mt-3">{l.title}</CardTitle>
               <CardDescription>{l.objectives[0]}</CardDescription>

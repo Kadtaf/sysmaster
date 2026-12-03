@@ -10,7 +10,7 @@ import { Card, CardDescription } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
 import { difficultyLabel, lessonTypeLabel, platformLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
-import { CoursePurchase } from './course-purchase';
+import { MarketplacePurchase } from '@/components/marketplace-purchase';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
@@ -48,7 +48,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
         )}
       </header>
 
-      {course.sale && <CoursePurchase sale={course.sale} courseSlug={course.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />}
+      {course.sale && <MarketplacePurchase sale={course.sale} kind="course" slug={course.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />}
 
       {course.prerequisites.length > 0 && (
         <section aria-labelledby="prerequis">

@@ -10,7 +10,7 @@ import {
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
-import { CurrentUser, Public } from '../../iam/interface/auth.decorators';
+import { CurrentUser, OptionalAuth, Public } from '../../iam/interface/auth.decorators';
 import { LabsService } from '../application/labs.service';
 
 @ApiTags('labs')
@@ -25,11 +25,11 @@ export class LabsController {
     return this.labs.list();
   }
 
-  @Public()
   @Get(':slug')
-  @ApiOperation({ summary: 'Énoncé d’un lab : objectifs et vérifications, sans indices ni solution' })
-  detail(@Param('slug') slug: string): Promise<LabDetailDto> {
-    return this.labs.detail(slug);
+  @OptionalAuth()
+  @ApiOperation({ summary: 'Énoncé d’un lab : objectifs et vérifications, sans indices ni solution ; prix et accès s’il est vendu' })
+  detail(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | null): Promise<LabDetailDto> {
+    return this.labs.detail(slug, user);
   }
 
   @Post(':slug/instances')

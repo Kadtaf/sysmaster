@@ -136,6 +136,14 @@ export const licenceStateLabel: Record<string, string> = {
   not_started: 'Licence pas encore commencée',
 };
 
+/** Libellé d'une plateforme de cours ou d'une catégorie de lab (catalogue de la marketplace). */
+export function topicLabel(topic: string): string {
+  return (platformLabel as Record<string, string>)[topic] ?? (labCategoryLabel as Record<string, string>)[topic] ?? topic;
+}
+
+/** Page publique d'un article de la marketplace. */
+export const itemHref = (i: { kind: 'course' | 'lab'; slug: string }) => `/${i.kind === 'lab' ? 'labs' : 'cours'}/${i.slug}`;
+
 export const platformLabel: Record<Platform, string> = {
   windows: 'Windows', linux: 'Linux', macos: 'macOS', ios: 'iOS', ipados: 'iPadOS', android: 'Android',
   network: 'Réseau', cloud: 'Cloud', security: 'Cybersécurité', devops: 'DevOps', docker: 'Docker',

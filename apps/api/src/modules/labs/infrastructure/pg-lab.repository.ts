@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { LabSolvedV1, LabSummaryDto, LabTranscriptEntry } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
 import type { MachineState } from '../domain/machine';
-import { LabInstance, LabRepository, LabTemplate } from '../application/ports';
+import { LabInstance, LabRepository, LabSaleState, LabTemplate, LabViewer } from '../application/ports';
 
 const TEMPLATE_COLUMNS = `id, slug, title, category, difficulty, runtime, ttl_minutes, objectives, brief_md, hints, solution_md, simulation`;
 
@@ -48,11 +48,16 @@ export class PgLabRepository extends LabRepository {
 
   async list(): Promise<LabSummaryDto[]> {
     const { rows } = await this.db.query<TemplateRow>(
-      `SELECT ${TEMPLATE_COLUMNS} FROM labs.lab_templates WHERE status = 'published' ORDER BY category, difficulty, title`,
+      `SELECT ${TEMPLATE_COLUMNS},
+              (SELECT p.price_cents FROM billing.marketplace_products p WHERE p.lab_id = lab_templates.id AND p.status = 'published') AS price_cents
+         FROM labs.lab_templates WHERE status = 'published' ORDER BY category, difficulty, title`,
     );
     return rows.map((r) => {
       const t = toTemplate(r);
-      return { slug: t.slug, title: t.title, category: t.category, difficulty: t.difficulty, runtime: t.runtime, ttlMinutes: t.ttlMinutes, objectives: t.objectives };
+      return {
+        slug: t.slug, title: t.title, category: t.category, difficulty: t.difficulty, runtime: t.runtime, ttlMinutes: t.ttlMinutes,
+        objectives: t.objectives, priceCents: (r as TemplateRow & { price_cents: number | null }).price_cents,
+      };
     });
   }
 
@@ -67,6 +72,22 @@ export class PgLabRepository extends LabRepository {
   async findById(templateId: string): Promise<LabTemplate | null> {
     const { rows } = await this.db.query<TemplateRow>(`SELECT ${TEMPLATE_COLUMNS} FROM labs.lab_templates WHERE id = $1`, [templateId]);
     return rows[0] ? toTemplate(rows[0]) : null;
+  }
+
+  async sale(templateId: string, viewer: LabViewer | null): Promise<LabSaleState | null> {
+    const { rows } = await this.db.query<{ id: string; price_cents: number; currency: string; status: string; seller_id: string; seller_name: string; access: boolean }>(
+      `SELECT p.id, p.price_cents, p.currency, p.status, p.seller_id, u.display_name AS seller_name,
+              EXISTS (SELECT 1 FROM billing.marketplace_access a WHERE a.product_id = p.id AND a.user_id = $2) AS access
+         FROM billing.marketplace_products p JOIN iam.users u ON u.id = p.seller_id
+        WHERE p.lab_id = $1 AND p.status IN ('published', 'retired')`,
+      [templateId, viewer?.id ?? null],
+    );
+    const p = rows[0];
+    if (!p) return null;
+    return {
+      productId: p.id, priceCents: p.price_cents, currency: p.currency.trim(), onSale: p.status === 'published', sellerName: p.seller_name,
+      hasAccess: viewer ? viewer.staff || viewer.id === p.seller_id || p.access : null,
+    };
   }
 
   /** Clôt les sessions dont le délai est passé : elles ne bloquent plus un nouveau départ. */

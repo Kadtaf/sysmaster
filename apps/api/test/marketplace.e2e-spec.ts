@@ -100,7 +100,7 @@ describeDb('Marketplace (e2e)', () => {
     await seller.as(http().post('/api/v1/me/seller').send({})).expect(400);
     const joined = (await seller.as(http().post('/api/v1/me/seller').send({ acceptTerms: true })).expect(200)).body as SellerStatusDto;
     expect(joined.seller).toMatchObject({ status: 'active', sharePct: 70, sales: 0 });
-    expect(joined.seller!.courses).toEqual([expect.objectContaining({ courseId, slug: courseSlug, product: null })]);
+    expect(joined.seller!.items).toEqual([expect.objectContaining({ kind: 'course', id: courseId, slug: courseSlug, product: null })]);
 
     // Un autre auteur ne vend pas ce cours ; le prix reste entre 1 € et 500 €.
     const other = await member(['author']);
@@ -108,8 +108,8 @@ describeDb('Marketplace (e2e)', () => {
     await other.as(http().post('/api/v1/me/seller/listings').send({ courseId, priceCents: 1500 })).expect(409);
     await seller.as(http().post('/api/v1/me/seller/listings').send({ courseId, priceCents: 50 })).expect(400);
     const listed = (await seller.as(http().post('/api/v1/me/seller/listings').send({ courseId, priceCents: 1500 })).expect(200)).body as SellerStatusDto;
-    productId = listed.seller!.courses[0].product!.id;
-    expect(listed.seller!.courses[0].product).toMatchObject({ status: 'pending', priceCents: 1500 });
+    productId = listed.seller!.items[0].product!.id;
+    expect(listed.seller!.items[0].product).toMatchObject({ status: 'pending', priceCents: 1500 });
 
     // En attente de validation : rien ne change encore pour les lecteurs.
     await lessonOf(null, 'l2').expect(200);
@@ -126,7 +126,7 @@ describeDb('Marketplace (e2e)', () => {
 
   it('cours en vente : aperçu, leçons réservées, accès gardé par les premiers lecteurs, auteur seul à le modifier', async () => {
     const catalog = (await http().get('/api/v1/marketplace').expect(200)).body;
-    expect(catalog).toContainEqual(expect.objectContaining({ productId, courseSlug, lessons: 3, priceCents: 1500, seller: 'Sacha M.' }));
+    expect(catalog).toContainEqual(expect.objectContaining({ productId, kind: 'course', slug: courseSlug, lessons: 3, priceCents: 1500, seller: 'Sacha M.' }));
 
     const visitor = (await http().get(`/api/v1/learning/courses/${courseSlug}`).expect(200)).body as CourseDetail;
     expect(visitor.sale).toMatchObject({ productId, priceCents: 1500, onSale: true, hasAccess: null, paymentEnabled: true });
@@ -180,7 +180,7 @@ describeDb('Marketplace (e2e)', () => {
     expect(order.withdrawal_waiver_at).toBeInstanceOf(Date);
     let st = await sellerStatus();
     expect(st.seller).toMatchObject({ sales: 1, pendingCents: 875, availableCents: 0 });
-    expect(st.seller!.recentSales[0]).toMatchObject({ course: 'Cours vendu', amountCents: 1500, sellerCents: 875, status: 'pending', refunded: false });
+    expect(st.seller!.recentSales[0]).toMatchObject({ kind: 'course', title: 'Cours vendu', amountCents: 1500, sellerCents: 875, status: 'pending', refunded: false });
     expect(JSON.stringify(st)).not.toContain(buyer.id);
 
     // Remboursement total : l'accès se ferme, la part du vendeur est annulée.
@@ -242,8 +242,8 @@ describeDb('Marketplace (e2e)', () => {
     const buyer = await member();
     await buy(buyer);
     const bought = (await buyer.as(http().get('/api/v1/me/privacy/export')).expect(200)).body.data;
-    expect(bought.achatsCours).toEqual([expect.objectContaining({ cours: 'Cours vendu', status: 'paid' })]);
-    expect(bought.accesCours).toEqual([expect.objectContaining({ source: 'purchase' })]);
+    expect(bought.achatsMarketplace).toEqual([expect.objectContaining({ type: 'cours', titre: 'Cours vendu', status: 'paid' })]);
+    expect(bought.accesMarketplace).toEqual([expect.objectContaining({ source: 'purchase' })]);
     const sold = (await seller.as(http().get('/api/v1/me/privacy/export')).expect(200)).body.data;
     expect(sold.vendeur).toHaveLength(1);
     expect(sold.ventes.length).toBeGreaterThanOrEqual(5);

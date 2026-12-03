@@ -18,7 +18,7 @@ export class MarketplaceController {
 
   @Public()
   @Get('marketplace')
-  @ApiOperation({ summary: 'Cours en vente sur la marketplace' })
+  @ApiOperation({ summary: 'Cours et labs en vente sur la marketplace' })
   catalog(): Promise<MarketplaceItemDto[]> {
     return this.marketplace.catalog();
   }
@@ -34,14 +34,14 @@ export class MarketplaceController {
   @Post('marketplace/products/:id/checkout')
   @RateLimit(LIMITS.billing)
   @HttpCode(200)
-  @ApiOperation({ summary: 'Acheter un cours ({ withdrawalWaiver: true }) : page de paiement Stripe ; 503 si le paiement est fermé' })
+  @ApiOperation({ summary: 'Acheter un cours ou un lab ({ withdrawalWaiver: true }) : page de paiement Stripe ; 503 si le paiement est fermé' })
   purchase(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: unknown): Promise<RedirectDto> {
     return this.marketplace.purchase(user.id, id, parse(CoursePurchaseSchema, body ?? {}).withdrawalWaiver);
   }
 
   @ApiBearerAuth()
   @Get('me/seller')
-  @ApiOperation({ summary: 'Mon espace vendeur : cours vendables, ventes, gains, versements' })
+  @ApiOperation({ summary: 'Mon espace vendeur : cours et labs vendables, ventes, gains, versements' })
   status(@CurrentUser() user: AuthenticatedUser): Promise<SellerStatusDto> {
     return this.marketplace.status(user.id);
   }
@@ -60,16 +60,16 @@ export class MarketplaceController {
   @Roles('author', 'admin')
   @Post('me/seller/listings')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Mettre un de mes cours en vente ou changer son prix ({ courseId, priceCents }) ; validation par un administrateur' })
+  @ApiOperation({ summary: 'Mettre un de mes cours ou labs en vente, ou changer son prix ({ courseId | labId, priceCents }) ; validation par un administrateur' })
   saveListing(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown): Promise<SellerStatusDto> {
-    const { courseId, priceCents } = parse(ListingSchema, body ?? {});
-    return this.marketplace.saveListing(user.id, courseId, priceCents);
+    const { courseId, labId, priceCents } = parse(ListingSchema, body ?? {});
+    return labId ? this.marketplace.saveListing(user.id, 'lab', labId, priceCents) : this.marketplace.saveListing(user.id, 'course', courseId!, priceCents);
   }
 
   @ApiBearerAuth()
   @Post('me/seller/listings/:id/retire')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Retirer mon cours de la vente (les acheteurs gardent l’accès)' })
+  @ApiOperation({ summary: 'Retirer mon cours ou mon lab de la vente (les acheteurs gardent l’accès)' })
   retire(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<SellerStatusDto> {
     return this.marketplace.retire(user.id, id);
   }
@@ -107,7 +107,7 @@ export class MarketplaceController {
   @Roles('admin')
   @Post('admin/marketplace/products/:id/gifts')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Offrir l’accès à un cours à un compte ({ email }) ; journalisé' })
+  @ApiOperation({ summary: 'Offrir l’accès à un cours ou un lab à un compte ({ email }) ; journalisé' })
   gift(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown): Promise<void> {
     return this.marketplace.gift(id, parse(CourseGiftSchema, body ?? {}).email, user.id);
   }

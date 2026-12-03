@@ -59,7 +59,7 @@ export class EditorialService {
       ({ targetId, content } = existing);
       const owner = adapter.reservedTo ? await adapter.reservedTo(targetId) : null;
       if (owner && owner !== user.id && !hasAnyRole(user, ['admin'])) {
-        throw new ForbiddenException('Ce cours est vendu sur la marketplace : seul son auteur ou son autrice le modifie.');
+        throw new ForbiddenException(`Ce ${adapter.noun} est vendu sur la marketplace : seul son auteur ou son autrice le modifie.`);
       }
     }
     try {
