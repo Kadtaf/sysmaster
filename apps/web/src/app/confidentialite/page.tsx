@@ -23,7 +23,7 @@ const retention: [string, string][] = [
   ['Trace des notifications envoyées sur téléphone', years(RETENTION_DAYS.pushNotifications)],
   ['Téléphone enregistré pour les notifications', `${years(RETENTION_DAYS.pushDevices)} sans nouvelles de l’application, ou jusqu’à ce que vous les coupiez`],
   ['Journal d’audit (publications, révocations, actions d’administration)', years(RETENTION_DAYS.auditLog)],
-  ['Factures, achats d’examens, commandes de licence, commissions et versements d’affiliation (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
+  ['Factures, achats d’examens, commandes de licence, commissions et versements d’affiliation, ventes et versements de la marketplace (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
 ];
 
 export default function PrivacyPage() {
@@ -60,6 +60,16 @@ export default function PrivacyPage() {
             un nombre de filleuls et ses commissions. Base légale : exécution du contrat (programme d’affiliation) et obligation
             légale (pièces comptables). À la suppression du compte, le programme est fermé et les commissions pas encore versées
             sont annulées.
+          </li>
+          <li>
+            <strong>Marketplace</strong> : si vous achetez un cours, la commande (cours, montant, date, votre demande d’accès immédiat
+            qui vaut renoncement au droit de rétractation) et votre accès ; le vendeur ne voit jamais votre nom. Si vous vendez, vos
+            cours en vente, vos ventes (sans l’identité des acheteurs), vos gains et vos versements ; votre identité et vos coordonnées
+            bancaires sont saisies chez Stripe (Stripe Connect). La loi oblige la plateforme à déclarer chaque année à l’administration
+            fiscale les ventes de chaque vendeur et son identité (directive européenne 2021/514, dite DAC7) et à en garder la trace dix
+            ans : le lien avec votre compte Stripe est conservé dans ce but, même après la suppression de votre compte. Base légale :
+            exécution du contrat (achat, conditions de vente) et obligation légale (comptabilité, déclaration DAC7). À la suppression
+            du compte, vos cours quittent la vente (les acheteurs gardent leur accès) et les gains pas encore versés sont annulés.
           </li>
           <li><strong>Sécurité</strong> (journal d’audit, signaux d’intégrité des examens) : prévenir la fraude et les abus. Base légale : intérêt légitime.</li>
           <li>

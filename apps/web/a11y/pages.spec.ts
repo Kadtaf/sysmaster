@@ -43,6 +43,10 @@ const PUBLIC = [
   '/notifications/desabonnement?token=jeton-de-test',
   '/organisation/invitation?token=jeton-de-test-inconnu-0000000000',
   '/invitation/INCONNU2',
+  '/marketplace',
+  // Cours vendu de démonstration (db/seeds/016) : aperçu, leçon réservée.
+  '/cours/scripts-bash-production',
+  '/cours/scripts-bash-production/idempotence',
 ];
 
 test.describe('visiteur', () => {
@@ -71,6 +75,8 @@ test.describe('apprenant connecté', () => {
     '/communaute/mentorat',
     '/organisation',
     `/organisation/${DEMO_ORGANIZATION}`,
+    '/vendre',
+    '/cours/scripts-bash-production',
   ]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
@@ -139,7 +145,7 @@ test.describe('apprenant connecté', () => {
 test.describe('mentor, auteur et relecteur', () => {
   test.use({ storageState: stateFile('mentor') });
 
-  for (const url of ['/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
+  for (const url of ['/vendre', '/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
 });
@@ -150,4 +156,5 @@ test.describe('administrateur', () => {
   test('/admin/codes-promo', async ({ page }) => auditPage(page, '/admin/codes-promo'));
   test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
   test('/admin/affiliation', async ({ page }) => auditPage(page, '/admin/affiliation'));
+  test('/admin/marketplace', async ({ page }) => auditPage(page, '/admin/marketplace'));
 });

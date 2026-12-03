@@ -75,6 +75,9 @@ spec:
             - { name: AFFILIATE_HOLD_DAYS, value: {{ .Values.billing.affiliate.holdDays | quote }} }
             - { name: AFFILIATE_MIN_PAYOUT_CENTS, value: {{ .Values.billing.affiliate.minPayoutCents | quote }} }
             - { name: AFFILIATE_CLAIM_DAYS, value: {{ .Values.billing.affiliate.claimDays | quote }} }
+            - { name: MARKETPLACE_SELLER_SHARE_PCT, value: {{ .Values.billing.marketplace.sellerSharePct | quote }} }
+            - { name: MARKETPLACE_HOLD_DAYS, value: {{ .Values.billing.marketplace.holdDays | quote }} }
+            - { name: MARKETPLACE_MIN_PAYOUT_CENTS, value: {{ .Values.billing.marketplace.minPayoutCents | quote }} }
             - name: STRIPE_SECRET_KEY
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: STRIPE_SECRET_KEY, optional: true } }
             - name: STRIPE_WEBHOOK_SECRET

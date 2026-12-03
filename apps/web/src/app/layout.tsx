@@ -26,7 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </main>
           <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-4 py-10 text-sm text-muted-foreground print:hidden">
             <span>SysMaster AI Platform. Comprendre avant d&apos;exécuter.</span>
-            <Link href="/confidentialite" className="hover:underline">Confidentialité et données personnelles</Link>
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link href="/marketplace" className="hover:underline">Marketplace</Link>
+              <Link href="/confidentialite" className="hover:underline">Confidentialité et données personnelles</Link>
+            </span>
           </footer>
         </Providers>
       </body>

@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Target } from 'lucide-react';
+import { Lock, Target } from 'lucide-react';
 import type { LessonDetail } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { Markdown } from '@/components/markdown';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { apiGet, ApiUnavailableError, PaymentRequiredError } from '@/lib/api';
+import { formatPrice } from '@/lib/billing';
 import { lessonTypeLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
 import { CompleteLesson } from './complete-lesson';
@@ -27,6 +29,22 @@ export default async function LessonPage({ params }: Props) {
     lesson = await apiGet<LessonDetail>(`/learning/courses/${encodeURIComponent(slug)}/lessons/${encodeURIComponent(lecon)}`, token);
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
+    if (e instanceof PaymentRequiredError) {
+      const price = typeof e.body.priceCents === 'number' ? ` pour ${formatPrice(e.body.priceCents)}` : '';
+      return (
+        <div className="mx-auto max-w-xl space-y-4">
+          <h1 className="text-2xl font-bold">Leçon réservée</h1>
+          <Card className="space-y-3">
+            <CardTitle className="flex items-center gap-2"><Lock className="size-5" aria-hidden /> Cours vendu sur la marketplace</CardTitle>
+            <CardDescription>
+              La première leçon est en accès libre ; les suivantes s’ouvrent une fois le cours acheté{price}. L’achat est définitif et
+              donne accès au cours sans limite de durée.
+            </CardDescription>
+            <Link href={`/cours/${encodeURIComponent(slug)}#achat`} className={buttonVariants()}>Voir le cours et l’acheter</Link>
+          </Card>
+        </div>
+      );
+    }
     throw e;
   }
   if (!lesson) notFound();
