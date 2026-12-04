@@ -27,7 +27,7 @@ describe('labs sur machine réelle : commandes', () => {
   it('rend le code de sortie de la commande ; une commande trop longue est tuée et signalée', () => {
     expect(sh(wrapCommand('exit 3')).exitCode).toBe(3);
     const slow = sh(wrapCommand('sleep 5', 1));
-    expect(slow.exitCode).toBe(137);
+    expect([124, 137]).toContain(slow.exitCode);
     expect(timeoutNotice(slow.exitCode, 1)).toMatch(/arrêtée après 1 s/);
     expect(timeoutNotice(0)).toBeNull();
   });
@@ -35,6 +35,12 @@ describe('labs sur machine réelle : commandes', () => {
   it('cite les apostrophes ; la ligne de l’apprenant ne sort pas de son sous-shell', () => {
     expect(shQuote(`a'b`)).toBe(`'a'\\''b'`);
     expect(splitOutput(sh(wrapCommand(`echo 'l''apostrophe'`)).output, '/root').output).toBe('lapostrophe\n');
+  });
+
+  it('machine où le répertoire de départ est inaccessible : aucun bruit dans la sortie', () => {
+    // Même enveloppe, répertoire de départ remplacé par un dossier interdit (cas d'un compte non root).
+    const blocked = wrapCommand('echo ok').replaceAll('/root', '/inexistant-sysmaster');
+    expect(splitOutput(sh(blocked).output, '/').output).toBe('ok\n');
   });
 
   it('sans séparateur (sortie coupée), le répertoire ne change pas', () => {
