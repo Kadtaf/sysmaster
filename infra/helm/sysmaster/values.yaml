@@ -85,6 +85,8 @@ ai:
   modelSmall: ""
   modelLarge: ""
   effort: medium
+  # Réécriture de la question avant la recherche (un appel au modèle « small » de plus) : à mesurer avant.
+  queryRewrite: false
   assistantDailyQuota: 30
   timeoutMs: 90000
   # Documentation officielle (RAG). Qdrant n'est pas installé par ce chart (comme Postgres) :

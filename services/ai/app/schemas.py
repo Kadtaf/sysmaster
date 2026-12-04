@@ -67,6 +67,16 @@ class DraftLogFinding(BaseModel):
     quote: str = Field(description="La ligne (ou le fragment) recopiée mot pour mot depuis le journal.")
 
 
+class DraftSearchQuery(BaseModel):
+    """Question reformulée pour la recherche de fiches : ce que la panne évoque, pas la réponse."""
+
+    queries: list[str] = Field(
+        default_factory=list,
+        description="Une à trois requêtes de recherche courtes (2 à 8 mots), en français, avec les noms de "
+        "commandes, de services ou de fichiers que la panne fait examiner. Liste vide si la question est déjà précise.",
+    )
+
+
 class DraftExtraction(BaseModel):
     """Format imposé au modèle pour l'extraction : il repère, il ne conclut pas (le moteur de déduction décide)."""
 

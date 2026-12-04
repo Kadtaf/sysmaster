@@ -22,6 +22,7 @@ export AI_LLM=claude ANTHROPIC_API_KEY=…   # clé créée sur console.anthropi
 | `AI_LLM` | `fake` | `claude` en production |
 | `AI_MODEL` | `claude-opus-5-5` | modèle principal ; le repli côté serveur prend le relais en cas de surcharge |
 | `AI_MODEL_SMALL`, `AI_MODEL_LARGE` | vides | modèles des gammes « small » et « large » choisies par profil dans le back-office ; vides : `AI_MODEL`. Le diagnosticien est en « large » : `AI_MODEL_LARGE` ne change son modèle qu'une fois renseigné (coût à mesurer) |
+| `AI_QUERY_REWRITE` | `false` | réécrit la question en une à trois requêtes de recherche avant de chercher les fiches (modèle `AI_MODEL_SMALL`, sinon `AI_MODEL`) ; la question d'origine reste cherchée et les classements sont fusionnés. Un appel de plus par question, compté dans son coût : à n'activer qu'après la mesure ci-dessous |
 | `AI_EFFORT` | `medium` | profondeur de raisonnement (`low` à `max`) : à mesurer avec les golden sets avant de changer |
 | `AI_MAX_TOKENS` | `8000` | plafond de sortie |
 | `CORE_API_URL` | `http://localhost:4000/api/v1` | API cœur, lue pour la base de connaissances |
@@ -76,13 +77,17 @@ uv run python -m evals.run                        # modèle factice, instantané
 uv run python -m evals.run --llm claude           # vrai modèle (ANTHROPIC_API_KEY) : payant
 uv run python -m evals.run --llm claude --judge   # + juge par modèle : environ deux fois plus cher
 uv run python -m evals.run --core-url http://localhost:4000/api/v1   # vraie recherche de l'API
+uv run python -m evals.run --llm claude --suite assistant --core-url http://localhost:4000/api/v1             # sans réécriture
+uv run python -m evals.run --llm claude --suite assistant --core-url http://localhost:4000/api/v1 --rewrite   # avec : comparer « retrieval »
 ```
+
+Pour décider d'`AI_QUERY_REWRITE`, comparer la mesure `retrieval` (fiche attendue retrouvée) et les cas à examiner des deux rapports : la réécriture vaut son appel supplémentaire si elle retrouve les cas de panne aujourd'hui manqués (« nginx ne démarre plus », « plus d'internet », « erreur 502 ») sans en perdre d'autres. `--rewrite-model` choisit le modèle de la réécriture (par défaut celui de `--model`).
 
 - `evals/golden/` : les questions et ce qu'on attend (agent, domaine, fiches, commandes interdites). On n'ajuste pas une attente pour faire passer un cas ; on corrige le système.
 - `evals/thresholds.toml` : seuils par mode. Sous un seuil, la commande sort en erreur (la CI échoue en mode factice).
 - `evals/reports/` (ignoré par git) : rapport JSON et Markdown, avec les cas à examiner.
 - `evals/snapshot.py` régénère `evals/fixtures/kb.json` depuis une API locale quand les fiches changent.
-- Le workflow GitHub « Évaluation IA » lance la version payante à la main (secret `ANTHROPIC_API_KEY`).
+- Le workflow GitHub « Évaluation IA » lance la version payante à la main (secret `ANTHROPIC_API_KEY`), avec ou sans réécriture (case « rewrite »).
 
 ## Structure
 

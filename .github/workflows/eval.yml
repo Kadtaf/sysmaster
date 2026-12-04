@@ -13,6 +13,10 @@ on:
         type: choice
         options: [low, medium, high]
         default: medium
+      rewrite:
+        description: "Réécrire la question avant la recherche (AI_QUERY_REWRITE) — à comparer à une exécution sans"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +39,7 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --locked
       - name: Évaluation
-        run: uv run python -m evals.run --llm claude --effort "${{ inputs.effort }}" ${{ inputs.judge && '--judge' || '' }}
+        run: uv run python -m evals.run --llm claude --effort "${{ inputs.effort }}" ${{ inputs.judge && '--judge' || '' }} ${{ inputs.rewrite && '--rewrite' || '' }}
       - name: Rapport
         if: always()
         run: cat evals/reports/*.md >> "$GITHUB_STEP_SUMMARY" || true

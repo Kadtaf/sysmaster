@@ -16,6 +16,7 @@ from app.schemas import (
     DraftQuestion,
     DraftQuiz,
     DraftScreenshot,
+    DraftSearchQuery,
     DraftStep,
     DraftSymptom,
 )
@@ -48,6 +49,10 @@ class FakeLlm:
             check_questions=["Quelle étape est sans risque, et pourquoi ?"],
         )
         return LlmResult(draft=draft, outcome="answered", model=self.model)
+
+    async def rewrite_query(self, system: str, user: str) -> LlmResult:
+        # Rien à ajouter : la recherche par mots de la question reste seule, comme sans réécriture.
+        return LlmResult(draft=DraftSearchQuery(queries=[]), outcome="answered", model=self.model)
 
     async def answer_stream(self, system: str, user: str) -> AsyncIterator[dict[str, Any] | LlmResult]:
         """Rejoue la réponse factice mot à mot, comme un vrai flux (résumé puis explication)."""

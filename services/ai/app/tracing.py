@@ -20,7 +20,7 @@ from opentelemetry import propagate, trace
 from opentelemetry.sdk.trace import Span, SpanProcessor, TracerProvider
 
 from app.llm.port import Llm, LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, DraftSearchQuery
 
 TRACER = "sysmaster.ai"
 
@@ -146,6 +146,9 @@ class TracingLlm:
 
     async def extract(self, system: str, user: str) -> LlmResult[DraftExtraction]:
         return await self._call("extract", self.inner.extract(system, user))
+
+    async def rewrite_query(self, system: str, user: str) -> LlmResult[DraftSearchQuery]:
+        return await self._call("rewrite_query", self.inner.rewrite_query(system, user))
 
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]:
         return await self._call("generate_quiz", self.inner.generate_quiz(system, user))

@@ -41,6 +41,7 @@ spec:
             - { name: AI_MODEL_SMALL, value: {{ .Values.ai.modelSmall | default "" | quote }} }
             - { name: AI_MODEL_LARGE, value: {{ .Values.ai.modelLarge | default "" | quote }} }
             - { name: AI_EFFORT, value: {{ .Values.ai.effort | quote }} }
+            - { name: AI_QUERY_REWRITE, value: {{ .Values.ai.queryRewrite | default false | quote }} }
             {{- include "sysmaster.tracingEnv" (dict "root" . "service" "sysmaster-ai") | nindent 12 }}
             - { name: CORE_API_URL, value: {{ printf "http://%s-api/api/v1" (include "sysmaster.fullname" .) | quote }} }
             - name: AI_SERVICE_TOKEN
