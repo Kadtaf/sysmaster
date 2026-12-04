@@ -46,7 +46,7 @@ export function shQuote(s: string): string {
  * renvoyer le code de sortie et le nouveau répertoire.
  */
 export function wrapCommand(line: string, timeoutS = COMMAND_TIMEOUT_S): string {
-  const inner = `cd "$(cat ${CWD_FILE} 2>/dev/null || echo ${CONTAINER_HOME})" 2>/dev/null || cd ${CONTAINER_HOME}; ${line}
+  const inner = `cd "$(cat ${CWD_FILE} 2>/dev/null || echo ${CONTAINER_HOME})" 2>/dev/null || cd ${CONTAINER_HOME} 2>/dev/null || cd /; ${line}
 __rc=$?; pwd > ${CWD_FILE}; exit $__rc`;
   return `timeout -s KILL ${timeoutS} sh -c ${shQuote(inner)} 2>&1; __rc=$?; printf '${MARK}%s' "$(cat ${CWD_FILE} 2>/dev/null || echo ${CONTAINER_HOME})"; exit $__rc`;
 }
@@ -59,9 +59,12 @@ export function splitOutput(raw: string, previousCwd: string): { output: string;
   return { output: raw.slice(0, i), cwd: cwd.startsWith('/') ? cwd : previousCwd };
 }
 
-/** Code 137 (128 + SIGKILL) après le délai : on le dit plutôt que de laisser un code muet. */
+/**
+ * Commande arrêtée après le délai : on le dit plutôt que de laisser un code muet. Selon la version de
+ * coreutils, `timeout -s KILL` rend 124 (délai dépassé) ou 137 (128 + SIGKILL).
+ */
 export function timeoutNotice(exitCode: number, timeoutS = COMMAND_TIMEOUT_S): string | null {
-  return exitCode === 137 ? `[commande arrêtée après ${timeoutS} s : elle ne rendait pas la main (utilisez par exemple tail -n plutôt que tail -f)]` : null;
+  return exitCode === 124 || exitCode === 137 ? `[commande arrêtée après ${timeoutS} s : elle ne rendait pas la main (utilisez par exemple tail -n plutôt que tail -f)]` : null;
 }
 
 /** Image d'un lab : un nom logique « sysmaster-lab-… », résolu dans le registre configuré. */
