@@ -303,12 +303,13 @@ INSERT INTO diagnostic.evidence_patterns (name, source, pattern, cause_code, boo
 ON CONFLICT DO NOTHING;
 
 -- Labs ---------------------------------------------------------------------------
+-- Exemples d'avant les runtimes réels : les deux labs « conteneur » restent en brouillon (migration 035).
 INSERT INTO labs.lab_templates (slug, title, category, difficulty, runtime, image_ref, brief_md, objectives, hints, solution_md, ttl_minutes, status) VALUES
   ('linux-nginx-failed','nginx refuse de démarrer','linux','beginner','container','ghcr.io/sysmaster/labs/debian-nginx:1',
    'Le site de l''entreprise est hors ligne. `systemctl status nginx` affiche *failed*. Trouvez la cause et rétablissez le service **sans réinstaller nginx**.',
    ARRAY['Identifier la cause dans les journaux','Corriger la configuration','Valider avant de recharger'],
    '[{"cost_xp":5,"text":"Que dit journalctl -u nginx ?"},{"cost_xp":10,"text":"nginx -t valide la configuration."}]',
-   'Un point-virgule manquait dans /etc/nginx/sites-enabled/default. nginx -t le signale ; on corrige puis systemctl reload.',45,'published'),
+   'Un point-virgule manquait dans /etc/nginx/sites-enabled/default. nginx -t le signale ; on corrige puis systemctl reload.',45,'draft'),
   ('windows-service-spooler','Le service d''impression s''arrête','windows','beginner','windows_vm','sysmaster-win2022-base',
    'Les utilisateurs ne peuvent plus imprimer : le spouleur s''arrête toutes les quelques minutes.',
    ARRAY['Lire l''Observateur d''événements','Identifier le pilote fautif','Rétablir le service'],
@@ -318,7 +319,7 @@ INSERT INTO labs.lab_templates (slug, title, category, difficulty, runtime, imag
    'L''API conteneurisée redémarre en boucle. Trouvez pourquoi et corrigez sans modifier l''image.',
    ARRAY['Lire docker logs','Identifier la variable manquante','Relancer avec la bonne configuration'],
    '[{"cost_xp":5,"text":"docker logs --tail 50 api"}]',
-   'La variable DATABASE_URL est absente du fichier .env ; l''application s''arrête au démarrage.',45,'published')
+   'La variable DATABASE_URL est absente du fichier .env ; l''application s''arrête au démarrage.',45,'draft')
 ON CONFLICT DO NOTHING;
 
 -- Certifications -----------------------------------------------------------------

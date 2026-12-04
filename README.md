@@ -69,6 +69,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 | [5. Apple et Google](#5-comptes-apple-et-google-application-mobile) | Publication de l'application sur les stores | Comptes Expo, Apple, Google | L'application se lance en build de développement |
 | [Notifications push](#notifications-push) | Notifications sur téléphone | `PUSH_ENABLED` | Notifications dans l'application et par e-mail seulement |
 | [6. Application de bureau](#6-application-de-bureau-windows-macos-linux) | Paquets signés Windows et macOS | `SYSMASTER_WEB_URL`, `SYSMASTER_AUTH_URL`, certificats Apple et Windows | L'application se lance en local, non signée |
+| [7. Labs sur machine réelle](#7-labs-sur-machine-réelle) | Labs où l'apprenant travaille sur un vrai Linux isolé, en plus des labs simulés | Valeurs Helm `labs.real`, runtime gVisor ou Kata sur les nœuds | Seuls les labs simulés sont proposés ; les labs « machine réelle » sont masqués |
 
 Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
 
@@ -165,6 +166,21 @@ L'application (`apps/desktop`, Tauri) ouvre le site dans une fenêtre et ajoute 
 5. **Icône** : remplacez `apps/desktop/icon-source.png` (1024 × 1024) par le logo définitif, puis `pnpm --filter @sysmaster/desktop icons`.
 
 **Vérifier** : installez le paquet sur une machine qui n'a jamais vu SysMaster ; elle s'ouvre sans avertissement (si signée), la connexion fonctionne, et la lecture de la machine demande confirmation avant de lire.
+
+### 7. Labs sur machine réelle
+
+Les labs simulés (une machine décrite en JSON, commandes interprétées) fonctionnent partout et restent la base. Les labs « machine réelle » donnent en plus un vrai Linux : l'apprenant y est root, ses commandes s'exécutent vraiment, et les vérifications tournent dans la machine. C'est pourquoi ils ne s'ouvrent que sur un cluster Kubernetes prêt à les isoler. Sans ce réglage, ils sont masqués du catalogue et rien d'autre ne change.
+
+**Ce qu'il faut** (hébergement uniquement, aucun compte tiers) :
+
+1. **Un runtime isolant sur les nœuds** : [gVisor](https://gvisor.dev/docs/user_guide/containerd/quick_start/) (handler `runsc`) ou Kata Containers, puis une `RuntimeClass` qui le désigne. Exemple pour gVisor : `kubectl apply -f -` avec `apiVersion: node.k8s.io/v1`, `kind: RuntimeClass`, `metadata.name: gvisor`, `handler: runsc`. Sans runtime isolant, ne l'activez pas : un conteneur ordinaire partage le noyau de l'hôte.
+2. **Un plugin réseau qui applique les NetworkPolicy** (Calico, Cilium…) : le chart coupe tout trafic des machines, Internet compris.
+3. **L'image** `sysmaster-lab-linux`, construite et publiée par la CD avec les autres (`infra/docker/lab-linux.Dockerfile`).
+4. **Les valeurs Helm** : `--set labs.real.enabled=true` (et `labs.real.runtimeClass=kata` si vous avez choisi Kata). `labs.real.maxMachines` (20 par défaut) borne les machines simultanées ; au-delà, l'apprenant lit « toutes les machines de lab sont occupées ».
+
+Le chart crée alors le namespace `sysmaster-labs` (Pod Security « baseline »), la NetworkPolicy qui coupe tout, un quota, et un compte de service pour l'API limité à créer, lire et supprimer des pods dans ce namespace. Le détail, et ce que chaque couche protège, est dans le [guide administrateur](docs/08-guide-administrateur.md#labs-sur-machine-réelle).
+
+**Vérifier** : connectez-vous, ouvrez `/labs/linux-secret-lisible-machine-reelle`, démarrez. La machine est prête en quelques secondes ; `ls -l /srv/app/.env` montre le fichier lisible par tous. Corrigez (`chown root:appweb /srv/app/.env && chmod 640 /srv/app/.env`), puis « Vérifier » : le lab est réussi et la machine détruite (`kubectl -n sysmaster-labs get pods` ne la montre plus).
 
 ### Autres réglages facultatifs
 

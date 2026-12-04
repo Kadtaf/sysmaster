@@ -19,8 +19,10 @@ export default async function LabsPage() {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
-  const ready = (labs ?? []).filter((l) => l.runtime === 'simulation');
-  const soon = (labs ?? []).filter((l) => l.runtime !== 'simulation');
+  // L'API ne liste les labs « container » que si leurs machines peuvent être lancées.
+  const playable = (l: LabSummaryDto) => l.runtime === 'simulation' || l.runtime === 'container';
+  const ready = (labs ?? []).filter(playable);
+  const soon = (labs ?? []).filter((l) => !playable(l));
 
   return (
     <>
@@ -36,6 +38,7 @@ export default async function LabsPage() {
               <div className="flex flex-wrap gap-2">
                 <Badge>{labCategoryLabel[l.category]}</Badge>
                 <Badge>{difficultyLabel[l.difficulty]}</Badge>
+                {l.runtime === 'container' && <Badge>Machine réelle</Badge>}
                 {l.priceCents != null && <Badge>Marketplace · {formatPrice(l.priceCents)}</Badge>}
               </div>
               <CardTitle className="mt-3">{l.title}</CardTitle>
