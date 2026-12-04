@@ -83,7 +83,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 ## Phase 6 — Applications
 
 - 🟡 Mobile Android, iOS, iPadOS (React Native + Expo) : ✅ connexion Keycloak (PKCE, trousseau), tableau de bord, académie (parcours, cours, leçons, validation, prérequis, test de positionnement), fiches commandes, hors ligne partiel, diagnostic et assistant, notifications push (service Expo, fermé sans configuration). ⏳ Binaires signés et publication sur les stores (comptes Apple et Google à fournir).
-- 🟡 Desktop macOS, Windows et Linux (Tauri) : ✅ site dans une fenêtre, lecture de l'état de la machine dans le diagnostic (lecture seule, confirmation du système, relecture avant envoi), paquets construits par la CI à la demande. ⏳ Signature Apple et Windows (certificats à fournir), mises à jour automatiques.
+- 🟡 Desktop macOS, Windows et Linux (Tauri) : ✅ site dans une fenêtre, lecture de l'état de la machine dans le diagnostic (lecture seule, confirmation du système, relecture avant envoi), paquets construits par la CI à la demande. ✅ Chaîne de signature prête (4 décembre 2026) : signature et notarisation Apple (identifiant Apple ou clé API), signature Windows par Azure Trusted Signing ou certificat `.pfx` horodaté, configuration incomplète refusée, signature contrôlée après construction, option « Exiger des paquets signés ». ⏳ Certificats Apple et Windows à fournir (README, réglage 6), mises à jour automatiques.
 
 ## Phase 7 — Échelle internationale
 
