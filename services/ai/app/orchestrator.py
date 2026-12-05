@@ -1,7 +1,7 @@
 """Chaîne d'une question : routage → contexte → modèle → garde-fous."""
 
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -10,7 +10,8 @@ from app.agents.router import route
 from app.guardrails.output import enforce
 from app.llm.port import Llm, LlmResult
 from app.rag.retriever import CompositeRetriever, Document, Retriever
-from app.schemas import Answer, AskRequest, AskResponse
+from app.rag.rewrite import rewrite, search_all
+from app.schemas import Answer, AskRequest, AskResponse, Usage
 
 KIND_LABEL = {"kb_command": "Fiche SysMaster", "official_doc": "Documentation officielle"}
 LEVELS = {"beginner": "débutant", "intermediate": "intermédiaire", "advanced": "avancé"}
@@ -33,11 +34,25 @@ class Deduction(Protocol):
 @dataclass
 class Tools:
     """Ce que les profils peuvent ouvrir pour une question : réglages publiés, moteur de diagnostic,
-    modèles par gamme (absente : le modèle par défaut)."""
+    modèles par gamme (absente : le modèle par défaut), et le modèle qui réécrit la question avant la
+    recherche (absent : la question est cherchée telle quelle)."""
 
     settings: Mapping[str, ProfileSettings] = field(default_factory=dict)
     deduction: Deduction | None = None
     llms: Mapping[str, Llm] = field(default_factory=dict)
+    rewriter: Llm | None = None
+    # Évaluations : reçoit les documents exactement fournis au modèle (le juge doit voir le même contexte).
+    observe: Callable[[list[Document]], None] | None = None
+
+
+@dataclass
+class Prepared:
+    route: Any
+    plan: Plan
+    documents: list[Document]
+    engine: str | None
+    llm: Llm | None
+    usage: Usage = field(default_factory=Usage)
 
 
 def build_user_message(req: AskRequest, documents: list[Document], engine: str | None = None) -> str:
@@ -65,39 +80,51 @@ STREAMED_FIELDS = ("summary", "explanation")
 DOMAIN_PLATFORM = {"linux": "linux", "windows": "windows"}
 
 
-async def retrieve(retriever: Retriever, question: str, platform: str | None, domain: str | None) -> list[Document]:
+async def retrieve(
+    retriever: Retriever, question: str, platform: str | None, domain: str | None, queries: list[str] | None = None
+) -> list[Document]:
     """Recherche de contexte. La plateforme choisie par l'apprenant prime ; à défaut, celle du domaine
-    détecté, avec repli sur toutes les plateformes si elle ne donne rien (le routeur peut se tromper)."""
+    détecté, avec repli sur toutes les plateformes si elle ne donne rien (le routeur peut se tromper).
+    Les requêtes issues de la réécriture s'ajoutent à la question (fusion RRF)."""
     preferred = DOMAIN_PLATFORM.get(domain or "") if not platform else None
     if preferred:
-        documents = await retriever.search(question, preferred)
+        documents = await search_all(lambda q: retriever.search(q, preferred), question, queries or [])
         if documents:
             return documents
-    return await retriever.search(question, platform)
+    return await search_all(lambda q: retriever.search(q, platform), question, queries or [])
 
 
-async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None):
+def add_usage(a: Usage, b: Usage) -> Usage:
+    return Usage(**{k: getattr(a, k) + getattr(b, k) for k in Usage.model_fields})
+
+
+async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None) -> Prepared:
     """Routage, plan du profil, contexte autorisé (sources, moteur) et modèle de la gamme."""
     tools = tools or Tools()
     r = route(req.question, req.platform)
     p: Plan = plan(r.agent, r.domain, tools.settings)
     if isinstance(retriever, CompositeRetriever):
         retriever = retriever.restricted(p.tools, p.doc_sources)
-    documents = await retrieve(retriever, req.question, req.platform, r.domain)
+    queries, usage = await rewrite(tools.rewriter, req.question) if tools.rewriter else ([], Usage())
+    documents = await retrieve(retriever, req.question, req.platform, r.domain, queries)
+    if tools.observe is not None:
+        tools.observe(documents)
     engine = None
     if "deduction.rank" in p.tools and tools.deduction is not None:
         engine = await tools.deduction.context(req.question, req.platform)
-    return r, p, documents, engine, tools.llms.get(p.model_tier)
+    return Prepared(r, p, documents, engine, tools.llms.get(p.model_tier), usage)
 
 
-def _response(r, result: LlmResult, documents: list[Document], started: float) -> AskResponse:
+def _response(prep: Prepared, result: LlmResult, started: float) -> AskResponse:
+    r, documents = prep.route, prep.documents
     answer = enforce(result.draft, documents) if result.draft else REFUSED
     return AskResponse(
         answer=answer,
         agent=r.agent,
         domain=r.domain,
         model=result.model,
-        usage=result.usage,
+        # Le coût de la réécriture compte dans celui de la question (quotas, tableau de bord).
+        usage=add_usage(result.usage, prep.usage),
         latency_ms=int((time.monotonic() - started) * 1000),
         outcome=result.outcome,
     )
@@ -107,9 +134,12 @@ async def ask(
     req: AskRequest, llm: Llm, retriever: Retriever, profiles: Mapping[str, str] | None = None, tools: Tools | None = None
 ) -> AskResponse:
     started = time.monotonic()
-    r, _, documents, engine, tiered = await prepare(req, retriever, tools)
-    result = await (tiered or llm).answer(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, engine))
-    return _response(r, result, documents, started)
+    prep = await prepare(req, retriever, tools)
+    r = prep.route
+    result = await (prep.llm or llm).answer(
+        system_prompt(r.agent, r.domain, profiles), build_user_message(req, prep.documents, prep.engine)
+    )
+    return _response(prep, result, started)
 
 
 async def ask_stream(
@@ -125,14 +155,17 @@ async def ask_stream(
     qu'après validation (risque relevé, masquage, citations vérifiées).
     """
     started = time.monotonic()
-    r, _, documents, engine, tiered = await prepare(req, retriever, tools)
+    prep = await prepare(req, retriever, tools)
+    r, documents = prep.route, prep.documents
     yield (
         "meta",
         {"agent": r.agent, "domain": r.domain, "consulted": [{"ref": d.ref, "title": d.title, "kind": d.kind} for d in documents]},
     )
     sent = dict.fromkeys(STREAMED_FIELDS, "")
     result: LlmResult | None = None
-    async for item in (tiered or llm).answer_stream(system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, engine)):
+    async for item in (prep.llm or llm).answer_stream(
+        system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, prep.engine)
+    ):
         if isinstance(item, LlmResult):
             result = item
             break
@@ -144,4 +177,4 @@ async def ask_stream(
                 sent[name] = value
     if result is None:
         raise RuntimeError("flux du modèle interrompu sans réponse finale")
-    yield "answer", _response(r, result, documents, started).model_dump(by_alias=True)
+    yield "answer", _response(prep, result, started).model_dump(by_alias=True)

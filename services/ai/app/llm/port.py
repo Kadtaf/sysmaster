@@ -4,7 +4,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, Usage
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, DraftSearchQuery, Usage
 
 
 @dataclass
@@ -23,6 +23,10 @@ class Llm(Protocol):
         ...
 
     async def extract(self, system: str, user: str) -> LlmResult[DraftExtraction]: ...
+
+    async def rewrite_query(self, system: str, user: str) -> LlmResult[DraftSearchQuery]:
+        """Reformule une question en requêtes de recherche (avant la recherche de fiches)."""
+        ...
 
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]: ...
 

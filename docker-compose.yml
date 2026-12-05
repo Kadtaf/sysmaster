@@ -145,6 +145,7 @@ services:
       AI_LLM: ${AI_LLM:-fake}
       AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
       AI_EFFORT: ${AI_EFFORT:-medium}
+      AI_QUERY_REWRITE: ${AI_QUERY_REWRITE:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-only-ai-token}
       CORE_API_URL: http://api:4000/api/v1

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Désactivé par défaut : avec le modèle actuel, la mesure du 2 décembre 2026 ne montre pas de gain
     # (docs/05, Phase 3). Le relancer avec un autre modèle : evals.run --kb-semantic.
     kb_semantic: bool = False
+    # Réécriture de la question avant la recherche de fiches (petit appel au modèle AI_MODEL_SMALL, ou AI_MODEL) :
+    # désactivée tant que la mesure n'a pas montré de gain. La mesurer : evals.run --llm claude --rewrite.
+    ai_query_rewrite: bool = False
     kb_collection: str = "kb_commands"
     kb_sync_seconds: float = 3600.0
     # « fastembed » (modèle multilingue local, inclus dans l'image) ; « hash » pour les tests.

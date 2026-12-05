@@ -8,7 +8,7 @@ from typing import Any
 
 from app.guardrails.pii import redact
 from app.llm.port import Llm, LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, DraftSearchQuery
 
 log = logging.getLogger("sysmaster.ai.pii")
 
@@ -33,6 +33,9 @@ class RedactingLlm:
 
     async def extract(self, system: str, user: str) -> LlmResult[DraftExtraction]:
         return await self.inner.extract(system, self._clean("extract", user))
+
+    async def rewrite_query(self, system: str, user: str) -> LlmResult[DraftSearchQuery]:
+        return await self.inner.rewrite_query(system, self._clean("rewrite_query", user))
 
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]:
         return await self.inner.generate_quiz(system, self._clean("generate_quiz", user))

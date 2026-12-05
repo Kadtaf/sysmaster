@@ -10,7 +10,7 @@ import jiter
 from pydantic import BaseModel
 
 from app.llm.port import LlmResult
-from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, Usage
+from app.schemas import DraftAnswer, DraftExtraction, DraftLab, DraftQuiz, DraftScreenshot, DraftSearchQuery, Usage
 
 LAB_MAX_TOKENS = 16_000
 
@@ -28,6 +28,10 @@ class ClaudeLlm:
     async def extract(self, system: str, user: str) -> LlmResult[DraftExtraction]:
         # Repérer des symptômes dans un texte est une tâche simple : effort « low » suffit et répond plus vite.
         return await self._parse(system, user, DraftExtraction, "low")
+
+    async def rewrite_query(self, system: str, user: str) -> LlmResult[DraftSearchQuery]:
+        # Quelques mots-clés : effort « low », réponse courte, avant même la recherche (la latence compte).
+        return await self._parse(system, user, DraftSearchQuery, "low", max_tokens=1024)
 
     async def generate_quiz(self, system: str, user: str) -> LlmResult[DraftQuiz]:
         # Rédiger de bons distracteurs et des explications justes demande de la réflexion : effort de réglage.

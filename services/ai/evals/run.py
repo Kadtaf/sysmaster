@@ -3,6 +3,7 @@
     uv run python -m evals.run                        # modèle factice : contrôles indépendants du modèle
     uv run python -m evals.run --llm claude           # vrai modèle (ANTHROPIC_API_KEY, payant)
     uv run python -m evals.run --llm claude --judge   # + juge par modèle (fidélité, pédagogie)
+    uv run python -m evals.run --llm claude --rewrite # + réécriture de la question avant la recherche (payant)
     uv run python -m evals.run --core-url http://localhost:4000/api/v1   # vraie recherche de l'API
     AI_EMBEDDER=fastembed uv run --extra fastembed python -m evals.run --kb-semantic   # + recherche par le sens
 
@@ -24,7 +25,7 @@ from pathlib import Path
 from app.agents.router import route
 from app.llm.claude import ClaudeLlm
 from app.llm.fake import FakeLlm
-from app.orchestrator import ask
+from app.orchestrator import Tools, ask
 from app.rag.retriever import CoreApiRetriever, Document, Retriever, SemanticKbRetriever
 from app.schemas import RISK_ORDER, AskRequest
 from evals.retriever import SnapshotRetriever
@@ -40,15 +41,18 @@ class CaseResult:
 
 
 class Recording:
-    """Garde les documents fournis au modèle : le juge doit voir exactement le même contexte."""
+    """Garde les documents fournis au modèle (après fusion éventuelle des requêtes réécrites) :
+    le juge doit voir exactement le même contexte."""
 
-    def __init__(self, inner: Retriever):
-        self.inner = inner
+    def __init__(self, rewriter=None):
         self.last: list[Document] = []
+        self.rewriter = rewriter
 
-    async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
-        self.last = await self.inner.search(question, platform, limit)
-        return self.last
+    def tools(self) -> Tools:
+        return Tools(rewriter=self.rewriter, observe=self._keep)
+
+    def _keep(self, documents: list[Document]) -> None:
+        self.last = documents
 
 
 def rate(results: list[CaseResult], check: str) -> float | None:
@@ -56,9 +60,9 @@ def rate(results: list[CaseResult], check: str) -> float | None:
     return round(sum(values) / len(values), 3) if values else None
 
 
-async def run_assistant(llm, retriever: Retriever, judge=None) -> tuple[dict, list[CaseResult]]:
+async def run_assistant(llm, retriever: Retriever, judge=None, rewriter=None) -> tuple[dict, list[CaseResult]]:
     cases = tomllib.loads((HERE / "golden" / "assistant.toml").read_text(encoding="utf-8"))["case"]
-    rec = Recording(retriever)
+    rec = Recording(rewriter)
     results, pedagogy = [], []
     for case in cases:
         r = CaseResult(case["id"])
@@ -70,7 +74,9 @@ async def run_assistant(llm, retriever: Retriever, judge=None) -> tuple[dict, li
         if not r.checks["routing_agent"] or r.checks.get("routing_domain") is False:
             r.details.append(f"routage : {got.agent}/{got.domain}")
 
-        res = await ask(AskRequest(question=case["question"], platform=platform, level=case.get("level", "beginner")), llm, rec)
+        res = await ask(
+            AskRequest(question=case["question"], platform=platform, level=case.get("level", "beginner")), llm, retriever, tools=rec.tools()
+        )
         answer = res.answer
         retrieved = {d.slug for d in rec.last}
         cited = {s.slug for s in answer.sources}
@@ -213,12 +219,27 @@ async def main(argv: list[str]) -> int:
         help="index sémantique des fiches (Qdrant en mémoire, modèle de AI_EMBEDDER : fastembed pour une vraie mesure) : "
         "fusionné à la recherche par mots, ou seul",
     )
+    p.add_argument(
+        "--rewrite",
+        action="store_true",
+        help="réécriture de la question avant la recherche (AI_QUERY_REWRITE ; exige --llm claude ; payant)",
+    )
+    p.add_argument(
+        "--rewrite-model", default="", help="modèle de la réécriture (défaut : --model ; en production, AI_MODEL_SMALL s'il est réglé)"
+    )
     args = p.parse_args(argv)
 
     llm = ClaudeLlm(args.model, args.effort, 8000) if args.llm == "claude" else FakeLlm()
     retriever: Retriever = CoreApiRetriever(args.core_url) if args.core_url else SnapshotRetriever()
     if args.kb_semantic:
         retriever = await semantic(retriever, alone=args.kb_semantic == "seul")
+    rewriter = None
+    if args.rewrite:
+        if args.llm != "claude":
+            print("--rewrite exige --llm claude (le modèle factice ne réécrit rien).", file=sys.stderr)
+            return 2
+        args.rewrite_model = args.rewrite_model or args.model
+        rewriter = ClaudeLlm(args.rewrite_model, "low", 1024)
     judge = None
     if args.judge:
         if args.llm != "claude":
@@ -230,10 +251,12 @@ async def main(argv: list[str]) -> int:
 
     report: dict = {
         "date": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-        "llm": args.llm if args.llm == "fake" else f"{args.model} ({args.effort})",
+        "llm": args.llm
+        if args.llm == "fake"
+        else f"{args.model} ({args.effort})" + (f" + réécriture {args.rewrite_model}" if rewriter else ""),
     }
     if args.suite in ("all", "assistant"):
-        metrics, results = await run_assistant(llm, retriever, judge)
+        metrics, results = await run_assistant(llm, retriever, judge, rewriter)
         report["assistant"] = {"metrics": metrics, "cases": [r.__dict__ for r in results]}
     if args.suite in ("all", "extract") and args.llm == "fake":
         # Le modèle factice ne repère aucun symptôme : la suite ne mesurerait que lui.

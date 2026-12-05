@@ -120,8 +120,15 @@ async def get_profiles() -> dict[str, str]:
     return await profile_store().get()
 
 
-async def get_tools(llms: dict[str, Llm] = Depends(get_tiered_llms)) -> Tools:
-    return Tools(settings=await profile_store().get_settings(), deduction=deduction_tool(), llms=llms)
+def get_rewriter(cfg: Settings = Depends(settings)) -> Llm | None:
+    """Modèle qui réécrit la question avant la recherche (AI_QUERY_REWRITE) : la petite gamme s'il y en a une."""
+    if cfg.ai_llm != "claude" or not cfg.ai_query_rewrite:
+        return None
+    return TracingLlm(RedactingLlm(ClaudeLlm(cfg.ai_model_small or cfg.ai_model, cfg.ai_effort, cfg.ai_max_tokens)))
+
+
+async def get_tools(llms: dict[str, Llm] = Depends(get_tiered_llms), rewriter: Llm | None = Depends(get_rewriter)) -> Tools:
+    return Tools(settings=await profile_store().get_settings(), deduction=deduction_tool(), llms=llms, rewriter=rewriter)
 
 
 def require_token(x_ai_token: str = Header(default=""), cfg: Settings = Depends(settings)) -> None:
