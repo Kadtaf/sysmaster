@@ -71,6 +71,17 @@ jobs:
           cache-from: type=gha,scope=ai
           cache-to: type=gha,scope=ai,mode=max
 
+      # Machine des labs sur machine réelle (labs.real dans le chart) : même étiquette que la plateforme.
+      - name: Image des labs Linux
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/lab-linux.Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/sysmaster-lab-linux:${{ steps.meta.outputs.tag }},${{ env.REGISTRY }}/sysmaster-lab-linux:main
+          cache-from: type=gha,scope=lab-linux
+          cache-to: type=gha,scope=lab-linux,mode=max
+
   staging:
     name: Déploiement de test
     needs: images

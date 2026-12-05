@@ -69,6 +69,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 | [5. Apple et Google](#5-comptes-apple-et-google-application-mobile) | Publication de l'application sur les stores | Comptes Expo, Apple, Google | L'application se lance en build de développement |
 | [Notifications push](#notifications-push) | Notifications sur téléphone | `PUSH_ENABLED` | Notifications dans l'application et par e-mail seulement |
 | [6. Application de bureau](#6-application-de-bureau-windows-macos-linux) | Paquets signés Windows et macOS | `SYSMASTER_WEB_URL`, `SYSMASTER_AUTH_URL`, certificats Apple et Windows | L'application se lance en local, non signée |
+| [7. Labs sur machine réelle](#7-labs-sur-machine-réelle) | Labs où l'apprenant travaille sur un vrai Linux isolé, en plus des labs simulés | Valeurs Helm `labs.real`, runtime gVisor ou Kata sur les nœuds | Seuls les labs simulés sont proposés ; les labs « machine réelle » sont masqués |
 
 Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
 
@@ -160,11 +161,46 @@ L'application (`apps/desktop`, Tauri) ouvre le site dans une fenêtre et ajoute 
 
 1. **Adresses** : `SYSMASTER_WEB_URL=https://votre-domaine.fr` et `SYSMASTER_AUTH_URL=https://auth.votre-domaine.fr` au moment de la construction (en HTTPS). Elles sont figées dans le paquet ; la même variable au lancement les remplace, pratique pour essayer une autre instance. Seules ces deux adresses et le paiement Stripe s'ouvrent dans la fenêtre ; tout autre lien part dans le navigateur.
 2. **Construire** : `pnpm --filter @sysmaster/desktop bundle` sur chaque système (macOS donne `.dmg`, Windows `.msi` et `-setup.exe`, Linux `.deb` et `.AppImage`). Plus simple : l'onglet **Actions → Bureau → Run workflow** de GitHub construit les trois et les dépose en artefacts (variables du dépôt `SYSMASTER_WEB_URL` et `SYSMASTER_AUTH_URL`).
-3. **Signature macOS** (sinon macOS refuse d'ouvrir l'application téléchargée) : le même Apple Developer Program que pour le mobile. Créez un certificat « Developer ID Application », exportez-le en `.p12`, puis ajoutez dans les secrets GitHub `APPLE_CERTIFICATE` (le `.p12` en base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (« Developer ID Application: Votre structure (ÉQUIPE) »), et pour la notarisation `APPLE_ID`, `APPLE_PASSWORD` (mot de passe d'application) et `APPLE_TEAM_ID`. Le workflow signe et fait notariser dès qu'ils sont là.
-4. **Signature Windows** (sinon SmartScreen avertit « éditeur inconnu ») : un certificat de signature de code (OV ou EV) auprès d'une autorité (environ 200 à 400 € par an), ou Azure Trusted Signing. Renseignez ensuite `bundle.windows.certificateThumbprint` (ou `signCommand` pour Azure) dans `apps/desktop/src-tauri/tauri.conf.json`, selon la [documentation Tauri](https://v2.tauri.app/distribute/sign/windows/).
+3. **Signature macOS** (sinon macOS refuse d'ouvrir l'application téléchargée). Il faut l'Apple Developer Program, le même que pour le mobile (99 $ par an).
+   1. Créez un certificat **Developer ID Application** : developer.apple.com → Certificates → « + ». Importez-le dans le Trousseau d'un Mac, puis exportez-le en `.p12` avec un mot de passe.
+   2. Ajoutez dans les secrets GitHub (Settings → Secrets and variables → Actions → Secrets) :
+      - `APPLE_CERTIFICATE` : le `.p12` en base64, obtenu avec `base64 -i certificat.p12 | pbcopy` ;
+      - `APPLE_CERTIFICATE_PASSWORD` ;
+      - `APPLE_SIGNING_IDENTITY` : le nom exact affiché par `security find-identity -v -p codesigning`, par exemple « Developer ID Application: Votre structure (ABCDE12345) ».
+   3. **Notarisation** (indispensable : un paquet signé mais pas notarisé reste bloqué). Choisissez **une** des deux méthodes :
+      - par identifiant Apple : `APPLE_ID`, `APPLE_PASSWORD` (un mot de passe d'application créé sur appleid.apple.com, pas le mot de passe du compte) et `APPLE_TEAM_ID` (10 caractères, visible dans « Membership ») ;
+      - ou, conseillé pour une équipe, par clé API App Store Connect : Users and Access → Integrations → clé avec le rôle « Developer ». Renseignez `APPLE_API_ISSUER`, `APPLE_API_KEY` (identifiant de la clé) et `APPLE_API_PRIVATE_KEY` (le contenu du fichier `.p8`, collé tel quel).
+4. **Signature Windows** (sinon SmartScreen avertit « éditeur inconnu »). Depuis 2023, les clés des certificats de signature de code doivent rester sur un matériel sécurisé : on signe donc depuis un service en ligne. Choisissez **une** des deux méthodes :
+   - **Azure Trusted Signing** (conseillé, environ 10 $ par mois, identité vérifiée par Microsoft) :
+     1. Dans le portail Azure, créez un compte « Trusted Signing » et faites valider l'identité de la structure.
+     2. Créez un profil de certificat « Public Trust ».
+     3. Créez un enregistrement d'application (App registration) avec un secret client, puis donnez-lui le rôle « Trusted Signing Certificate Profile Signer » sur le compte.
+     4. Secrets GitHub : `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`.
+     5. Variables du dépôt (onglet Variables) :
+        - `TRUSTED_SIGNING_ENDPOINT`, le point d'accès de la région, par exemple `https://weu.codesigning.azure.net` ;
+        - `TRUSTED_SIGNING_ACCOUNT` ;
+        - `TRUSTED_SIGNING_PROFILE`.
+   - **Certificat exportable en `.pfx`** (ancien certificat OV, ou fourni par une autorité qui le permet encore) : `WINDOWS_CERTIFICATE` (le `.pfx` en base64 : `base64 -w0 certificat.pfx`) et `WINDOWS_CERTIFICATE_PASSWORD`. Le workflow l'importe le temps de la construction, signe avec horodatage (la signature reste valide après l'expiration du certificat), puis le retire.
+
+   Le workflow refuse une configuration à moitié faite en nommant le secret qui manque, plutôt que de livrer un paquet mal signé. Il vérifie ensuite chaque paquet comme le fera la machine de l'utilisateur : `codesign` et `spctl` sous macOS, signature Authenticode sous Windows. Cochez **« Exiger des paquets signés »** au lancement du workflow pour une version publique : il échoue alors si un paquet macOS ou Windows n'est pas signé. Le résumé du workflow indique, pour chaque système, ce qui a été signé.
 5. **Icône** : remplacez `apps/desktop/icon-source.png` (1024 × 1024) par le logo définitif, puis `pnpm --filter @sysmaster/desktop icons`.
 
 **Vérifier** : installez le paquet sur une machine qui n'a jamais vu SysMaster ; elle s'ouvre sans avertissement (si signée), la connexion fonctionne, et la lecture de la machine demande confirmation avant de lire.
+
+### 7. Labs sur machine réelle
+
+Les labs simulés (une machine décrite en JSON, commandes interprétées) fonctionnent partout et restent la base. Les labs « machine réelle » donnent en plus un vrai Linux : l'apprenant y est root, ses commandes s'exécutent vraiment, et les vérifications tournent dans la machine. C'est pourquoi ils ne s'ouvrent que sur un cluster Kubernetes prêt à les isoler. Sans ce réglage, ils sont masqués du catalogue et rien d'autre ne change.
+
+**Ce qu'il faut** (hébergement uniquement, aucun compte tiers) :
+
+1. **Un runtime isolant sur les nœuds** : [gVisor](https://gvisor.dev/docs/user_guide/containerd/quick_start/) (handler `runsc`) ou Kata Containers, puis une `RuntimeClass` qui le désigne. Exemple pour gVisor : `kubectl apply -f -` avec `apiVersion: node.k8s.io/v1`, `kind: RuntimeClass`, `metadata.name: gvisor`, `handler: runsc`. Sans runtime isolant, ne l'activez pas : un conteneur ordinaire partage le noyau de l'hôte.
+2. **Un plugin réseau qui applique les NetworkPolicy** (Calico, Cilium…) : le chart coupe tout trafic des machines, Internet compris.
+3. **L'image** `sysmaster-lab-linux`, construite et publiée par la CD avec les autres (`infra/docker/lab-linux.Dockerfile`).
+4. **Les valeurs Helm** : `--set labs.real.enabled=true` (et `labs.real.runtimeClass=kata` si vous avez choisi Kata). `labs.real.maxMachines` (20 par défaut) borne les machines simultanées ; au-delà, l'apprenant lit « toutes les machines de lab sont occupées ».
+
+Le chart crée alors le namespace `sysmaster-labs` (Pod Security « baseline »), la NetworkPolicy qui coupe tout, un quota, et un compte de service pour l'API limité à créer, lire et supprimer des pods dans ce namespace. Le détail, et ce que chaque couche protège, est dans le [guide administrateur](docs/08-guide-administrateur.md#labs-sur-machine-réelle).
+
+**Vérifier** : connectez-vous, ouvrez `/labs/linux-secret-lisible-machine-reelle`, démarrez. La machine est prête en quelques secondes ; `ls -l /srv/app/.env` montre le fichier lisible par tous. Corrigez (`chown root:appweb /srv/app/.env && chmod 640 /srv/app/.env`), puis « Vérifier » : le lab est réussi et la machine détruite (`kubectl -n sysmaster-labs get pods` ne la montre plus).
 
 ### Autres réglages facultatifs
 
