@@ -380,6 +380,29 @@ Risque faible : la collecte ne fait que lire des sites publics (une page par sec
 
 Sans `STAGING_KUBECONFIG`, la CD publie les images et s'arrête là, avec une note dans le résumé du workflow.
 
+### Labs sur machine réelle
+
+**Pourquoi** : certains gestes ne se simulent pas fidèlement (droits, comptes, services qui tournent vraiment). Ces labs prêtent à l'apprenant un vrai Linux. **Risque** : il y est root, et une session peut exécuter n'importe quoi. Le cloisonnement repose donc sur quatre couches indépendantes, qu'il faut toutes garder :
+
+| Couche | Ce qu'elle empêche | Où |
+|---|---|---|
+| Runtime isolant (gVisor ou Kata), posé par l'API sur chaque pod | atteindre le noyau de l'hôte | `RuntimeClass` du cluster, `labs.real.runtimeClass` |
+| Namespace dédié, Pod Security « baseline », pod non privilégié (capacités réduites, seccomp, pas de jeton de compte de service, `activeDeadlineSeconds` = durée du lab) | s'évader du conteneur, parler à l'API Kubernetes, survivre à la session | `templates/labs.yaml`, `kubernetes.runtime.ts` |
+| NetworkPolicy sans aucune règle | Internet, le reste du cluster, les autres machines | `templates/labs.yaml` (exige un plugin réseau qui l'applique : Calico, Cilium…) |
+| Quota du namespace et Role de l'API limité aux pods de ce namespace | épuiser le cluster ; une API compromise ne touche qu'aux machines | `labs.real.maxMachines`, `templates/labs.yaml` |
+
+L'API refuse aussi toute image autre que `<registre>/sysmaster-lab-*:<étiquette>` (une base de contenu modifiée ne peut pas lancer une image arbitraire), et une contrainte en base empêche de publier un lab « container » sans image valide (migration 035).
+
+**Activer** : runtime installé sur les nœuds et `RuntimeClass` créée (voir le README, réglage 7), puis `helm upgrade … --set labs.real.enabled=true`. Valeurs : `namespace` (`sysmaster-labs`), `createNamespace` (passez `false` si un administrateur du cluster le crée lui-même, avec les mêmes labels), `runtimeClass` (`gvisor`), `maxMachines` (20), `imageTag` (vide = étiquette de la plateforme). Hors cluster, par exemple pour essayer avec kind ou k3d, les variables `LAB_*` de `.env.example` font la même chose.
+
+**Fonctionnement** : au démarrage d'une session, l'API crée un pod `lab-<session>` à partir de l'image, attend qu'il soit prêt, puis y joue les scripts de panne du lab (`labs.fault_scenarios`, dans l'ordre). Chaque commande de l'apprenant est un `sh -c` lancé par `exec` dans le pod : une ligne à la fois, 20 secondes au plus (au-delà, elle est tuée et l'apprenant en est averti), le répertoire courant étant gardé d'une commande à l'autre. « Vérifier » lance les scripts de `labs.validators` : code de sortie 0 = vérification passée. Le pod est supprimé quand le lab est réussi, quand l'apprenant recommence avec une machine neuve, et de toute façon par Kubernetes à la fin de sa durée de vie. Si la machine a disparu, la session est close et l'apprenant invité à recommencer.
+
+**Écrire un lab** : pour l'instant dans les données (`db/seeds/017_labs_machines_reelles.sql` sert de modèle), pas encore dans le back-office : runtime `container`, `image_ref` (`sysmaster-lab-linux`), scripts de panne et vérifications. Essayez chaque vérification sur une machine en panne (elle doit échouer) puis réparée (elle doit passer), et vérifiez qu'un raccourci dangereux (`chmod 777`, `chmod 600` qui casse le service…) échoue aussi. Un outil manquant dans la machine s'ajoute dans `infra/docker/lab-linux.Dockerfile`.
+
+**Surveiller** : `kubectl -n sysmaster-labs get pods` (une ligne par session ouverte) ; `kubectl -n sysmaster-labs describe resourcequota` (machines utilisées sur le maximum). Quand le quota est atteint, l'apprenant lit « toutes les machines de lab sont occupées » : montez `maxMachines` si les nœuds le permettent. Si aucune machine ne démarre, cherchez dans les journaux de l'API la réponse de Kubernetes : une `RuntimeClass` absente ou mal nommée fait refuser la création du pod ; un pod qui reste `Pending` manque de place sur les nœuds ou d'un nœud doté du runtime (`kubectl -n sysmaster-labs describe pod`).
+
+**Désactiver** : `--set labs.real.enabled=false`. Les labs « container » disparaissent du catalogue et leurs sessions ouvertes ne répondent plus. Si le chart avait créé le namespace, Helm le supprime avec ses pods ; sinon, ceux-ci s'arrêtent seuls à la fin de leur durée de vie.
+
 **Revenir en arrière** : `helm -n sysmaster-staging rollback sysmaster`. Le code revient, **pas le schéma de la base**. C'est pourquoi chaque migration doit rester compatible avec la version précédente du code : on ajoute une colonne dans une version, on la rend obligatoire dans la suivante.
 
 **Surveiller** (métriques et alertes : voir [04 §10](04-specifications-techniques.md)) :

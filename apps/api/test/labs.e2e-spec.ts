@@ -39,7 +39,7 @@ describeDb('Labs simulés (e2e)', () => {
 
   it('un lab sur environnement réel n’est pas encore démarrable', async () => {
     const auth = await learner();
-    await auth(http().post('/api/v1/labs/linux-nginx-failed/instances')).expect(409);
+    await auth(http().post('/api/v1/labs/windows-service-spooler/instances')).expect(409);
   });
 
   it('de la panne à la résolution : commandes, indice, vérification, solution et XP', async () => {

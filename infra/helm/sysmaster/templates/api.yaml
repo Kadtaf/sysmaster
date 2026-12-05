@@ -23,7 +23,13 @@ spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.labs.real.enabled }}
+      # Labs sur machine réelle : l'API crée les pods des sessions (droits limités au namespace des labs).
+      serviceAccountName: {{ include "sysmaster.fullname" . }}-api
+      automountServiceAccountToken: true
+      {{- else }}
       automountServiceAccountToken: false
+      {{- end }}
       # Laisse le relais outbox finir son lot avant l'arrêt (enableShutdownHooks).
       terminationGracePeriodSeconds: 30
       containers:
@@ -55,6 +61,13 @@ spec:
             - { name: ASSISTANT_DAILY_QUOTA, value: {{ .Values.ai.assistantDailyQuota | quote }} }
             - name: AI_SERVICE_TOKEN
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: AI_SERVICE_TOKEN } }
+            {{- end }}
+            {{- if .Values.labs.real.enabled }}
+            - { name: LAB_RUNTIME, value: kubernetes }
+            - { name: LAB_NAMESPACE, value: {{ .Values.labs.real.namespace | quote }} }
+            - { name: LAB_RUNTIME_CLASS, value: {{ required "labs.real.runtimeClass est obligatoire" .Values.labs.real.runtimeClass | quote }} }
+            - { name: LAB_IMAGE_REGISTRY, value: {{ .Values.image.registry | quote }} }
+            - { name: LAB_IMAGE_TAG, value: {{ .Values.labs.real.imageTag | default (include "sysmaster.tag" .) | quote }} }
             {{- end }}
             # Clé Ed25519 des certificats (facultative : sans elle, aucun examen n'est ouvert).
             - name: CERT_SIGNING_KEY

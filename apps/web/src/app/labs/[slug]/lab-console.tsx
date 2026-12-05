@@ -10,7 +10,9 @@ import { Card } from '@/components/ui/card';
 import Link from 'next/link';
 import { ApiError, apiPost } from '@/lib/client-api';
 
-export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean }) {
+/** real : lab sur machine réelle (runtime « container ») ; ttlMinutes : durée de vie de la machine. */
+export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug: string; signedIn: boolean; real?: boolean; ttlMinutes?: number }) {
+  const ttlLabel = ttlMinutes ? `${ttlMinutes} minutes` : 'la durée du lab';
   const { data: session } = useSession();
   const token = session?.accessToken;
   const [instance, setInstance] = useState<LabInstanceDto | null>(null);
@@ -65,7 +67,9 @@ export function LabConsole({ slug, signedIn }: { slug: string; signedIn: boolean
     return (
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
-          Rien ne s&apos;exécute réellement : chaque commande transforme une machine simulée. Tapez <code>help</code> pour la liste des commandes.
+          {real
+            ? <>Une vraie machine Linux, isolée et sans réseau, vous est prêtée pour {ttlLabel}. Vous y êtes root : chaque commande s&apos;exécute vraiment.</>
+            : <>Rien ne s&apos;exécute réellement : chaque commande transforme une machine simulée. Tapez <code>help</code> pour la liste des commandes.</>}
         </p>
         <Button disabled={busy} onClick={() => start()}>Démarrer le lab</Button>
         {error && (
