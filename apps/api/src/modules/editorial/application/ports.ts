@@ -56,6 +56,11 @@ export interface ContentKindAdapter<C = unknown> {
   readonly restrictedTo?: GlobalRole[];
   /** Contenu réservé à une personne (cours ou lab vendu : seul son vendeur le modifie) ; null s'il est ouvert à tous les auteurs. */
   reservedTo?(targetId: string): Promise<string | null>;
+  /**
+   * Vérification coûteuse, faite seulement à la soumission et à la publication (pas à chaque lecture) :
+   * un lab sur machine réelle est répété sur une vraie machine.
+   */
+  verify?(content: C): Promise<ContentIssue[]>;
   /** Simulation avant publication (causes de diagnostic). */
   simulate?(content: C): Promise<SimulationDto>;
 }

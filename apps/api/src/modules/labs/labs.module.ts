@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BillingModule } from '../billing/billing.module';
 import { LabsService } from './application/labs.service';
 import { LabRepository } from './application/ports';
+import { LabRehearsal } from './application/rehearsal';
 import { LabRuntime } from './application/runtime';
 import { KubernetesLabRuntime } from './infrastructure/kubernetes.runtime';
 import { PgLabRepository } from './infrastructure/pg-lab.repository';
@@ -20,6 +21,9 @@ import { LabInstancesController, LabsController } from './interface/labs.control
     LabsService,
     { provide: LabRepository, useClass: PgLabRepository },
     { provide: LabRuntime, useFactory: () => KubernetesLabRuntime.fromEnv() },
+    LabRehearsal,
   ],
+  // Le back-office répète un lab sur machine réelle avant de le publier.
+  exports: [LabRehearsal],
 })
 export class LabsModule {}

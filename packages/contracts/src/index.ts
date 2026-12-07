@@ -691,7 +691,24 @@ export const LabCheckSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('firewall_allows'), from: z.string().regex(/^\d{1,3}(\.\d{1,3}){3}$/, 'adresse IP'), port: z.number().int().min(1).max(65535), expected: z.boolean() }),
 ]);
 export type LabCheck = z.infer<typeof LabCheckSchema>;
+/** Images des machines réelles construites par la plateforme (infra/docker/lab-*.Dockerfile). */
+export const LAB_IMAGES = ['sysmaster-lab-linux'] as const;
+/**
+ * Lab sur machine réelle : la panne est créée par des scripts lancés dans une vraie machine au
+ * démarrage, et chaque vérification est un script qui sort avec 0 quand l'objectif est atteint.
+ */
+export const LabContainerSchema = z.object({
+  imageRef: z.enum(LAB_IMAGES),
+  /** Scripts de mise en panne, lancés dans l'ordre, en root, avant que l'apprenant arrive. */
+  setup: z.array(z.object({ name: text(100), script: text(4000) })).max(10).default([]),
+  checks: z.array(z.object({ description: text(200), script: text(2000) })).max(10).default([]),
+});
+export type LabContainer = z.infer<typeof LabContainerSchema>;
 export const LabContentSchema = z.object({
+  /** simulation : machine décrite en JSON et commandes interprétées ; container : vraie machine isolée. */
+  runtime: z.enum(['simulation', 'container']).default('simulation'),
+  /** Machine réelle (runtime container) ; la machine simulée et ses validateurs sont alors ignorés. */
+  container: LabContainerSchema.optional(),
   slug: text(80).regex(slugRe, 'minuscules, chiffres et tirets'),
   title: text(200),
   category: z.enum(LAB_CATEGORIES),
@@ -707,7 +724,8 @@ export const LabContentSchema = z.object({
   validators: z.array(z.object({ description: text(200), check: LabCheckSchema })).max(10).default([]),
   /**
    * Démarche de référence : commandes qui doivent réparer la machine. Rejouée à chaque
-   * enregistrement : un lab n'est publiable que si elle passe tous les validateurs.
+   * enregistrement (machine simulée) ou à la soumission (machine réelle) : un lab n'est publiable
+   * que si elle passe toutes les vérifications.
    */
   walkthrough: z.array(z.string().max(500)).max(40).default([]),
 });

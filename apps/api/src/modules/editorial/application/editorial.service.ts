@@ -90,7 +90,9 @@ export class EditorialService {
     const r = await this.load(id, user);
     this.restrict(r, user);
     this.guard(() => assertCan(this.perms(r, user).submit, r, user, 'submit'));
-    const issues = await this.adapter(r.kind).issues(r.content, r.targetId);
+    const adapter = this.adapter(r.kind);
+    const issues = await adapter.issues(r.content, r.targetId);
+    if (!issues.length && adapter.verify) issues.push(...(await adapter.verify(r.content)));
     if (issues.length) throw new UnprocessableEntityException({ message: 'Le contenu n’est pas encore publiable.', issues });
     await this.repo.transition(id, 'in_review', user.id, 'submitted', null);
     return this.get(id, user);
@@ -114,6 +116,7 @@ export class EditorialService {
     const adapter = this.adapter(r.kind);
     // Revérifié au moment de publier : une dépendance (fiche, cours, symptôme) a pu changer entre-temps.
     const issues = await adapter.issues(r.content, r.targetId);
+    if (!issues.length && adapter.verify) issues.push(...(await adapter.verify(r.content)));
     if (issues.length) throw new UnprocessableEntityException({ message: 'Le contenu n’est plus publiable en l’état.', issues });
     if (adapter.simulate && !comment) {
       const sim = await adapter.simulate(r.content);

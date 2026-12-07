@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AssistantModule } from '../assistant/assistant.module';
+import { LabsModule } from '../labs/labs.module';
 import { EditorialService } from './application/editorial.service';
 import { LabDraftService } from './application/lab-draft.service';
 import { QuizDraftService } from './application/quiz-draft.service';
@@ -21,8 +22,9 @@ import { QuizDraftController } from './interface/quiz-draft.controller';
  * contenu. Ajouter un type = écrire ses règles de publication et son adaptateur.
  */
 @Module({
-  // La passerelle IA et le quota commun servent aux brouillons de quiz.
-  imports: [AssistantModule],
+  // La passerelle IA et le quota commun servent aux brouillons de quiz ; les labs sur machine réelle
+  // sont répétés sur une vraie machine avant publication.
+  imports: [AssistantModule, LabsModule],
   controllers: [EditorialController, QuizDraftController, LabDraftController],
   providers: [
     CommandKindAdapter, CourseKindAdapter, PathKindAdapter, CauseKindAdapter, AgentProfileKindAdapter, QuizKindAdapter, LabKindAdapter,

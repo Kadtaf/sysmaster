@@ -52,3 +52,8 @@ INSERT INTO labs.validators (template_id, position, description, check_script, p
   ('00000000-0000-4000-8c00-000000000a01', 2, 'L’application (compte appweb) peut toujours la lire', $sh$runuser -u appweb -- cat /srv/app/.env >/dev/null 2>&1$sh$, 10),
   ('00000000-0000-4000-8c00-000000000a01', 3, 'Le compte stagiaire ne peut plus la lire', $sh$! runuser -u stagiaire -- cat /srv/app/.env >/dev/null 2>&1$sh$, 10),
   ('00000000-0000-4000-8c00-000000000a01', 4, 'Les autres comptes n’ont plus aucun droit sur le fichier', $sh$[ "$(stat -c %a /srv/app/.env | tail -c 2)" = "0" ]$sh$, 10);
+
+-- Démarche de référence (migration 036) : rejouée sur une vraie machine si le lab est modifié dans le back-office.
+UPDATE labs.lab_templates
+   SET walkthrough = ARRAY['ls -l /srv/app/.env', 'chown root:appweb /srv/app/.env', 'chmod 640 /srv/app/.env']
+ WHERE id = '00000000-0000-4000-8c00-000000000a01';
