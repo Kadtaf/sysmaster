@@ -386,6 +386,7 @@ flowchart LR
 ```
 
 - **Isolation forte** obligatoire (l'utilisateur est root dans son lab) : Kata Containers ou Firecracker, réseau sortant filtré, durée de vie limitée (TTL), quotas par plan.
+- **Implémenté (Linux)** : pas de passerelle séparée pour l'instant. Le module Labs de l'API crée un pod par session dans le namespace `sysmaster-labs` (RuntimeClass gVisor ou Kata, NetworkPolicy sans aucune règle, quota, pod non privilégié, durée de vie = TTL), y injecte la panne (`fault_scenarios`), exécute chaque commande par `exec` et lance les validateurs dans la machine. Le terminal web garde son échange commande par commande (HTTP). Port `LabRuntime`, adaptateur `KubernetesLabRuntime` ; fermé par défaut (voir docs/08).
 - **macOS et iOS** : la licence Apple limite la virtualisation macOS au matériel Apple. Les labs macOS/iOS seront des **simulations scénarisées** (sorties réalistes, arbre de décisions) plutôt que de vraies VM. C'est une contrainte forte à connaître dès maintenant.
 - **Coût** : c'est le poste le plus cher de la plateforme. Pool pré-chauffé, mise en veille après inactivité, labs Windows réservés aux plans Pro et supérieurs.
 

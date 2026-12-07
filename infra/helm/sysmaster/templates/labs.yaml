@@ -1,0 +1,80 @@
+{{- if .Values.labs.real.enabled }}
+{{- $ns := .Values.labs.real.namespace -}}
+{{- $api := printf "%s-api" (include "sysmaster.fullname" .) -}}
+# Labs sur machine réelle : l'apprenant est root dans sa machine. Le cloisonnement tient en quatre
+# couches : runtime isolant (RuntimeClass, posée par l'API sur chaque pod), namespace dédié sans
+# aucun trafic réseau, quotas, et une API qui n'a de droits que sur les pods de ce namespace.
+{{- if .Values.labs.real.createNamespace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    {{- include "sysmaster.labels" . | nindent 4 }}
+    # « baseline » : refuse privilégiés, hostPath, hostNetwork… (root reste permis, c'est l'exercice).
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+{{- end }}
+# Aucun trafic entrant ni sortant : ni Internet, ni le reste du cluster, ni l'API Kubernetes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: labs-isolees
+  namespace: {{ $ns }}
+  labels: {{- include "sysmaster.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: labs-quota
+  namespace: {{ $ns }}
+  labels: {{- include "sysmaster.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ .Values.labs.real.maxMachines | quote }}
+    limits.cpu: {{ printf "%dm" (mul 500 (int .Values.labs.real.maxMachines)) | quote }}
+    limits.memory: {{ printf "%dMi" (mul 512 (int .Values.labs.real.maxMachines)) | quote }}
+    # Pas de services, de volumes persistants ni de secrets créés par les sessions.
+    services: "0"
+    persistentvolumeclaims: "0"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $api }}
+  labels: {{- include "sysmaster.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sysmaster-lab-sessions
+  namespace: {{ $ns }}
+  labels: {{- include "sysmaster.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, get, list, delete]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [create, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sysmaster-lab-sessions
+  namespace: {{ $ns }}
+  labels: {{- include "sysmaster.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sysmaster-lab-sessions
+subjects:
+  - kind: ServiceAccount
+    name: {{ $api }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

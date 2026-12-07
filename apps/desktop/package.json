@@ -7,7 +7,8 @@
     "start": "tauri dev",
     "bundle": "tauri build",
     "check": "cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
-    "icons": "tauri icon icon-source.png && rm -rf src-tauri/icons/android src-tauri/icons/ios"
+    "icons": "tauri icon icon-source.png && rm -rf src-tauri/icons/android src-tauri/icons/ios",
+    "test:signing": "node --test scripts/signing.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6"

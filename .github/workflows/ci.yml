@@ -47,6 +47,7 @@ jobs:
           node infra/scripts/build-content-seed.mjs --check
           node infra/scripts/build-labs-seed.mjs --check
           node infra/scripts/build-exam-seed.mjs --check
+          node infra/scripts/audit-exam-banks.mjs --strict > /dev/null
       - name: Migrations et données de démo (vérifie aussi qu'elles sont rejouables)
         run: |
           pnpm db:migrate

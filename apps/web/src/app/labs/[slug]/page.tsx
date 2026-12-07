@@ -45,6 +45,7 @@ export default async function LabPage({ params, searchParams }: Props) {
           <Badge>{difficultyLabel[lab.difficulty]}</Badge>
           <Badge>{lab.ttlMinutes} min</Badge>
           {lab.runtime === 'simulation' && <Badge>Machine simulée</Badge>}
+          {lab.runtime === 'container' && <Badge>Machine réelle</Badge>}
           {lab.sale?.onSale && <Badge>Marketplace · {formatPrice(lab.sale.priceCents, lab.sale.currency)}</Badge>}
         </div>
       </header>
@@ -66,8 +67,9 @@ export default async function LabPage({ params, searchParams }: Props) {
         <MarketplacePurchase sale={lab.sale} kind="lab" slug={lab.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />
       )}
 
-      {locked ? null : lab.runtime === 'simulation' ? (
-        <LabConsole slug={lab.slug} signedIn={Boolean(token)} />
+      {/* Un lab « container » n'est listé que si la plateforme peut lancer ses machines (labs.real). */}
+      {locked ? null : lab.runtime === 'simulation' || lab.runtime === 'container' ? (
+        <LabConsole slug={lab.slug} signedIn={Boolean(token)} real={lab.runtime === 'container'} ttlMinutes={lab.ttlMinutes} />
       ) : (
         <Card>Ce lab demande une vraie machine isolée : il sera disponible prochainement.</Card>
       )}

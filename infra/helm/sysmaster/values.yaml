@@ -107,6 +107,21 @@ ai:
     requests: { cpu: 100m, memory: 192Mi }
     limits: { memory: 512Mi }
 
+# Labs sur machine réelle (docs/01 §9) : un pod par session, dans un namespace dédié, sous un runtime
+# isolant installé sur les nœuds (gVisor : handler runsc ; ou Kata). Fermé par défaut : sans ce bloc,
+# seuls les labs simulés existent. Voir docs/08 « Labs sur machine réelle ».
+labs:
+  real:
+    enabled: false
+    namespace: sysmaster-labs
+    createNamespace: true
+    # RuntimeClass existante dans le cluster (obligatoire : l'apprenant est root dans sa machine).
+    runtimeClass: gvisor
+    # Machines simultanées au plus (quota du namespace) : au-delà, « toutes les machines sont occupées ».
+    maxMachines: 20
+    # Image des machines : <image.registry>/sysmaster-lab-linux:<tag> ; vide = tag de la plateforme.
+    imageTag: ""
+
 web:
   replicas: 2
   port: 3000

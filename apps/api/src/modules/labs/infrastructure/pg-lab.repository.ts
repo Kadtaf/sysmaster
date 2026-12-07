@@ -1,19 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import type { LabSolvedV1, LabSummaryDto, LabTranscriptEntry } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
+import type { ContainerState } from '../domain/container';
 import type { MachineState } from '../domain/machine';
 import { LabInstance, LabRepository, LabSaleState, LabTemplate, LabViewer } from '../application/ports';
 
-const TEMPLATE_COLUMNS = `id, slug, title, category, difficulty, runtime, ttl_minutes, objectives, brief_md, hints, solution_md, simulation`;
+const TEMPLATE_COLUMNS = `id, slug, title, category, difficulty, runtime, ttl_minutes, objectives, brief_md, hints, solution_md, simulation, image_ref,
+  (SELECT coalesce(json_agg(f.inject_script ORDER BY f.position, f.name), '[]') FROM labs.fault_scenarios f WHERE f.template_id = lab_templates.id) AS setup,
+  (SELECT coalesce(json_agg(json_build_object('description', v.description, 'script', v.check_script) ORDER BY v.position, v.description), '[]')
+     FROM labs.validators v WHERE v.template_id = lab_templates.id) AS checks`;
 
 type TemplateRow = {
   id: string; slug: string; title: string; category: LabTemplate['category']; difficulty: LabTemplate['difficulty'];
   runtime: LabTemplate['runtime']; ttl_minutes: number; objectives: string[]; brief_md: string;
   hints: unknown; solution_md: string | null; simulation: LabTemplate['simulation'];
+  image_ref: string | null; setup: string[]; checks: { description: string; script: string }[];
 };
 
 type InstanceRow = {
-  id: string; template_id: string; user_id: string; status: string; state: MachineState;
+  id: string; template_id: string; user_id: string; status: string; state: MachineState | ContainerState; node_ref: string | null;
   transcript: LabTranscriptEntry[]; command_count: number; hints_used: number; score: number | null; expires_at: Date;
 };
 
@@ -28,6 +33,7 @@ function toTemplate(r: TemplateRow): LabTemplate {
     id: r.id, slug: r.slug, title: r.title, category: r.category, difficulty: r.difficulty, runtime: r.runtime,
     ttlMinutes: r.ttl_minutes, objectives: r.objectives, briefMd: r.brief_md, hints: hintTexts(r.hints),
     solutionMd: r.solution_md, simulation: r.simulation,
+    container: r.runtime === 'container' && r.image_ref ? { imageRef: r.image_ref, setup: r.setup, checks: r.checks } : null,
   };
 }
 
@@ -35,7 +41,7 @@ function toInstance(r: InstanceRow): LabInstance {
   return {
     id: r.id, templateId: r.template_id, userId: r.user_id,
     status: r.status === 'solved' ? 'solved' : r.status === 'running' ? 'running' : 'expired',
-    state: r.state, transcript: r.transcript, commandCount: r.command_count, hintsUsed: r.hints_used,
+    state: r.state, nodeRef: r.node_ref, transcript: r.transcript, commandCount: r.command_count, hintsUsed: r.hints_used,
     score: r.score, expiresAt: r.expires_at,
   };
 }
@@ -108,12 +114,12 @@ export class PgLabRepository extends LabRepository {
     return rows[0] ? toInstance(rows[0]) : null;
   }
 
-  async create(userId: string, t: LabTemplate): Promise<LabInstance> {
+  async create(userId: string, t: LabTemplate, machine?: { id: string; nodeRef: string; state: ContainerState }): Promise<LabInstance> {
     const { rows } = await this.db.query<InstanceRow>(
-      `INSERT INTO labs.instances (template_id, user_id, status, state, node_ref, expires_at)
-       VALUES ($1, $2, 'running', $3, 'simulation', now() + make_interval(mins => $4))
+      `INSERT INTO labs.instances (id, template_id, user_id, status, state, node_ref, expires_at)
+       VALUES (coalesce($5::uuid, gen_random_uuid()), $1, $2, 'running', $3, $6, now() + make_interval(mins => $4))
        RETURNING *`,
-      [t.id, userId, JSON.stringify(t.simulation!.machine), t.ttlMinutes],
+      [t.id, userId, JSON.stringify(machine ? machine.state : t.simulation!.machine), t.ttlMinutes, machine?.id ?? null, machine?.nodeRef ?? 'simulation'],
     );
     return toInstance(rows[0]);
   }
@@ -125,7 +131,7 @@ export class PgLabRepository extends LabRepository {
     return rows[0] ? toInstance(rows[0]) : null;
   }
 
-  async saveCommand(id: string, expectedCount: number, state: MachineState, transcript: LabTranscriptEntry[]): Promise<boolean> {
+  async saveCommand(id: string, expectedCount: number, state: MachineState | ContainerState, transcript: LabTranscriptEntry[]): Promise<boolean> {
     const { rowCount } = await this.db.query(
       `UPDATE labs.instances SET state = $3, transcript = $4, command_count = command_count + 1
         WHERE id = $1 AND command_count = $2 AND status = 'running'`,

@@ -1,13 +1,19 @@
 name: Bureau
 
 # Application de bureau (apps/desktop, Tauri). Tests de la lecture de la machine à chaque PR qui la
-# touche ; paquets macOS, Windows et Linux à la demande (onglet Actions → Bureau → Run workflow).
+# touche ; paquets macOS, Windows et Linux à la demande (onglet Actions → Bureau → Run workflow),
+# signés quand les certificats sont fournis (README « Réglages à fournir », réglage 6).
 on:
   pull_request:
     paths:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
+    inputs:
+      signature:
+        description: "Exiger des paquets signés (macOS notarisé, Windows signé) : échoue sinon"
+        type: boolean
+        default: false
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -17,6 +23,16 @@ permissions:
   contents: read
 
 jobs:
+  signing-plan:
+    name: Décisions de signature (tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test apps/desktop/scripts/signing.test.mjs
+
   check:
     name: Tests et clippy (Linux, macOS, Windows)
     strategy:
@@ -49,7 +65,7 @@ jobs:
   bundle:
     name: Paquet ${{ matrix.os }}
     if: github.event_name == 'workflow_dispatch'
-    needs: check
+    needs: [check, signing-plan]
     strategy:
       fail-fast: false
       matrix:
@@ -59,13 +75,6 @@ jobs:
       # Adresses du site et de la connexion intégrées au paquet (variables du dépôt, README « Réglages à fournir »).
       SYSMASTER_WEB_URL: ${{ vars.SYSMASTER_WEB_URL }}
       SYSMASTER_AUTH_URL: ${{ vars.SYSMASTER_AUTH_URL }}
-      # Signature macOS et notarisation : actives seulement si les secrets existent.
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -79,7 +88,80 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
       - run: pnpm install --frozen-lockfile --filter @sysmaster/desktop
-      - run: pnpm --filter @sysmaster/desktop bundle
+      # Certificat .pfx (Windows, facultatif) : importé dans le magasin de l'utilisateur du runner,
+      # éphémère ; seule son empreinte passe aux étapes suivantes. Le fichier est effacé aussitôt.
+      - name: Certificat de signature Windows (.pfx)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) { exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP 'signature.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $pass = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pass |
+              Where-Object HasPrivateKey | Select-Object -First 1
+            if ($cert) { Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_CERTIFICATE_THUMBPRINT=$($cert.Thumbprint)" }
+          } finally { Remove-Item $pfx -ErrorAction SilentlyContinue }
+      # Azure Trusted Signing (Windows, conseillé) : outil appelé par Tauri pour chaque fichier à signer.
+      - name: Outil Azure Trusted Signing
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+        run: |
+          if (-not $env:AZURE_CLIENT_ID) { exit 0 }
+          cargo install trusted-signing-cli --version 0.11.0 --locked
+      # Décide ce qui est signé et n'expose aux étapes suivantes que les secrets utiles et renseignés.
+      # Une configuration à moitié faite arrête le workflow ici, avant la construction.
+      - name: Signature (plan)
+        env:
+          REQUIRE_SIGNING: ${{ inputs.signature }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          TRUSTED_SIGNING_ENDPOINT: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          TRUSTED_SIGNING_ACCOUNT: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          TRUSTED_SIGNING_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: node apps/desktop/scripts/signing.mjs ${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}
+      - run: pnpm --filter @sysmaster/desktop exec tauri build --config "$TAURI_SIGNING_CONFIG"
+        shell: bash
+      # Contrôle du résultat, comme le verra la machine de l'utilisateur.
+      - name: Vérifier la signature (macOS)
+        if: runner.os == 'macOS' && env.SYSMASTER_SIGNED == 'true'
+        run: |
+          app=$(ls -d apps/desktop/src-tauri/target/release/bundle/macos/*.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          if [ "$SYSMASTER_NOTARIZED" = true ]; then
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+          fi
+      - name: Vérifier la signature (Windows)
+        if: runner.os == 'Windows' && env.SYSMASTER_SIGNED == 'true'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem apps/desktop/src-tauri/target/release/bundle -Recurse -Include *.exe, *.msi
+          $bad = $files | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'
+          $files | Get-AuthenticodeSignature | Format-Table Status, @{n='Signataire';e={$_.SignerCertificate.Subject}}, Path -AutoSize
+          if ($bad) { Write-Error "Signature absente ou invalide : $($bad.Path -join ', ')"; exit 1 }
+      - name: Nettoyer la signature
+        if: always() && runner.os == 'Windows' && env.WINDOWS_CERTIFICATE_THUMBPRINT != ''
+        shell: pwsh
+        run: Remove-Item "Cert:\CurrentUser\My\$env:WINDOWS_CERTIFICATE_THUMBPRINT" -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
           name: sysmaster-desktop-${{ runner.os }}
