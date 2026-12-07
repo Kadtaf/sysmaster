@@ -1,6 +1,6 @@
 'use client';
 
-import { DIFFICULTIES, LAB_CATEGORIES, type LabCheck, type LabContent } from '@sysmaster/contracts';
+import { DIFFICULTIES, LAB_CATEGORIES, LAB_IMAGES, type LabCheck, type LabContainer, type LabContent } from '@sysmaster/contracts';
 import { useState } from 'react';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { difficultyLabel, labCategoryLabel } from '@/lib/labels';
@@ -8,6 +8,13 @@ import { cn } from '@/lib/utils';
 import { Field, FormProps, inputClass, LinesInput, ListEditor } from './form-kit';
 
 type Validator = LabContent['validators'][number];
+type SetupScript = LabContainer['setup'][number];
+type CheckScript = LabContainer['checks'][number];
+
+const IMAGE_LABELS: Record<(typeof LAB_IMAGES)[number], string> = {
+  'sysmaster-lab-linux': 'Linux (Debian 12) : outils courants, comptes appweb et stagiaire',
+};
+const emptyContainer: LabContainer = { imageRef: 'sysmaster-lab-linux', setup: [], checks: [] };
 
 const CHECK_LABELS: Record<LabCheck['kind'], string> = {
   service_active: 'Service démarré',
@@ -140,7 +147,47 @@ function MachineEditor({ value, onChange, ro, issue }: { value: LabContent['mach
   );
 }
 
-/** Formulaire d'un lab simulé : situation, machine en panne, validateurs, démarche de référence, indices, solution. */
+/**
+ * Machine réelle : l'image, les scripts qui la mettent en panne (root, au démarrage, dans l'ordre) et
+ * les vérifications (un script qui sort avec 0 quand l'objectif est atteint).
+ */
+function ContainerEditor({ value, onChange, ro, issue }: { value: LabContainer; onChange: (v: LabContainer) => void; ro: boolean; issue: boolean }) {
+  const code = cn(inputClass, 'font-mono text-xs');
+  return (
+    <div className="space-y-4">
+      <Field label="Image" hint="Ajouter un outil à la machine : infra/docker/lab-linux.Dockerfile." issue={issue}>
+        <select value={value.imageRef} disabled={ro} onChange={(e) => onChange({ ...value, imageRef: e.target.value as LabContainer['imageRef'] })} className={inputClass}>
+          {LAB_IMAGES.map((i) => <option key={i} value={i}>{IMAGE_LABELS[i]}</option>)}
+        </select>
+      </Field>
+      <ListEditor<SetupScript>
+        title="Mise en panne" hint="Scripts sh lancés en root au démarrage, dans l’ordre, avant l’arrivée de l’apprenant. Il ne les voit pas."
+        issue={issue} addLabel="Ajouter un script de panne" items={value.setup} disabled={ro} empty={{ name: '', script: '' }}
+        onChange={(setup) => onChange({ ...value, setup })}
+        render={(f, upd) => (
+          <div className="space-y-2">
+            <input aria-label="Ce que casse le script" placeholder="configuration lisible par tous" value={f.name} disabled={ro} onChange={(e) => upd({ ...f, name: e.target.value })} className={inputClass} />
+            <textarea aria-label="Script de panne" rows={5} spellCheck={false} placeholder={'set -e\nchmod 644 /srv/app/.env'} value={f.script} disabled={ro} onChange={(e) => upd({ ...f, script: e.target.value })} className={code} />
+          </div>
+        )}
+      />
+      <ListEditor<CheckScript>
+        title="Ce qui sera vérifié"
+        hint="La description est montrée à l’apprenant ; le script (sh, en root) sort avec 0 quand l’objectif est atteint. Vérifiez le résultat, pas la méthode, et faites échouer les raccourcis dangereux (chmod 777, service coupé…)."
+        issue={issue} addLabel="Ajouter une vérification" items={value.checks} disabled={ro} empty={{ description: '', script: '' }}
+        onChange={(checks) => onChange({ ...value, checks })}
+        render={(v, upd) => (
+          <div className="space-y-2">
+            <input aria-label="Description" placeholder="Le compte stagiaire ne peut plus lire la configuration" value={v.description} disabled={ro} onChange={(e) => upd({ ...v, description: e.target.value })} className={inputClass} />
+            <textarea aria-label="Script de vérification" rows={2} spellCheck={false} placeholder="! runuser -u stagiaire -- cat /srv/app/.env" value={v.script} disabled={ro} onChange={(e) => upd({ ...v, script: e.target.value })} className={code} />
+          </div>
+        )}
+      />
+    </div>
+  );
+}
+
+/** Formulaire d'un lab : situation, machine en panne (simulée ou réelle), vérifications, démarche de référence, indices, solution. */
 export function LabForm({ c, set, ro, flagged, isNew }: FormProps<LabContent>) {
   return (
     <>
@@ -175,6 +222,24 @@ export function LabForm({ c, set, ro, flagged, isNew }: FormProps<LabContent>) {
 
       <Card className="space-y-4">
         <CardTitle>La panne</CardTitle>
+        <Field label="Machine" hint={isNew ? undefined : 'fixe pour un lab publié'} issue={flagged('runtime')}>
+          <select
+            value={c.runtime} disabled={ro || !isNew}
+            onChange={(e) => {
+              const runtime = e.target.value as LabContent['runtime'];
+              set('runtime', runtime);
+              if (runtime === 'container' && !c.container) set('container', emptyContainer);
+            }}
+            className={inputClass}
+          >
+            <option value="simulation">Simulée : machine décrite en JSON, commandes interprétées</option>
+            <option value="container">Réelle : vraie machine Linux isolée, scripts de panne et de vérification</option>
+          </select>
+        </Field>
+        {c.runtime === 'container'
+          ? <ContainerEditor value={c.container ?? emptyContainer} onChange={(v) => set('container', v)} ro={ro} issue={flagged('container')} />
+          : (
+            <>
         <CardDescription>
           Décrivez la machine déjà en panne. Les causes d’échec au démarrage d’un service sont génériques : port déjà écouté par un autre service actif,
           disque plein là où il écrit (« writes »), fichier indispensable absent (« needsFiles »).
@@ -191,9 +256,13 @@ export function LabForm({ c, set, ro, flagged, isNew }: FormProps<LabContent>) {
             </div>
           )}
         />
+            </>
+          )}
         <Field
           label="Démarche de référence (une commande par ligne)"
-          hint="Rejouée à chaque enregistrement : le lab n’est publiable que si elle répare la machine."
+          hint={c.runtime === 'container'
+            ? 'Rejouée sur une vraie machine à la soumission et à la publication : le lab n’est publiable que si elle passe toutes les vérifications.'
+            : 'Rejouée à chaque enregistrement : le lab n’est publiable que si elle répare la machine.'}
           issue={flagged('walkthrough')}
         >
           <LinesInput label="Démarche de référence" rows={6} value={c.walkthrough} disabled={ro} onChange={(v) => set('walkthrough', v)} />

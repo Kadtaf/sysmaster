@@ -72,3 +72,13 @@ export function imageFor(imageRef: string, registry: string, tag: string): strin
   if (!/^sysmaster-lab-[a-z0-9-]{1,40}$/.test(imageRef)) return null;
   return `${registry.replace(/\/+$/, '')}/${imageRef}:${tag}`;
 }
+
+/** Répétition d'un lab sur machine réelle avant publication (application/rehearsal.ts). */
+export interface RehearsalReport {
+  /** Vérifications sur la machine tout juste mise en panne : au moins une doit échouer. */
+  atStart: { description: string; passed: boolean }[];
+  /** Démarche de référence, commande par commande. */
+  steps: { command: string; output: string; exitCode: number }[];
+  /** Vérifications après la démarche : toutes doivent passer. */
+  afterFix: { description: string; passed: boolean }[];
+}

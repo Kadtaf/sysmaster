@@ -397,7 +397,16 @@ L'API refuse aussi toute image autre que `<registre>/sysmaster-lab-*:<étiquette
 
 **Fonctionnement** : au démarrage d'une session, l'API crée un pod `lab-<session>` à partir de l'image, attend qu'il soit prêt, puis y joue les scripts de panne du lab (`labs.fault_scenarios`, dans l'ordre). Chaque commande de l'apprenant est un `sh -c` lancé par `exec` dans le pod : une ligne à la fois, 20 secondes au plus (au-delà, elle est tuée et l'apprenant en est averti), le répertoire courant étant gardé d'une commande à l'autre. « Vérifier » lance les scripts de `labs.validators` : code de sortie 0 = vérification passée. Le pod est supprimé quand le lab est réussi, quand l'apprenant recommence avec une machine neuve, et de toute façon par Kubernetes à la fin de sa durée de vie. Si la machine a disparu, la session est close et l'apprenant invité à recommencer.
 
-**Écrire un lab** : pour l'instant dans les données (`db/seeds/017_labs_machines_reelles.sql` sert de modèle), pas encore dans le back-office : runtime `container`, `image_ref` (`sysmaster-lab-linux`), scripts de panne et vérifications. Essayez chaque vérification sur une machine en panne (elle doit échouer) puis réparée (elle doit passer), et vérifiez qu'un raccourci dangereux (`chmod 777`, `chmod 600` qui casse le service…) échoue aussi. Un outil manquant dans la machine s'ajoute dans `infra/docker/lab-linux.Dockerfile`.
+**Écrire un lab** : dans le back-office (« Contribuer », type Lab, puis « Machine : Réelle »). Il faut choisir l'image, puis écrire :
+- les scripts de mise en panne : `sh`, lancés en root au démarrage et dans l'ordre ; l'apprenant ne les voit pas ;
+- les vérifications : une description montrée à l'apprenant, et un script qui sort avec 0 quand l'objectif est atteint ;
+- la démarche de référence.
+
+À la soumission, puis de nouveau à la publication, la plateforme **répète le lab sur une vraie machine**, comme elle rejoue la démarche d'un lab simulé. Une machine éphémère est mise en panne et vérifiée : au moins une vérification doit échouer. Puis elle est réparée par la démarche de référence et revérifiée : toutes doivent passer. Elle est ensuite détruite. Les étapes en erreur ou absentes de l'image s'affichent avec leur sortie.
+
+Sans `labs.real`, le brouillon s'écrit et se garde, mais ne se soumet pas : on ne publie jamais un lab réel qui n'a pas tourné.
+
+Le type de machine d'un lab publié ne change plus. Testez aussi qu'un raccourci dangereux (`chmod 777`, ou un `chmod 600` qui casse le service) fait échouer une vérification. Un outil manquant dans la machine s'ajoute dans `infra/docker/lab-linux.Dockerfile`, une nouvelle image dans `LAB_IMAGES` (`packages/contracts`).
 
 **Surveiller** : `kubectl -n sysmaster-labs get pods` (une ligne par session ouverte) ; `kubectl -n sysmaster-labs describe resourcequota` (machines utilisées sur le maximum). Quand le quota est atteint, l'apprenant lit « toutes les machines de lab sont occupées » : montez `maxMachines` si les nœuds le permettent. Si aucune machine ne démarre, cherchez dans les journaux de l'API la réponse de Kubernetes : une `RuntimeClass` absente ou mal nommée fait refuser la création du pod ; un pod qui reste `Pending` manque de place sur les nœuds ou d'un nœud doté du runtime (`kubectl -n sysmaster-labs describe pod`).
 
