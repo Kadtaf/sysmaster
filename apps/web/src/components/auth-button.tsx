@@ -8,8 +8,8 @@ import { EDITORIAL_ROLES, MODERATOR_ROLES } from '@/lib/labels';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { NotificationBell } from '@/components/notification-bell';
 
-export async function federatedSignOut() {
-  const res = await fetch('/api/auth/federated-logout');
+export async function federatedSignOut(next?: string) {
+  const res = await fetch(`/api/auth/federated-logout${next ? `?next=${encodeURIComponent(next)}` : ''}`);
   const { url } = (await res.json()) as { url: string };
   await signOut({ redirect: false });
   window.location.href = url;

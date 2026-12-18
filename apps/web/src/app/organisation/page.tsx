@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { OrganizationSummaryDto } from '@sysmaster/contracts';
+import type { JoinableOrganizationDto, OrganizationSummaryDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { licenceStateLabel, organizationKindLabel, organizationRoleLabel } from '@/lib/labels';
 import { serverAccessToken } from '@/lib/session';
+import { JoinOrganisation } from './join-organisation';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Mes organisations' };
@@ -17,8 +18,12 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
   const token = await serverAccessToken();
   if (!token) redirect('/connexion?callbackUrl=/organisation');
   let orgs: OrganizationSummaryDto[] | null;
+  let joinable: JoinableOrganizationDto[] | null;
   try {
-    orgs = await apiGet<OrganizationSummaryDto[]>('/organizations/mine', token);
+    [orgs, joinable] = await Promise.all([
+      apiGet<OrganizationSummaryDto[]>('/organizations/mine', token),
+      apiGet<JoinableOrganizationDto[]>('/organizations/joinable', token),
+    ]);
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
@@ -38,6 +43,7 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
           elle n’apparaît pas encore. La facture est envoyée à l’adresse saisie au paiement.
         </p>
       )}
+      {joinable && joinable.length > 0 && <JoinOrganisation orgs={joinable} />}
       {orgs.length === 0 ? (
         <Card>
           <CardTitle>Aucune organisation</CardTitle>

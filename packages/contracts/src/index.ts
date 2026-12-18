@@ -2034,6 +2034,9 @@ export interface OrganizationDetailDto {
   members: OrganizationMemberDto[];
   invitations: OrganizationInvitationDto[];
   canManage: boolean;
+  /** Domaines déclarés (gestionnaires seulement ; vide pour les autres). */
+  domains: OrganizationDomainDto[];
+  sso: OrganizationSsoDto;
 }
 
 /**
@@ -2097,11 +2100,17 @@ export const CreateOrganizationSchema = z
   .refine((o) => !o.licenceStartsAt || Date.parse(o.licenceStartsAt) < Date.parse(o.licenceEndsAt), { message: 'La licence doit finir après son début', path: ['licenceEndsAt'] });
 export type CreateOrganizationInput = z.infer<typeof CreateOrganizationSchema>;
 
+export const SSO_ALIAS_PATTERN = /^[a-z0-9][a-z0-9_-]{1,62}$/;
+
 export const UpdateOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     seats: z.number().int().min(1).max(100_000),
     licenceEndsAt: licenceDate,
+    /** Alias du fournisseur d'identité de l'organisation dans Keycloak ; null le retire. */
+    ssoIdpAlias: z.string().trim().toLowerCase().regex(SSO_ALIAS_PATTERN).nullable(),
+    /** Connexion par ce fournisseur obligatoire pour les adresses des domaines vérifiés. */
+    ssoEnforced: z.boolean(),
   })
   .partial()
   .refine((o) => Object.keys(o).length > 0, { message: 'Rien à modifier' });
@@ -2117,5 +2126,59 @@ export interface AdminOrganizationDto {
   licence: { state: LicenceState; startsAt: string | null; endsAt: string | null };
   owners: string[];
   createdAt: string;
+  /** Domaines vérifiés de l'organisation. */
+  domains: string[];
+  sso: OrganizationSsoDto;
+}
+
+// --- Domaines vérifiés et SSO par organisation -------------------------------------------------
+
+export interface OrganizationSsoDto {
+  /** Alias du fournisseur d'identité dans Keycloak, ou null : pas de SSO. */
+  idpAlias: string | null;
+  enforced: boolean;
+}
+
+/** Nom et valeur de l'enregistrement DNS TXT qui prouve le contrôle d'un domaine. */
+export const DOMAIN_TXT_PREFIX = '_sysmaster-verification';
+
+export interface OrganizationDomainDto {
+  id: string;
+  domain: string;
+  verifiedAt: string | null;
+  lastCheckedAt: string | null;
+  autoJoin: boolean;
+  /** Enregistrement à créer chez l'hébergeur DNS du domaine. */
+  txtName: string;
+  txtValue: string;
+}
+
+const domainField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((d) => d.replace(/^@/, '').replace(/\.$/, ''))
+  .pipe(z.string().max(253).regex(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'Domaine invalide (ex. ecole.fr)'));
+
+export const AddOrganizationDomainSchema = z.object({ domain: domainField });
+export const UpdateOrganizationDomainSchema = z.object({ autoJoin: z.boolean() });
+
+/** Organisation qu'une personne peut rejoindre par le domaine de son adresse vérifiée. */
+export interface JoinableOrganizationDto {
+  id: string;
+  name: string;
+  kind: OrganizationKind;
+  domain: string;
+  /** « sso » : connectée par le fournisseur de l'organisation ; « domain » : adhésion libre du domaine. */
+  via: 'domain' | 'sso';
+  /** false : plus de siège libre, la personne doit attendre ou contacter son gestionnaire. */
+  seatAvailable: boolean;
+}
+
+export const SsoDiscoverSchema = z.object({ email: emailField });
+export interface SsoDiscoverDto {
+  /** Fournisseur à proposer à Keycloak (kc_idp_hint), ou null : connexion habituelle. */
+  idpHint: string | null;
+  organization: string | null;
 }
 export * from './pii';

@@ -7,6 +7,7 @@ import { Check, Copy, Download } from 'lucide-react';
 import { INVITABLE_ROLES } from '@sysmaster/contracts';
 import type { OrganizationDetailDto, OrganizationInvitationDto, OrganizationProgressDto, OrganizationRole, LicenceOfferDto } from '@sysmaster/contracts';
 import { LicencePurchase } from './licence-purchase';
+import { OrganisationDomains } from './organisation-domains';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
@@ -173,6 +174,8 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
           )}
         </Card>
       )}
+
+      {org.canManage && <OrganisationDomains orgId={org.id} domains={org.domains} sso={org.sso} />}
 
       <Card>
         <CardTitle>Membres ({org.members.length})</CardTitle>

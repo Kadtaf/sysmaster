@@ -256,6 +256,27 @@ Règles :
 - **Journal** : ouverture, modifications, invitations (nombre et rôle, sans adresse), arrivées, départs et changements de rôle vont dans `platform.audit_log` (`target_type = 'organization'`).
 - **Facturation** : sur devis, hors Stripe (facture classique) ; en ligne, par Stripe (facture émise par Stripe).
 
+#### Domaines vérifiés et SSO par organisation
+
+**Pourquoi** : une école ou une entreprise ne veut pas inviter ses membres un par un, et veut souvent qu'ils se connectent avec le compte qu'elle leur a déjà donné. **Comment** : l'organisation prouve qu'elle contrôle son domaine de messagerie ; ses adresses peuvent alors la rejoindre sans invitation, et un administrateur SysMaster peut relier son fournisseur d'identité.
+
+1. **Le gestionnaire déclare le domaine** sur `/organisation/<id>` (« Domaines et connexion d'établissement »). Les messageries ouvertes à tous (gmail.com, outlook.fr, orange.fr…) sont refusées : elles ne désignent aucune structure.
+2. **Il publie l'enregistrement affiché** chez l'hébergeur DNS du domaine : type `TXT`, nom `_sysmaster-verification.<domaine>`, valeur `sysmaster-verification=<jeton>`, puis clique « Vérifier maintenant ». L'API interroge le DNS (résolveur du système, ou `DNS_RESOLVERS=1.1.1.1,9.9.9.9`) ; la propagation peut prendre quelques heures. Un domaine vérifié n'appartient qu'à une organisation : un conflit passe par le support (retirer le domaine en base de l'organisation qui ne le contrôle plus). L'enregistrement peut être retiré du DNS une fois le domaine vérifié.
+3. **Adhésion libre** (case à cocher par domaine, fermée par défaut) : une personne dont l'adresse **vérifiée par Keycloak** est sur ce domaine voit l'organisation sur `/organisation` et la rejoint d'un clic, avec le rôle membre, tant qu'il reste un siège et que la licence est en cours. Une adresse non vérifiée ne prouve rien et ne rejoint pas.
+4. **SSO** (fait par un administrateur SysMaster, une fois le domaine vérifié) :
+   - dans la console Keycloak, royaume `sysmaster` → *Identity providers* : ajouter le fournisseur de l'établissement (*OpenID Connect v1.0* pour Microsoft Entra ID ou Google Workspace, *SAML v2.0* sinon) avec les métadonnées qu'il fournit. Donnez-lui un alias explicite (ex. `lycee-hugo-entra`), laissez *Hide on login page* décoché si des membres utilisent l'application mobile (qui ouvre directement la page Keycloak : le bouton de l'établissement y sert), cochez-le sinon (le site l'atteint d'après l'adresse), *Trust email* seulement si le fournisseur vérifie lui-même les adresses, et gardez le flux *first broker login* par défaut : un compte SysMaster existant à la même adresse n'est relié qu'après une connexion à ce compte, jamais automatiquement ;
+   - l'établissement déclare chez lui l'URL de retour donnée par Keycloak (`https://<keycloak>/realms/sysmaster/broker/<alias>/endpoint`) ;
+   - sur `/admin/organisations`, saisir cet alias dans « Fournisseur d'identité ».
+
+   Sur `/connexion`, « Connexion entreprise ou école » demande l'adresse, trouve le fournisseur de son domaine et y envoie directement (`kc_idp_hint`). Après la connexion, la personne rejoint l'organisation d'un clic, même si l'adhésion libre est fermée : passer par le fournisseur de l'établissement vaut preuve d'appartenance.
+5. **SSO obligatoire** (case sur `/admin/organisations`) : une adresse d'un domaine vérifié de l'organisation n'a plus accès à rien si sa session n'a pas été ouverte par ce fournisseur (403 `sso_required` de l'API ; le site l'envoie vers une page qui explique et propose de se reconnecter). Les pages publiques restent lisibles. Prise en compte en une minute au plus sur chaque instance.
+
+Le jeton doit porter la revendication `identity_provider` (mapper « identity-provider » des clients web, mobile et e2e, dans `infra/keycloak/sysmaster-realm.json`). Un royaume importé avant le 18 décembre 2026 ne l'a pas : ajoutez le mapper à la main (client → *Client scopes* → *dedicated* → *Add mapper* → *User Session Note*, note `identity_provider`, nom de revendication `identity_provider`, jeton d'accès) plutôt que de réimporter le royaume, ce qui changerait les identifiants des comptes.
+
+**Risques** : le SSO obligatoire mal configuré bloque tout l'établissement. Activez-le seulement après qu'une personne de l'établissement s'est connectée par le fournisseur. Pour le couper en urgence : décocher la case, ou vider l'alias (ce qui coupe aussi l'obligation), ou en base `UPDATE iam.organizations SET sso_enforced = false WHERE id = …;`. Retirer un domaine ne retire aucun membre.
+
+**Journal** : déclaration, vérification, réglage et retrait d'un domaine, arrivées par domaine ou par SSO (`via`), changements de SSO, dans `platform.audit_log` (`target_type = 'organization'`).
+
 #### Achat en ligne
 
 - **Ouvrir** : dans `/admin/organisations`, fixez le prix TTC d'un siège pour 12 mois pour chaque type (entreprise, centre de formation, école, université). Vide : ce type reste sur devis. Il faut aussi que Stripe soit configuré (§ Paiement). Chaque changement de prix est journalisé (`billing.seat_price`).
@@ -466,5 +487,4 @@ Le workflow refuse de démarrer si le secret ou l'une des variables manque, et l
 
 Ces sujets sont prévus dans la [feuille de route](05-feuille-de-route.md) :
 
-- invitation par domaine et SSO par organisation ;
 - application mobile : binaires signés et publication sur les stores (comptes Apple et Google à fournir, voir le README) ;

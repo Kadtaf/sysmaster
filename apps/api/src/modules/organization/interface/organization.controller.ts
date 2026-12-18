@@ -1,10 +1,10 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  AcceptInvitationSchema, BuySeatsSchema, ChangeMemberRoleSchema, CreateOrganizationSchema, ExtendLicenceSchema, InviteMembersSchema, SeatPriceSchema,
+  AcceptInvitationSchema, AddOrganizationDomainSchema, BuySeatsSchema, SsoDiscoverSchema, UpdateOrganizationDomainSchema, ChangeMemberRoleSchema, CreateOrganizationSchema, ExtendLicenceSchema, InviteMembersSchema, SeatPriceSchema,
   UpdateOrganizationSchema,
 } from '@sysmaster/contracts';
-import type { LicenceOfferDto, RedirectDto } from '@sysmaster/contracts';
+import type { JoinableOrganizationDto, LicenceOfferDto, OrganizationDomainDto, RedirectDto, SsoDiscoverDto } from '@sysmaster/contracts';
 import type { AdminOrganizationDto, InvitationPreviewDto, OrganizationDetailDto, OrganizationProgressDto, OrganizationSummaryDto } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
@@ -22,6 +22,12 @@ export class OrganizationController {
   @ApiOperation({ summary: 'Mes organisations et mon rôle dans chacune' })
   mine(@CurrentUser() user: AuthenticatedUser): Promise<OrganizationSummaryDto[]> {
     return this.orgs.mine(user);
+  }
+
+  @Get('joinable')
+  @ApiOperation({ summary: 'Organisations que je peux rejoindre par le domaine de mon adresse vérifiée (ou par leur SSO)' })
+  joinable(@CurrentUser() user: AuthenticatedUser): Promise<JoinableOrganizationDto[]> {
+    return this.orgs.joinable(user);
   }
 
   @Post('purchase')
@@ -84,6 +90,42 @@ export class OrganizationController {
     return this.orgs.removeMember(id, memberId, user);
   }
 
+  @Post(':id/join')
+  @HttpCode(200)
+  @RateLimit(LIMITS.organizationInvitation)
+  @ApiOperation({ summary: 'Rejoindre par le domaine de mon adresse vérifiée : un siège, rôle membre' })
+  join(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<{ organizationId: string }> {
+    return this.orgs.join(id, user);
+  }
+
+  @Post(':id/domains')
+  @RateLimit(LIMITS.organizationDomain)
+  @ApiOperation({ summary: 'Déclarer un domaine de messagerie (gestionnaires) ; à prouver par un enregistrement DNS TXT' })
+  addDomain(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown): Promise<OrganizationDomainDto> {
+    return this.orgs.addDomain(id, user, parse(AddOrganizationDomainSchema, body ?? {}).domain);
+  }
+
+  @Post(':id/domains/:domainId/verify')
+  @HttpCode(200)
+  @RateLimit(LIMITS.organizationDomain)
+  @ApiOperation({ summary: 'Chercher l’enregistrement DNS TXT du domaine (gestionnaires)' })
+  verifyDomain(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Param('domainId', ParseUUIDPipe) domainId: string): Promise<OrganizationDomainDto> {
+    return this.orgs.verifyDomain(id, domainId, user);
+  }
+
+  @Patch(':id/domains/:domainId')
+  @ApiOperation({ summary: 'Autoriser ou non l’adhésion libre des adresses vérifiées du domaine (gestionnaires)' })
+  updateDomain(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Param('domainId', ParseUUIDPipe) domainId: string, @Body() body: unknown): Promise<OrganizationDomainDto> {
+    return this.orgs.setAutoJoin(id, domainId, user, parse(UpdateOrganizationDomainSchema, body ?? {}).autoJoin);
+  }
+
+  @Delete(':id/domains/:domainId')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Retirer un domaine (gestionnaires) ; les membres restent' })
+  removeDomain(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Param('domainId', ParseUUIDPipe) domainId: string): Promise<void> {
+    return this.orgs.removeDomain(id, domainId, user);
+  }
+
   @Get(':id/licence-offer')
   @ApiOperation({ summary: 'Renouvellement et ajout de sièges possibles, avec les prix (gestionnaires)' })
   licenceOffer(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<LicenceOfferDto> {
@@ -144,5 +186,21 @@ export class AdminOrganizationController {
   @ApiOperation({ summary: 'Changer le nom, les sièges ou la fin de licence (admin)' })
   update(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown): Promise<AdminOrganizationDto> {
     return this.orgs.update(id, parse(UpdateOrganizationSchema, body ?? {}), user);
+  }
+}
+
+/** Connexion par le fournisseur d'identité d'une organisation (page /connexion). */
+@ApiTags('organisations')
+@Controller('auth/sso')
+export class SsoController {
+  constructor(private readonly orgs: OrganizationService) {}
+
+  @Public()
+  @Post('discover')
+  @HttpCode(200)
+  @RateLimit(LIMITS.ssoDiscover)
+  @ApiOperation({ summary: 'Fournisseur d’identité de l’organisation d’une adresse (kc_idp_hint), ou null' })
+  discover(@Body() body: unknown): Promise<SsoDiscoverDto> {
+    return this.orgs.ssoDiscover(parse(SsoDiscoverSchema, body ?? {}).email);
   }
 }
