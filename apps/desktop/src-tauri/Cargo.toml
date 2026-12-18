@@ -15,11 +15,14 @@ tauri-build = { version = "=2.7.5", features = [] }
 
 # Versions exactes, publiées depuis au moins 14 jours (même règle que pnpm, docs/04), Cargo.lock
 # compris. Exception : pin-project-lite 0.2.19 (2 déc. 2026), seule version non retirée par son
-# auteur, toutes les précédentes ayant été retirées.
+# auteur, toutes les précédentes ayant été retirées. Pour tauri-plugin-updater (18 déc. 2026), les
+# dépendances trop récentes ont été ramenées par `cargo update -p … --precise` (rustls 0.23.48,
+# zip 9.9.0, tar 0.4.46, etc.).
 [dependencies]
 tauri = { version = "=2.12.6", features = [] }
 tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-opener = "=2.7.3"
+tauri-plugin-updater = "=2.14.1"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.151"
 regex = "=1.13.1"

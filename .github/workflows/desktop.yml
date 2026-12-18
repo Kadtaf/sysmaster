@@ -2,7 +2,9 @@ name: Bureau
 
 # Application de bureau (apps/desktop, Tauri). Tests de la lecture de la machine à chaque PR qui la
 # touche ; paquets macOS, Windows et Linux à la demande (onglet Actions → Bureau → Run workflow),
-# signés quand les certificats sont fournis (README « Réglages à fournir », réglage 6).
+# signés quand les certificats sont fournis (README « Réglages à fournir », réglage 6). Avec la case
+# « publier », les paquets et le manifeste des mises à jour automatiques partent dans une release
+# GitHub « bureau-v<version> », que les applications déjà installées proposent d'installer.
 on:
   pull_request:
     paths:
@@ -12,6 +14,14 @@ on:
     inputs:
       signature:
         description: "Exiger des paquets signés (macOS notarisé, Windows signé) : échoue sinon"
+        type: boolean
+        default: false
+      version:
+        description: "Version des paquets (1.2.3), plus grande que la dernière publiée ; vide : celle de tauri.conf.json"
+        type: string
+        default: ""
+      publier:
+        description: "Publier une release avec le manifeste des mises à jour (exige la version et la clé de mise à jour)"
         type: boolean
         default: false
 
@@ -31,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test apps/desktop/scripts/signing.test.mjs
+      - run: node --test apps/desktop/scripts/signing.test.mjs apps/desktop/scripts/update-manifest.test.mjs
 
   check:
     name: Tests et clippy (Linux, macOS, Windows)
@@ -137,8 +147,25 @@ jobs:
           TRUSTED_SIGNING_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SYSMASTER_UPDATE_PUBKEY: ${{ vars.SYSMASTER_UPDATE_PUBKEY }}
+          SYSMASTER_UPDATE_URL: ${{ vars.SYSMASTER_UPDATE_URL }}
         run: node apps/desktop/scripts/signing.mjs ${{ runner.os == 'macOS' && 'macos' || runner.os == 'Windows' && 'windows' || 'linux' }}
-      - run: pnpm --filter @sysmaster/desktop exec tauri build --config "$TAURI_SIGNING_CONFIG"
+      - name: Version et publication (contrôle)
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publier }}
+        run: |
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version « $VERSION » invalide (attendu : 1.2.3)."; exit 1
+          fi
+          if [ "$PUBLISH" = true ] && { [ -z "$VERSION" ] || [ "$SYSMASTER_UPDATES" != true ]; }; then
+            echo "::error::Publier exige une version et les mises à jour configurées (README « Réglages à fournir », réglage 6)."; exit 1
+          fi
+          echo "TAURI_VERSION_CONFIG={\"version\":\"${VERSION:-$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")}\"}" >> "$GITHUB_ENV"
+      - run: pnpm --filter @sysmaster/desktop exec tauri build --config "$TAURI_SIGNING_CONFIG" --config "$TAURI_VERSION_CONFIG"
         shell: bash
       # Contrôle du résultat, comme le verra la machine de l'utilisateur.
       - name: Vérifier la signature (macOS)
@@ -171,5 +198,41 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/**/*-setup.exe
             apps/desktop/src-tauri/target/release/bundle/**/*.deb
             apps/desktop/src-tauri/target/release/bundle/**/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/**/*.app.tar.gz
+            apps/desktop/src-tauri/target/release/bundle/**/*.sig
           if-no-files-found: error
           retention-days: 14
+
+  # Release GitHub : paquets d'installation, paquets de mise à jour signés et latest.json. Les
+  # applications installées lisent SYSMASTER_UPDATE_URL (…/releases/latest/download/latest.json).
+  release:
+    name: Publier la version ${{ inputs.version }}
+    if: github.event_name == 'workflow_dispatch' && inputs.publier
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Manifeste des mises à jour
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_NOTES: "Version ${{ inputs.version }} de l'application de bureau SysMaster."
+        run: |
+          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/bureau-v${VERSION}"
+          node apps/desktop/scripts/update-manifest.mjs dist "$VERSION" "$base" > "$RUNNER_TEMP/assets.txt"
+          cat "$RUNNER_TEMP/assets.txt"
+      - name: Release bureau-v${{ inputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Paquets d'installation (dmg, msi, exe, deb, AppImage) et fichiers de mise à jour, à plat.
+          mapfile -t files < <(find dist -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.deb' \
+            -o -name '*.AppImage' -o -name '*.app.tar.gz' -o -name '*.sig' -o -name 'latest.json' \))
+          gh release create "bureau-v${VERSION}" "${files[@]}" --target "$GITHUB_SHA" \
+            --title "SysMaster pour le bureau ${VERSION}" \
+            --notes "Application de bureau SysMaster ${VERSION}. Les applications déjà installées proposent la mise à jour à leur prochain lancement."

@@ -3,6 +3,7 @@
 
 mod nav;
 pub mod probe;
+mod updates;
 
 use nav::{setting, Origins};
 use tauri::ipc::CapabilityBuilder;
@@ -46,9 +47,17 @@ pub fn run() {
     let auth = setting("SYSMASTER_AUTH_URL", option_env!("SYSMASTER_AUTH_URL"), DEFAULT_AUTH_URL);
     let origins = Origins::new(web.clone(), auth);
 
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    // Mises à jour seulement si le paquet a été construit avec leur configuration (clé publique et
+    // adresse du manifeste) : sans elle, le module n'est pas chargé du tout.
+    let updates_on = context.config().plugins.0.contains_key("updater");
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    if updates_on {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .invoke_handler(tauri::generate_handler![collect_report])
         .setup(move |app| {
             // Seule l'origine du site peut demander la lecture ; ni la page de connexion ni Stripe.
@@ -73,9 +82,12 @@ pub fn run() {
                     false
                 })
                 .build()?;
+            if updates_on {
+                updates::check_in_background(app.handle().clone());
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("erreur au lancement de SysMaster");
 }
 
