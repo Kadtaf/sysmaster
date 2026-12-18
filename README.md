@@ -207,6 +207,7 @@ Le chart crée alors le namespace `sysmaster-labs` (Pod Security « baseline »)
 - **Assistant avec Claude** : `AI_LLM=claude`, `ANTHROPIC_API_KEY` (service payant, facturé à l'usage) et un vrai `AI_SERVICE_TOKEN` (`openssl rand -hex 32`), que le service IA exige alors. Sans eux, l'assistant donne des réponses factices, ce qui suffit pour tester l'interface.
 - **Suppression automatique du compte Keycloak** à l'effacement d'un compte : `KEYCLOAK_ADMIN_CLIENT_ID` et `KEYCLOAK_ADMIN_CLIENT_SECRET` (voir le [guide administrateur, §8](docs/08-guide-administrateur.md#8-rgpd)).
 - **Connexion Google, Microsoft ou GitHub** : voir [06 — Authentification](docs/06-authentification.md).
+- **Connexion par le compte d'un établissement (SSO)** : rien à fournir pour toute la plateforme. Établissement par établissement, une fois son domaine vérifié, son fournisseur d'identité (Microsoft Entra ID, Google Workspace, SAML) se déclare dans Keycloak puis sur `/admin/organisations` : voir le [guide administrateur](docs/08-guide-administrateur.md#domaines-vérifiés-et-sso-par-organisation).
 - **Production** : remplacez tous les secrets de développement (`NEXTAUTH_SECRET`, `AI_SERVICE_TOKEN`, mots de passe Keycloak et base…), voir [06, « Production : à changer impérativement »](docs/06-authentification.md#production--à-changer-impérativement).
 
 ## À essayer

@@ -51,6 +51,7 @@ export class JoseTokenVerifier extends TokenVerifier {
         displayName: name,
         locale: typeof payload.locale === 'string' ? payload.locale : null,
         roles: knownRoles(realmAccess?.roles),
+        identityProvider: typeof payload.identity_provider === 'string' && payload.identity_provider ? payload.identity_provider : null,
       };
     } catch (err) {
       if (err instanceof InvalidTokenError) throw err;

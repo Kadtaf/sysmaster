@@ -3,7 +3,7 @@ import { UserRepository } from './ports';
 import { UserProvisioner } from './user-provisioner';
 
 const claims: TokenClaims = {
-  subject: 'kc-1', email: 'a@x.fr', emailVerified: true, displayName: 'A', locale: 'fr', roles: ['learner'],
+  subject: 'kc-1', email: 'a@x.fr', emailVerified: true, displayName: 'A', locale: 'fr', roles: ['learner'], identityProvider: null,
 };
 
 function repo(deletionDueAt: Date | null = null) {

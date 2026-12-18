@@ -73,8 +73,8 @@ export default function PrivacyPage() {
           </li>
           <li><strong>Sécurité</strong> (journal d’audit, signaux d’intégrité des examens) : prévenir la fraude et les abus. Base légale : intérêt légitime.</li>
           <li>
-            <strong>Organisations</strong> (licence d’entreprise, d’école ou de centre de formation) : quand vous acceptez une invitation,
-            les gestionnaires et formateurs de l’organisation voient votre nom, votre adresse e-mail (gestionnaires seulement) et votre
+            <strong>Organisations</strong> (licence d’entreprise, d’école ou de centre de formation) : quand vous acceptez une invitation ou rejoignez
+            celle de votre établissement par votre adresse professionnelle, les gestionnaires et formateurs de l’organisation voient votre nom, votre adresse e-mail (gestionnaires seulement) et votre
             progression : niveau, XP, leçons, labs résolus, parcours et certifications valides. Ils ne voient jamais vos conversations
             avec l’assistant, vos diagnostics ni vos messages privés. Vous pouvez quitter l’organisation à tout moment. Base légale :
             exécution du contrat passé avec votre organisation et intérêt légitime de celle-ci à suivre la formation qu’elle finance.

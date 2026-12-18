@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+
 /**
  * Accès à l'API. Côté serveur on utilise l'URL interne (réseau Docker), côté navigateur l'URL publique.
  */
@@ -25,6 +27,12 @@ export async function apiGet<T>(path: string, accessToken?: string): Promise<T |
   }
   if (res.status === 404 || res.status === 401) return null;
   if (res.status === 402) throw new PaymentRequiredError(await res.json().catch(() => ({})));
+  if (res.status === 403) {
+    // L'organisation de l'adresse exige son SSO : la session ouverte autrement ne donne rien.
+    const body = (await res.json().catch(() => ({}))) as { code?: string };
+    if (body.code === 'sso_required') redirect('/connexion/sso-requis');
+    throw new Error(`API 403 sur ${path}`);
+  }
   if (!res.ok) throw new Error(`API ${res.status} sur ${path}`);
   return (await res.json()) as T;
 }

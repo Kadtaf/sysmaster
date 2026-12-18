@@ -2,7 +2,8 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger, 
 import { Reflector } from '@nestjs/core';
 import { InvalidTokenError, TokenVerifier } from '../application/ports';
 import { UserProvisioner } from '../application/user-provisioner';
-import { GlobalRole, hasAnyRole } from '../domain/identity';
+import { GlobalRole, hasAnyRole, ssoViolation } from '../domain/identity';
+import { SsoPolicies } from '../infrastructure/sso-policies';
 import { AUTH_MODE, REQUIRED_ROLES } from './auth.decorators';
 
 /** Garde globale : authentification (jeton Keycloak) puis autorisation (rôles). */
@@ -14,6 +15,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly verifier: TokenVerifier,
     private readonly provisioner: UserProvisioner,
+    private readonly sso: SsoPolicies,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -39,7 +41,20 @@ export class AuthGuard implements CanActivate {
       throw new ServiceUnavailableException('Service d\'identité indisponible');
     }
 
-    req.user = await this.provisioner.fromClaims(claims);
+    // SSO exigé par l'organisation du domaine de l'adresse : une session ouverte autrement (mot de
+    // passe, autre fournisseur) n'ouvre aucun droit. Sur une page publique, la personne reste anonyme.
+    const policy = await this.sso.forEmail(claims.email);
+    if (ssoViolation(policy, claims.identityProvider)) {
+      if ((mode === 'public' || mode === 'optional') && roles.length === 0) return true;
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'sso_required',
+        idpHint: policy!.idpAlias,
+        message: 'Votre organisation exige la connexion par son compte d’établissement. Déconnectez-vous, puis choisissez « Connexion entreprise ou école ».',
+      });
+    }
+
+    req.user = { ...(await this.provisioner.fromClaims(claims)), identityProvider: claims.identityProvider };
     if (!hasAnyRole(req.user, roles)) throw new ForbiddenException('Droits insuffisants');
     return true;
   }

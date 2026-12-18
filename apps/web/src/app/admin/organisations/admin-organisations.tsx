@@ -41,6 +41,38 @@ function EditRow({ org, onSave, pending }: { org: AdminOrganizationDto; onSave: 
 
 type SeatPlan = { code: string; name: string; priceCents: number | null };
 
+/** SSO de l'organisation : alias du fournisseur créé dans Keycloak, et obligation (docs/08 « SSO par organisation »). */
+function SsoRow({ org, onSave, pending }: {
+  org: AdminOrganizationDto; onSave: (patch: { ssoIdpAlias: string | null; ssoEnforced: boolean }) => void; pending: boolean;
+}) {
+  const [alias, setAlias] = useState(org.sso.idpAlias ?? '');
+  const [enforced, setEnforced] = useState(org.sso.enforced);
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const a = alias.trim();
+        if (enforced && a && !confirm('Connexion SSO obligatoire : les adresses des domaines vérifiés ne pourront plus se connecter autrement. Continuer ?')) return;
+        onSave({ ssoIdpAlias: a || null, ssoEnforced: a ? enforced : false });
+      }}
+    >
+      <label className="text-sm font-medium">
+        Fournisseur d’identité (alias Keycloak)
+        <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="ex. lycee-hugo-entra" pattern="[a-z0-9][a-z0-9_\-]{1,62}" className={field} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={enforced} onChange={(e) => setEnforced(e.target.checked)} disabled={!alias.trim()} />
+        SSO obligatoire
+      </label>
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>Enregistrer le SSO</Button>
+      <p className="w-full text-xs text-muted-foreground">
+        Domaines vérifiés : {org.domains.join(', ') || 'aucun (le gestionnaire les déclare sur la page de l’organisation)'}.
+      </p>
+    </form>
+  );
+}
+
 function SeatPrices({ plans, enabled, onSave, pending }: {
   plans: SeatPlan[]; enabled: boolean; onSave: (code: string, priceCents: number | null) => void; pending: boolean;
 }) {
@@ -170,6 +202,7 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
                 {' · '}propriétaire : {o.owners.join(', ') || 'invitation en attente'}
               </CardDescription>
               <EditRow org={o} pending={pending} onSave={(patch) => run(() => apiRequest('PATCH', `/admin/organizations/${o.id}`, token, patch))} />
+              <SsoRow org={o} pending={pending} onSave={(patch) => run(() => apiRequest('PATCH', `/admin/organizations/${o.id}`, token, patch))} />
             </Card>
           </li>
         ))}

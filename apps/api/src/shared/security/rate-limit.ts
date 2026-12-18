@@ -44,6 +44,10 @@ export const LIMITS = {
   organizationInvitation: { bucket: 'org-invitation', limit: 20, windowS: 600 },
   /** Envoyer des invitations (jusqu'à 200 adresses par appel) : limite l'envoi d'e-mails en masse. */
   organizationInvite: { bucket: 'org-invite', limit: 30, windowS: 3600 },
+  /** Déclarer ou vérifier un domaine : chaque vérification interroge le DNS. */
+  organizationDomain: { bucket: 'org-domain', limit: 30, windowS: 600 },
+  /** Chercher le SSO d'une adresse avant la connexion (public). */
+  ssoDiscover: { bucket: 'sso-discover', limit: 30, windowS: 600 },
   /** Commencer un test de positionnement : chaque test tire des questions de la banque des examens. */
   placement: { bucket: 'placement', limit: 10, windowS: 3600 },
   /** Enregistrer ou retirer un téléphone pour les notifications push. */
