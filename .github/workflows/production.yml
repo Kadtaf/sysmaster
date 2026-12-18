@@ -1,0 +1,181 @@
+name: Mise en production
+
+# Promotion manuelle d'une version déjà construite et testée par la CD (cd.yml) : ce sont les
+# mêmes images sha-<commit> qui partent en production, jamais une nouvelle construction.
+# Revenir en arrière = relancer ce workflow avec l'étiquette précédente (docs/08 §7, « Mise en production »).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Étiquette à mettre en production (sha-<12 caractères>, voir le résumé de la CD)"
+        required: true
+        type: string
+      allow_untested:
+        description: "Autoriser une version qui n'a pas été déployée en test (déconseillé : urgence, ou pas encore de cluster de test)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: production
+  cancel-in-progress: false   # ne jamais interrompre un déploiement en cours
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+
+env:
+  REGISTRY: ghcr.io/kadtaf
+
+jobs:
+  verify:
+    name: Vérifier la version
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Format de l'étiquette
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^sha-[0-9a-f]{12}$ ]] || { echo "::error::Étiquette « $TAG » invalide : attendu sha-<12 caractères hexadécimaux>."; exit 1; }
+      - name: Commit présent dans main
+        id: commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          short="${TAG#sha-}"
+          sha=$(git rev-parse --verify --quiet "${short}^{commit}") || { echo "::error::Aucun commit $short dans le dépôt."; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::Le commit $sha n'est pas dans main : seules les versions fusionnées partent en production."; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Version déployée et testée en environnement de test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          ALLOW_UNTESTED: ${{ inputs.allow_untested }}
+        run: |
+          # Une exécution réussie de la CD pour ce commit, dont le déploiement de test et le test
+          # de fumée ont réellement tourné (ils sont sautés tant qu'aucun cluster n'est configuré).
+          tested=false
+          for run in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cd.yml/runs?head_sha=${SHA}&status=success" --jq '.workflow_runs[].id'); do
+            ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/jobs" --jq '
+              [.jobs[] | select(.name == "Déploiement de test") | .steps[]
+                | select((.name | startswith("Helm upgrade")) or .name == "Test de fumée")
+                | .conclusion] | (length == 2 and all(. == "success"))')
+            if [ "$ok" = "true" ]; then tested=true; echo "Testée par la CD : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run}"; break; fi
+          done
+          if [ "$tested" != "true" ]; then
+            if [ "$ALLOW_UNTESTED" = "true" ]; then
+              echo "::warning::Version jamais déployée en test : mise en production forcée (allow_untested)."
+              echo "⚠️ Version **non testée** en environnement de test, mise en production forcée." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Aucune exécution réussie de la CD n'a déployé et testé ce commit en environnement de test. Attendez la CD, ou cochez « allow_untested » en connaissance de cause."
+              exit 1
+            fi
+          fi
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Images présentes dans le registre
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          for image in api web ai; do
+            docker manifest inspect "${REGISTRY}/sysmaster-${image}:${TAG}" >/dev/null \
+              || { echo "::error::Image ${REGISTRY}/sysmaster-${image}:${TAG} introuvable."; exit 1; }
+          done
+
+  deploy:
+    name: Déploiement de production
+    needs: verify
+    runs-on: ubuntu-latest
+    # Les relecteurs obligatoires de l'environnement GitHub « production » valident ici avant tout
+    # changement (Settings > Environments > production > Required reviewers).
+    environment:
+      name: production
+      url: https://${{ vars.PRODUCTION_HOST }}
+    steps:
+      # Le chart vient du même commit que les images : configuration et code vont ensemble.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+      - name: Réglages de production présents
+        env:
+          KUBE_CONFIG: ${{ secrets.PRODUCTION_KUBECONFIG }}
+          HOST: ${{ vars.PRODUCTION_HOST }}
+          ISSUER: ${{ vars.PRODUCTION_OIDC_ISSUER }}
+        run: |
+          missing=""
+          [ -n "$KUBE_CONFIG" ] || missing="$missing secret PRODUCTION_KUBECONFIG,"
+          [ -n "$HOST" ] || missing="$missing variable PRODUCTION_HOST,"
+          [ -n "$ISSUER" ] || missing="$missing variable PRODUCTION_OIDC_ISSUER,"
+          if [ -n "$missing" ]; then
+            echo "::error::Environnement GitHub « production » incomplet :${missing%,} (voir docs/08 §7, « Mise en production »)."
+            exit 1
+          fi
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Helm upgrade (migrations puis remplacement progressif ; annulation automatique si les pods ne sont pas prêts)
+        id: upgrade
+        env:
+          KUBE_CONFIG: ${{ secrets.PRODUCTION_KUBECONFIG }}
+          TAG: ${{ inputs.tag }}
+          HOST: ${{ vars.PRODUCTION_HOST }}
+          ISSUER: ${{ vars.PRODUCTION_OIDC_ISSUER }}
+        run: |
+          umask 077
+          printf '%s' "$KUBE_CONFIG" > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          # Révision en service avant ce déploiement : cible du retour arrière si le test de fumée échoue.
+          previous=$(helm history sysmaster -n sysmaster-production --max 20 -o json 2>/dev/null \
+            | jq -r '[.[] | select(.status == "deployed")] | last | .revision // empty' || true)
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+          helm upgrade --install sysmaster infra/helm/sysmaster \
+            --namespace sysmaster-production \
+            -f infra/helm/sysmaster/values-production.yaml \
+            --set image.tag="$TAG" \
+            --set ingress.host="$HOST" \
+            --set publicUrl="https://$HOST" \
+            --set oidc.issuer="$ISSUER" \
+            --atomic --wait --timeout 15m
+      - name: Test de fumée
+        id: smoke
+        run: infra/scripts/smoke-test.sh "${{ vars.PRODUCTION_HOST }}" "${{ inputs.tag }}"
+      - name: Retour à la version précédente (test de fumée en échec)
+        if: failure() && steps.upgrade.outcome == 'success' && steps.smoke.outcome == 'failure'
+        env:
+          PREVIOUS: ${{ steps.upgrade.outputs.previous }}
+        run: |
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          if [ -z "$PREVIOUS" ]; then
+            echo "::error::Premier déploiement : aucune version précédente vers laquelle revenir. Corrigez puis relancez."
+            exit 1
+          fi
+          # Le schéma de la base n'est pas annulé : chaque migration reste compatible avec la version
+          # précédente du code (docs/08 « Revenir en arrière »).
+          helm rollback sysmaster "$PREVIOUS" -n sysmaster-production --wait --timeout 10m
+          echo "::error::Test de fumée en échec : retour à la révision Helm ${PREVIOUS}."
+      - name: Résumé
+        if: always()
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          HOST: ${{ vars.PRODUCTION_HOST }}
+        run: |
+          {
+            echo "### Mise en production ${TAG}"
+            echo ""
+            echo "- Commit : \`${SHA}\`"
+            echo "- Hôte : https://${HOST}"
+            echo "- Déploiement : ${{ steps.upgrade.outcome }} ; test de fumée : ${{ steps.smoke.outcome }}"
+            echo ""
+            echo "Revenir en arrière : relancer « Mise en production » avec l'étiquette précédente."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/kubeconfig"

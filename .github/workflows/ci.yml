@@ -145,7 +145,7 @@ jobs:
       - name: Lint et validation des manifestes rendus
         run: |
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
-          for values in values.yaml values-staging.yaml; do
+          for values in values.yaml values-staging.yaml values-production.yaml; do
             helm lint infra/helm/sysmaster -f infra/helm/sysmaster/$values
             helm template ci infra/helm/sysmaster -f infra/helm/sysmaster/$values --set image.tag=ci \
               | ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.30.0

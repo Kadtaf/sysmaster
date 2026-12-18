@@ -321,7 +321,7 @@ UPDATE platform.outbox_events
 | `401` sur toutes les routes protégées | `OIDC_ISSUER` ne correspond pas à l'émetteur des jetons (souvent `localhost` d'un côté et le nom du conteneur de l'autre) | Voir [06](06-authentification.md) : émetteur public et émetteur interne |
 | La soumission d'une fiche renvoie `422` | La fiche ne respecte pas encore la règle P-1 | La réponse liste les manques, et l'éditeur les affiche aussi |
 
-## 7. Déploiement de test (Kubernetes)
+## 7. Déploiement de test et de production (Kubernetes)
 
 **Pourquoi** : vérifier chaque version de `main` dans des conditions proches de la production avant de la proposer aux utilisateurs. **Comment** : la CD (`.github/workflows/cd.yml`) construit les images `ghcr.io/kadtaf/sysmaster-api` et `sysmaster-web`, étiquetées `sha-<commit>`, puis installe le chart `infra/helm/sysmaster`.
 
@@ -422,6 +422,35 @@ Le type de machine d'un lab publié ne change plus. Testez aussi qu'un raccourci
 
 **Traces OpenTelemetry** (facultatives) : renseignez `tracing.otlpEndpoint` dans les valeurs Helm avec l'adresse OTLP/HTTP d'un collecteur déjà installé dans le cluster (Grafana Alloy, OpenTelemetry Collector, Tempo ou Jaeger, port 4318 en général). L'API et le service IA y envoient alors leurs traces, reliées entre elles : une question à l'assistant montre la requête du navigateur, les lectures en base, l'appel au service IA, la recherche de fiches et l'appel au modèle avec ses jetons. `tracing.sampleRatio` (0,1 par défaut) fixe la part des requêtes tracées ; montez-le à `"1"` le temps d'un diagnostic. Les sondes de santé et `/metrics` ne sont jamais tracés. En local, `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` suffit (voir `.env.example`). Sans cette variable, rien n'est chargé ni envoyé. Ce que les traces contiennent, et surtout ce qu'elles ne contiennent pas (texte des questions, paramètres d'URL), est décrit dans [04 §10](04-specifications-techniques.md) ; un collecteur hors de l'Union européenne serait un transfert de données à déclarer.
 
+### Mise en production
+
+**Pourquoi** : ouvrir la plateforme sans jamais reconstruire ce qui part en production. La production reçoit **exactement les images testées** en environnement de test, et une personne valide chaque mise en production. **Comment** : le workflow « Mise en production » (`.github/workflows/production.yml`), lancé à la main depuis l'onglet *Actions* de GitHub avec l'étiquette `sha-<commit>` d'une version de `main`. Le résumé de chaque exécution de la CD affiche cette étiquette.
+
+Ce que fait le workflow, dans l'ordre :
+
+1. **Vérifier la version** : l'étiquette est bien formée ; le commit est dans `main` ; une exécution réussie de la CD a réellement déployé ce commit en test et passé le test de fumée (un déploiement sauté faute de cluster ne compte pas) ; les images existent dans GHCR. La case `allow_untested` lève la seule condition du test, pour une urgence ou tant qu'aucun cluster de test n'existe : le résumé le signale ;
+2. **attendre la validation** des relecteurs de l'environnement GitHub « production » ;
+3. **déployer** avec le chart du même commit et `values-production.yaml` : migrations d'abord (hook `pre-upgrade`), puis remplacement des pods un par un. Chaque nouveau pod doit rester prêt 20 s (`rollout.minReadySeconds`) avant que le suivant ne soit remplacé, et l'ancienne version sert tant que la nouvelle n'est pas prête. Si l'ensemble n'est pas prêt en 15 minutes, Helm revient seul à la version précédente (`--atomic`) ;
+4. **tester** avec `infra/scripts/smoke-test.sh` (version annoncée par l'API, site, fiches, page d'accueil). En cas d'échec, le workflow revient à la révision Helm qui était en service, puis échoue.
+
+Deux mises en production ne tournent jamais en même temps (la seconde attend la première).
+
+**Ce qu'il faut fournir une fois** (mêmes prérequis que le test : cluster avec ingress NGINX et cert-manager, Postgres 16 et Keycloak sauvegardés hors du chart) :
+
+| Élément | Où | Contenu |
+|---|---|---|
+| Environnement GitHub « production » | *Settings > Environments* | **Required reviewers** : vous (et toute personne habilitée) ; *Deployment branches* : `main` seulement |
+| Secret `PRODUCTION_KUBECONFIG` | environnement « production » | kubeconfig d'un compte limité au namespace `sysmaster-production` |
+| Variables `PRODUCTION_HOST`, `PRODUCTION_OIDC_ISSUER` | même environnement | ex. `sysmaster.fr`, `https://auth.sysmaster.fr/realms/sysmaster` |
+| Namespace et secret `sysmaster-secrets` | `kubectl` | comme en test (voir plus haut), plus `ANTHROPIC_API_KEY` (`ai.llm: claude` en production), `CERT_SIGNING_KEY`, et les réglages du README « Réglages à fournir » (Stripe, SMTP, contacts) quand vous les ouvrez |
+| Prometheus Operator | cluster | `values-production.yaml` active `ServiceMonitor` et `PrometheusRule` ; sans ces CRD, passez-les à `false` |
+
+Le workflow refuse de démarrer si le secret ou l'une des variables manque, et le dit. Créez le namespace et le secret avant la première exécution, sur le modèle du test (`kubectl create namespace sysmaster-production`, puis `create secret generic sysmaster-secrets -n sysmaster-production …`). Utilisez une **autre base et d'autres secrets** que le test : jamais les mêmes valeurs dans les deux environnements. `values-production.yaml` n'installe jamais les données de démonstration (`migrations.seed: false`).
+
+**Revenir en arrière** : relancez « Mise en production » avec l'étiquette précédente, lisible dans le résumé de la dernière exécution réussie ou par `helm -n sysmaster-production history sysmaster`. La version précédente a déjà été testée ; cochez `allow_untested` seulement si elle date d'avant le cluster de test. Comme en test, le schéma de la base ne revient pas : c'est la règle des migrations compatibles avec la version précédente (ci-dessus) qui rend ce retour sûr. En urgence, sans GitHub : `helm -n sysmaster-production rollback sysmaster`.
+
+**Surveiller** : les mêmes alertes qu'en test, en remplaçant `sysmaster-staging` par `sysmaster-production` dans les commandes. Les traces portent `deployment.environment.name=production`.
+
 ## 8. RGPD
 
 - **Export** : chaque personne télécharge ses données depuis *Mon compte* (`GET /api/v1/me/privacy/export`, JSON). L'export ne contient que ses propres données, jamais le nom ni les messages d'autres membres.
@@ -439,4 +468,3 @@ Ces sujets sont prévus dans la [feuille de route](05-feuille-de-route.md) :
 
 - invitation par domaine et SSO par organisation ;
 - application mobile : binaires signés et publication sur les stores (comptes Apple et Google à fournir, voir le README) ;
-- production (promotion manuelle des images testées, déploiement progressif).

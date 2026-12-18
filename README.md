@@ -202,6 +202,17 @@ Le chart crée alors le namespace `sysmaster-labs` (Pod Security « baseline »)
 
 **Vérifier** : connectez-vous, ouvrez `/labs/linux-secret-lisible-machine-reelle`, démarrez. La machine est prête en quelques secondes ; `ls -l /srv/app/.env` montre le fichier lisible par tous. Corrigez (`chown root:appweb /srv/app/.env && chmod 640 /srv/app/.env`), puis « Vérifier » : le lab est réussi et la machine détruite (`kubectl -n sysmaster-labs get pods` ne la montre plus).
 
+### 8. Mise en production
+
+La production reçoit exactement les images déjà testées en environnement de test, sur votre validation. Rien à acheter : un cluster Kubernetes (comme pour le test), une base Postgres et un Keycloak **distincts de ceux du test**.
+
+1. **Environnement GitHub « production »** (*Settings → Environments → New environment*) : ajoutez-vous dans **Required reviewers** et limitez *Deployment branches* à `main`.
+2. **Dans cet environnement** : le secret `PRODUCTION_KUBECONFIG` (compte limité au namespace `sysmaster-production`) et les variables `PRODUCTION_HOST` (ex. `sysmaster.fr`) et `PRODUCTION_OIDC_ISSUER` (ex. `https://auth.sysmaster.fr/realms/sysmaster`).
+3. **Dans le cluster** : le namespace `sysmaster-production` et son secret `sysmaster-secrets`, avec des valeurs neuves (jamais celles du test), la clé Anthropic et `CERT_SIGNING_KEY`. Commandes dans le [guide administrateur](docs/08-guide-administrateur.md#mise-en-production).
+4. **Mettre en production** : *Actions → Mise en production → Run workflow*, avec l'étiquette `sha-…` affichée dans le résumé de la CD. Le workflow vérifie que cette version est dans `main` et a passé le test, attend votre validation, déploie pod par pod, puis lance le test de fumée ; en cas d'échec il revient seul à la version précédente.
+
+**Revenir en arrière** : relancez le même workflow avec l'étiquette précédente.
+
 ### Autres réglages facultatifs
 
 - **Assistant avec Claude** : `AI_LLM=claude`, `ANTHROPIC_API_KEY` (service payant, facturé à l'usage) et un vrai `AI_SERVICE_TOKEN` (`openssl rand -hex 32`), que le service IA exige alors. Sans eux, l'assistant donne des réponses factices, ce qui suffit pour tester l'interface.

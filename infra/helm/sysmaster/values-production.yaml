@@ -1,0 +1,30 @@
+# Production. L'hôte et l'émetteur OIDC sont passés par le workflow « Mise en production »
+# (--set) depuis les variables de l'environnement GitHub « production ». Les images sont celles
+# déjà construites et testées par la CD : seule l'étiquette sha-<commit> change.
+api:
+  replicas: 3
+  resources:
+    requests: { cpu: 250m, memory: 384Mi }
+    limits: { memory: 768Mi }
+web:
+  replicas: 2
+ai:
+  replicas: 2
+  llm: claude   # ANTHROPIC_API_KEY dans le secret sysmaster-secrets
+migrations:
+  seed: false   # jamais de données de démonstration en production
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+rollout:
+  # Chaque nouveau pod doit tenir 20 s avant le remplacement du suivant.
+  minReadySeconds: 20
+  progressDeadlineSeconds: 600
+tracing:
+  environment: production
+monitoring:
+  # Exigent les CRD du Prometheus Operator ; passer à false si le cluster n'en a pas.
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true
