@@ -1,8 +1,8 @@
 name: CD
 
 # Chaque commit sur main produit des images versionnées par SHA, puis les déploie sur
-# l'environnement de test si un cluster est configuré. La production (plus tard) sera une
-# promotion manuelle de ces mêmes images : ce qui est testé est exactement ce qui part.
+# l'environnement de test si un cluster est configuré. La production est une promotion manuelle
+# de ces mêmes images (production.yml) : ce qui est testé est exactement ce qui part.
 on:
   push:
     branches: [main]
@@ -81,6 +81,8 @@ jobs:
           tags: ${{ env.REGISTRY }}/sysmaster-lab-linux:${{ steps.meta.outputs.tag }},${{ env.REGISTRY }}/sysmaster-lab-linux:main
           cache-from: type=gha,scope=lab-linux
           cache-to: type=gha,scope=lab-linux,mode=max
+      - name: Résumé
+        run: echo "Images publiées avec l'étiquette \`${{ steps.meta.outputs.tag }}\` (à reprendre dans « Mise en production »)." >> "$GITHUB_STEP_SUMMARY"
 
   staging:
     name: Déploiement de test
@@ -124,12 +126,4 @@ jobs:
             --atomic --wait --timeout 10m
       - name: Test de fumée
         if: steps.ready.outputs.go == 'true'
-        run: |
-          for i in $(seq 1 20); do
-            body=$(curl -sf "https://${{ vars.STAGING_HOST }}/api/v1/health") && break
-            sleep 5
-          done
-          echo "$body"
-          echo "$body" | grep -q '"version":"${{ needs.images.outputs.tag }}"'
-          curl -sf "https://${{ vars.STAGING_HOST }}/healthz" >/dev/null
-          curl -sf "https://${{ vars.STAGING_HOST }}/api/v1/kb/commands" >/dev/null
+        run: infra/scripts/smoke-test.sh "${{ vars.STAGING_HOST }}" "${{ needs.images.outputs.tag }}"

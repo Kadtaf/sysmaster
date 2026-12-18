@@ -150,6 +150,13 @@ podDisruptionBudget:
   enabled: true
   minAvailable: 1
 
+# Remplacement progressif des pods (maxUnavailable 0, maxSurge 1 dans les Deployments) :
+# un nouveau pod doit rester prêt minReadySeconds avant que le suivant ne soit remplacé, ce qui
+# laisse le temps à un plantage au démarrage de se montrer avant que l'ancienne version ne parte.
+rollout:
+  minReadySeconds: 0
+  progressDeadlineSeconds: 600
+
 monitoring:
   # Nécessitent les CRD du Prometheus Operator (kube-prometheus-stack).
   serviceMonitor:

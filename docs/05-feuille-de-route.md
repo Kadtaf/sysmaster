@@ -50,7 +50,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 - ✅ Tableau de bord apprenant (niveau, série, badges, compétences, points forts et faibles, recommandations). ✅ Tableau de bord d'organisation (livré avec les licences, Phase 5).
 - ✅ Décisions documentées (ADR-012 à 014) : recherche PostgreSQL rendue insensible aux accents (OpenSearch reporté à des seuils mesurables), NATS avec le service IA en Phase 3, pas de BFF GraphQL avant l'application mobile.
 - Maquettes UX/UI complètes (Figma) et design system documenté.
-- ✅ CD vers l'environnement de test (images GHCR versionnées par commit, chart Helm, migrations avant déploiement, annulation automatique, test de fumée) ; observabilité de base (journaux JSON, identifiant de requête, métriques Prometheus, alertes). Traces OpenTelemetry de bout en bout, API et service IA (désactivées sans collecteur, données personnelles masquées). ⏳ Cluster de test à fournir (voir docs/08 §7).
+- ✅ CD vers l'environnement de test (images GHCR versionnées par commit, chart Helm, migrations avant déploiement, annulation automatique, test de fumée) ; observabilité de base (journaux JSON, identifiant de requête, métriques Prometheus, alertes). Traces OpenTelemetry de bout en bout, API et service IA (désactivées sans collecteur, données personnelles masquées). ✅ Mise en production (18 décembre 2026) : promotion manuelle, validée par une personne, des images déjà testées (commit dans `main`, déploiement de test et test de fumée réussis), remplacement pod par pod, test de fumée et retour automatique à la version précédente en cas d'échec. ⏳ Clusters de test et de production à fournir (voir docs/08 §7).
 - 🟡 **Contenu** : parcours « Administrateur Linux » (ligne de commande, systemd, réseau, stockage) et « Technicien informatique » (fondamentaux, réseau, disques et démarrage) complets, soit 24 leçons ; 150 fiches commandes, objectif atteint (Linux, Windows, Docker, Kubernetes, PostgreSQL), avec filtre par plateforme sur le site et l’application. Le contenu initial est rédigé dans `db/content/` (seed généré), puis il évolue dans le back-office avec relecture.
 - ✅ Guides utilisateur et administrateur v1.
 
@@ -89,7 +89,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 
 - Multi-région, résidence des données UE, CDN, tests de charge (objectif 50 000 simultanés), Citus si nécessaire.
 - Internationalisation (en, es, de, ar avec RTL, pt), contenu traduit et relu.
-- Terraform pour toute l'infrastructure, scripts de déploiement production, plan de reprise d'activité.
+- Terraform pour toute l'infrastructure, plan de reprise d'activité (le déploiement en production est livré, Phase 2).
 - Conformité : ✅ RGPD (export, effacement après 7 jours de grâce avec résiliation des abonnements, durées de conservation appliquées, pièces comptables gardées dix ans, politique de confidentialité) ; ✅ accessibilité WCAG 2.2 AA vérifiée automatiquement à chaque CI (axe en thèmes clair et sombre, parcours clavier, [04 §7](04-specifications-techniques.md#accessibilité-wcag-22-aa)), relecture au lecteur d'écran à faire avant l'ouverture ; audit de sécurité externe, SOC 2 si clientèle entreprise.
 
 ## Risques principaux

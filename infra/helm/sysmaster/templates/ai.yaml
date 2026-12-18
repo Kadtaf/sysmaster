@@ -10,6 +10,8 @@ metadata:
 spec:
   replicas: {{ .Values.ai.replicas }}
   revisionHistoryLimit: 5
+  minReadySeconds: {{ .Values.rollout.minReadySeconds }}
+  progressDeadlineSeconds: {{ .Values.rollout.progressDeadlineSeconds }}
   selector:
     matchLabels:
       {{- include "sysmaster.selector" (dict "root" . "component" "ai") | nindent 6 }}
