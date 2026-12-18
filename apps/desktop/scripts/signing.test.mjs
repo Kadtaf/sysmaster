@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { planSigning, TIMESTAMP_URL } from './signing.mjs';
+import { mergeConfig, planSigning, TIMESTAMP_URL } from './signing.mjs';
 
 const apple = { APPLE_CERTIFICATE: 'MIIK…', APPLE_CERTIFICATE_PASSWORD: 'p', APPLE_SIGNING_IDENTITY: 'Developer ID Application: SysMaster (ABCDE12345)' };
 const appleId = { APPLE_ID: 'dev@example.org', APPLE_PASSWORD: 'abcd-efgh-ijkl-mnop', APPLE_TEAM_ID: 'ABCDE12345' };
@@ -23,7 +23,8 @@ test('rien de configuré : paquets non signés, aucune variable Apple exportée'
     const p = planSigning({ APPLE_CERTIFICATE: '', AZURE_CLIENT_ID: '' }, os);
     assert.deepEqual(p.errors, []);
     assert.equal(p.signed, false);
-    assert.deepEqual(Object.keys(p.exports).sort(), ['SYSMASTER_NOTARIZED', 'SYSMASTER_SIGNED']);
+    assert.deepEqual(Object.keys(p.exports).sort(), ['SYSMASTER_NOTARIZED', 'SYSMASTER_SIGNED', 'SYSMASTER_UPDATES']);
+    assert.equal(p.exports.SYSMASTER_UPDATES, 'false');
     assert.equal(p.config, null);
   }
 });
@@ -109,4 +110,39 @@ test('configuration fautive : le script échoue (le paquet n’est pas construit
   assert.throws(() => execFileSync(process.execPath, [fileURLToPath(new URL('./signing.mjs', import.meta.url)), 'windows'], {
     env: { PATH: process.env.PATH, ...pfx }, stdio: 'pipe',
   }));
+});
+
+const updater = {
+  TAURI_SIGNING_PRIVATE_KEY: 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5Cg==',
+  SYSMASTER_UPDATE_PUBKEY: 'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFCQ0RFRgpSV1RBQkNE',
+  SYSMASTER_UPDATE_URL: 'https://github.com/Kadtaf/sysmaster/releases/latest/download/latest.json',
+};
+
+test('mises à jour : configuration complète, signature des paquets et vérification de la version', () => {
+  for (const os of ['macos', 'windows', 'linux']) {
+    const p = planSigning(updater, os);
+    assert.deepEqual(p.errors, []);
+    assert.equal(p.updates, true);
+    assert.equal(p.exports.SYSMASTER_UPDATES, 'true');
+    assert.equal(p.exports.TAURI_SIGNING_PRIVATE_KEY, updater.TAURI_SIGNING_PRIVATE_KEY);
+    assert.equal(p.config.bundle.createUpdaterArtifacts, true);
+    assert.deepEqual(p.config.plugins.updater.endpoints, [updater.SYSMASTER_UPDATE_URL]);
+    assert.equal(p.config.plugins.updater.requireSignedVersion, true);
+  }
+  assert.equal(planSigning(updater, 'windows').config.plugins.updater.windows.installMode, 'passive');
+});
+
+test('mises à jour : configuration partielle ou invalide refusée', () => {
+  const partial = planSigning({ TAURI_SIGNING_PRIVATE_KEY: 'x' }, 'linux');
+  assert.match(partial.errors.join(), /Mises à jour automatiques : il manque SYSMASTER_UPDATE_PUBKEY, SYSMASTER_UPDATE_URL/);
+  assert.match(planSigning({ ...updater, SYSMASTER_UPDATE_URL: 'http://exemple.fr/latest.json' }, 'linux').errors.join(), /https/);
+  assert.match(planSigning({ ...updater, SYSMASTER_UPDATE_PUBKEY: 'pas une clé' }, 'linux').errors.join(), /clé publique/);
+});
+
+test('mises à jour et signature Windows : les deux compléments de configuration sont gardés', () => {
+  const p = planSigning({ ...azure, ...updater }, 'windows');
+  assert.deepEqual(p.errors, []);
+  assert.match(p.config.bundle.windows.signCommand, /trusted-signing-cli/);
+  assert.equal(p.config.bundle.createUpdaterArtifacts, true);
+  assert.deepEqual(mergeConfig({ a: { b: 1, c: [1] } }, { a: { c: [2], d: 3 } }), { a: { b: 1, c: [2], d: 3 } });
 });

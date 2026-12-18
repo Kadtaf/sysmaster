@@ -20,6 +20,21 @@ const APPLE_ID = ['APPLE_ID', 'APPLE_PASSWORD', 'APPLE_TEAM_ID'];
 const APPLE_API = ['APPLE_API_ISSUER', 'APPLE_API_KEY', 'APPLE_API_PRIVATE_KEY'];
 const AZURE = ['AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID', 'TRUSTED_SIGNING_ENDPOINT', 'TRUSTED_SIGNING_ACCOUNT', 'TRUSTED_SIGNING_PROFILE'];
 const PFX = ['WINDOWS_CERTIFICATE', 'WINDOWS_CERTIFICATE_PASSWORD'];
+// Mises à jour automatiques : clé de signature minisign (secret), clé publique et manifeste (variables).
+const UPDATER = ['TAURI_SIGNING_PRIVATE_KEY', 'SYSMASTER_UPDATE_PUBKEY', 'SYSMASTER_UPDATE_URL'];
+// Clé publique telle que l'affiche `tauri signer generate` (base64 d'un fichier minisign).
+const PUBKEY = /^[A-Za-z0-9+/]{40,}={0,2}$/;
+
+/** Fusion profonde de compléments de configuration Tauri (objets seulement ; un tableau remplace). */
+export function mergeConfig(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? mergeConfig(out[k], v) : v;
+  }
+  return out;
+}
 
 /** Horodatage RFC 3161 : la signature reste valide après l'expiration du certificat. */
 export const TIMESTAMP_URL = 'http://timestamp.digicert.com';
@@ -43,7 +58,7 @@ function group(env, keys, label, errors) {
 
 /**
  * Décide la signature pour un système. Fonction pure (testée) : ne lit ni n'écrit rien.
- * @returns {{ signed: boolean, notarized: boolean, exports: Record<string,string>, files: Record<string,string>, config: object|null, summary: string[], errors: string[] }}
+ * @returns {{ signed: boolean, notarized: boolean, updates: boolean, exports: Record<string,string>, files: Record<string,string>, config: object|null, summary: string[], errors: string[] }}
  */
 export function planSigning(env, platform) {
   const errors = [];
@@ -124,9 +139,39 @@ export function planSigning(env, platform) {
     errors.push(`Système inconnu : ${platform} (macos, windows ou linux).`);
   }
 
+  // Mises à jour automatiques : indépendantes de la signature du système, mêmes règles partout.
+  let updates = false;
+  if (['macos', 'windows', 'linux'].includes(platform) && group(env, UPDATER, 'Mises à jour automatiques', errors)) {
+    const url = env.SYSMASTER_UPDATE_URL.trim();
+    const pubkey = env.SYSMASTER_UPDATE_PUBKEY.trim();
+    if (!/^https:\/\/[^\s]+$/.test(url)) errors.push('SYSMASTER_UPDATE_URL : adresse https:// du fichier latest.json attendue.');
+    else if (!PUBKEY.test(pubkey)) errors.push('SYSMASTER_UPDATE_PUBKEY : collez la clé publique affichée par « tauri signer generate » (une ligne base64).');
+    else {
+      updates = true;
+      exports.TAURI_SIGNING_PRIVATE_KEY = env.TAURI_SIGNING_PRIVATE_KEY;
+      if (filled(env, 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD')) exports.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
+      config = mergeConfig(config, {
+        bundle: { createUpdaterArtifacts: true },
+        plugins: { updater: {
+          pubkey,
+          endpoints: [url],
+          // Refuse un manifeste qui annonce une version avec le paquet signé d'une autre (retour forcé en arrière).
+          requireSignedVersion: true,
+          ...(platform === 'windows' ? { windows: { installMode: 'passive' } } : {}),
+        } },
+      });
+      summary.push(platform === 'linux'
+        ? 'Mises à jour automatiques : activées pour l’AppImage (le paquet .deb se met à jour par le gestionnaire de paquets).'
+        : 'Mises à jour automatiques : activées, paquets signés pour la mise à jour.');
+    }
+  } else if (['macos', 'windows', 'linux'].includes(platform)) {
+    summary.push('Mises à jour automatiques : désactivées (README « Réglages à fournir », réglage 6).');
+  }
+
   exports.SYSMASTER_SIGNED = String(signed);
   exports.SYSMASTER_NOTARIZED = String(notarized);
-  return { signed, notarized, exports, files, config, summary, errors };
+  exports.SYSMASTER_UPDATES = String(updates);
+  return { signed, notarized, updates, exports, files, config, summary, errors };
 }
 
 /** Écrit une variable pour les étapes suivantes (forme à délimiteur : supporte les retours à la ligne). */
