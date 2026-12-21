@@ -22,7 +22,7 @@ const newSkills = [...sql.matchAll(/^\s+\('([a-z]+\.[a-z]+)', '/gm)].map((m) => 
 describe('Contenu du seed 006', () => {
   it('contient les fiches et les cours attendus', () => {
     expect(commands.length).toBeGreaterThanOrEqual(20);
-    expect(courses.length).toBe(5);
+    expect(courses.length).toBe(12);
     expect(new Set(commands.map((c) => c.slug)).size).toBe(commands.length);
   });
 

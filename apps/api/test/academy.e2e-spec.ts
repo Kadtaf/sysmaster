@@ -91,11 +91,12 @@ describeDb('Académie (e2e)', () => {
     const token = await tokenFor();
     await http().post(`/api/v1/learning/lessons/${L.systemctl}/complete`).auth(token, { type: 'bearer' }).expect(200);
     const res = await http().post('/api/v1/learning/paths/ingenieur-devops/enroll').auth(token, { type: 'bearer' }).expect(200);
-    // Parcours DevOps = cours systemd (3 leçons) + Docker (2 leçons) : 1 / 5.
-    expect(res.body.progressPct).toBe(20);
+    // Parcours DevOps = systemd (3 leçons) + Docker essentiels (2) + Docker en production (5)
+    // + Kubernetes (5) : 1 / 15.
+    expect(res.body.progressPct).toBe(6.67);
     const path = await http().get('/api/v1/learning/paths/ingenieur-devops').auth(token, { type: 'bearer' }).expect(200);
-    expect(path.body.courses.map((c: { completedCount: number }) => c.completedCount)).toEqual([1, 0]);
-    expect(path.body.enrollment.progressPct).toBe(20);
+    expect(path.body.courses.map((c: { completedCount: number }) => c.completedCount)).toEqual([1, 0, 0, 0]);
+    expect(path.body.enrollment.progressPct).toBe(6.67);
   });
 
   it('404 sur un parcours, un cours ou une leçon inconnus', async () => {
