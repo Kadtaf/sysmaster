@@ -1,0 +1,148 @@
+// Banque réseau, deuxième lot (net-25 et suivantes), niveaux avancé et expert :
+// elles nourrissent surtout l’examen SYSMASTER-EXPERT. Même format que ./network.mjs.
+export default [
+  {
+    key: 'net-25', difficulty: 'advanced', type: 'single',
+    prompt: 'Un tunnel VPN IPsec monte bien, mais seules certaines connexions HTTPS se figent, alors que le ping passe. Quelle cause est la plus probable ?',
+    choices: [
+      'Le certificat du site distant a expiré',
+      'Une MTU trop grande et des messages ICMP « fragmentation nécessaire » filtrés',
+      'Le serveur DNS interne ne répond plus aux requêtes venues du tunnel IPsec',
+      'Le tunnel utilise un chiffrement trop faible',
+    ],
+    answer: ['b'],
+    explanation: 'L’en-tête IPsec réduit la taille utile : les petits paquets (ping, début de poignée de main) passent, les gros sont perdus si l’ICMP de découverte de MTU est filtré. On réduit la MTU ou on ajuste le MSS TCP (clamping). Un certificat expiré ou un DNS en panne échoueraient dès le début, et la force du chiffrement ne fige pas une connexion.',
+  },
+  {
+    key: 'net-26', difficulty: 'advanced', type: 'single',
+    prompt: 'Deux routeurs OSPF reliés directement restent bloqués à l’état `EXSTART`/`EXCHANGE`. Que vérifier en premier ?',
+    choices: [
+      'La MTU des deux interfaces, qui doit être identique',
+      'Le nom d’hôte des deux routeurs',
+      'Le nombre de routes statiques configurées sur chacun',
+      'La version du système des deux routeurs, qui doit être strictement la même',
+    ],
+    answer: ['a'],
+    explanation: 'Une MTU différente fait rejeter les paquets de description de base de données : les voisins se voient mais restent bloqués en EXSTART ou EXCHANGE. Les noms d’hôte et les routes statiques ne jouent pas dans l’adjacence, et OSPF n’exige pas des versions logicielles identiques.',
+  },
+  {
+    key: 'net-27', difficulty: 'expert', type: 'single',
+    prompt: 'Un lien entre deux commutateurs a été ajouté pour la redondance, et le réseau s’effondre aussitôt dans une tempête de diffusion. Quel mécanisme manquait ?',
+    choices: [
+      'Le protocole Spanning Tree (STP/RSTP), qui bloque un des chemins',
+      'Le NAT sur les deux commutateurs',
+      'Un serveur DHCP de secours',
+      'Un second VLAN d’administration dédié aux commutateurs et isolé du reste du réseau',
+    ],
+    answer: ['a'],
+    explanation: 'Une boucle de niveau 2 fait circuler sans fin les trames de diffusion, qui n’ont pas de durée de vie. Spanning Tree détecte la boucle et bloque un port, qui reprend le relais si l’autre lien tombe. Le NAT, le DHCP et un VLAN d’administration ne suppriment pas la boucle.',
+  },
+  {
+    key: 'net-28', difficulty: 'advanced', type: 'single',
+    prompt: 'Un site publie un enregistrement CAA `0 issue "letsencrypt.org"`. Quel est l’effet ?',
+    choices: [
+      'Les navigateurs refusent les certificats d’une autre autorité',
+      'Seule cette autorité doit délivrer des certificats pour le domaine',
+      'Le domaine n’accepte plus que les connexions HTTPS, et toutes ses connexions HTTP sont refusées',
+      'Le certificat est renouvelé automatiquement par le DNS',
+    ],
+    answer: ['b'],
+    explanation: 'CAA s’adresse aux autorités de certification : elles doivent le vérifier avant d’émettre et refuser si elles ne sont pas autorisées. Les navigateurs ne le contrôlent pas, l’obligation de HTTPS relève de HSTS, et le DNS ne renouvelle aucun certificat.',
+  },
+  {
+    key: 'net-29', difficulty: 'advanced', type: 'single',
+    prompt: 'Des messages envoyés depuis votre domaine arrivent en spam chez plusieurs destinataires. Quelle combinaison d’enregistrements DNS traite le problème d’authentification ?',
+    choices: [
+      'Un enregistrement MX supplémentaire, avec une priorité plus basse que le principal',
+      'SPF, DKIM et une politique DMARC alignée',
+      'Un enregistrement PTR sur le serveur web',
+      'Un TTL plus court sur tous les enregistrements de la zone',
+    ],
+    answer: ['b'],
+    explanation: 'SPF liste les serveurs autorisés à envoyer, DKIM signe les messages, et DMARC demande que l’un des deux soit aligné sur le domaine visible, avec une politique en cas d’échec. Le MX sert à la réception, le PTR du serveur web ne concerne pas l’envoi de courrier, et le TTL ne change que la durée du cache.',
+  },
+  {
+    key: 'net-30', difficulty: 'expert', type: 'single',
+    prompt: 'Un pare-feu à états laisse passer les SYN d’un client vers un serveur, mais les réponses repassent par un autre pare-feu à cause d’un routage asymétrique. Que se passe-t-il ?',
+    choices: [
+      'Rien : chaque pare-feu applique ses propres règles indépendamment, sans conséquence',
+      'Le second pare-feu ne connaît pas la session et rejette la réponse',
+      'Les paquets sont automatiquement renvoyés vers le premier pare-feu',
+      'La connexion passe, mais sans chiffrement',
+    ],
+    answer: ['b'],
+    explanation: 'Un pare-feu à états n’accepte une réponse que s’il a vu l’ouverture de la session. Avec un routage asymétrique, le second voit un SYN-ACK sans SYN et le rejette. On corrige le routage ou on synchronise les états entre pare-feu. Aucun mécanisme ne renvoie le paquet au premier, et le chiffrement n’a rien à voir.',
+  },
+  {
+    key: 'net-31', difficulty: 'advanced', type: 'single',
+    prompt: 'Pourquoi une session BGP avec un fournisseur reste-t-elle en état `Active` sans jamais atteindre `Established` ?',
+    choices: [
+      'Le préfixe annoncé est trop petit',
+      'La table de routage du routeur est pleine',
+      'Le TCP 179 n’aboutit pas : adresse ou AS du voisin erronés, ou filtrage',
+      'Le fournisseur n’accepte que des sessions BGP établies la nuit, en dehors des heures ouvrées',
+    ],
+    answer: ['c'],
+    explanation: 'L’état Active signifie que le routeur tente d’ouvrir la connexion TCP sur le port 179 sans y parvenir : mauvaise adresse de voisin, numéro d’AS incorrect, ACL ou pare-feu. La taille du préfixe se règle après l’établissement par des filtres, une table pleine donnerait d’autres erreurs, et aucun fournisseur ne fonctionne par horaires.',
+  },
+  {
+    key: 'net-32', difficulty: 'advanced', type: 'single',
+    prompt: 'Une capture tcpdump montre de nombreux paquets `TCP Retransmission` et `Dup ACK` entre deux serveurs. Que cela indique-t-il ?',
+    choices: [
+      'Le serveur DNS répond lentement',
+      'Le certificat TLS est invalide',
+      'Des pertes de paquets sur le chemin, qui forcent TCP à réémettre',
+      'Les deux serveurs utilisent des versions différentes du protocole HTTP pour échanger',
+    ],
+    answer: ['c'],
+    explanation: 'Les ACK dupliqués signalent un segment manquant, et les retransmissions sont la réponse de TCP à une perte : on cherche un lien saturé, une erreur de duplex ou un équipement défaillant. Un DNS lent ne se voit pas dans une session TCP établie, une erreur TLS coupe la connexion, et la version HTTP n’influence pas les retransmissions.',
+  },
+  {
+    key: 'net-33', difficulty: 'expert', type: 'single',
+    prompt: 'Un hôte IPv6 change d’adresse globale chaque jour, ce qui gêne une règle de pare-feu par adresse. Quel mécanisme en est la cause ?',
+    choices: [
+      'Le serveur DHCPv6 attribue une adresse au hasard à chaque redémarrage du poste client',
+      'Les adresses temporaires de confidentialité (RFC 8981) générées par SLAAC',
+      'L’adresse lien-local `fe80::`, qui est renouvelée chaque jour par le routeur',
+      'Le NAT64 du fournisseur d’accès',
+    ],
+    answer: ['b'],
+    explanation: 'Les extensions de confidentialité de SLAAC créent des adresses temporaires renouvelées régulièrement pour les connexions sortantes. Pour un serveur, on utilise une adresse stable (statique ou DHCPv6 avec réservation) ou l’on filtre par préfixe. DHCPv6 réserve ce qu’on lui dit, la lien-local ne sert pas en dehors du lien, et NAT64 ne change pas l’adresse de l’hôte.',
+  },
+  {
+    key: 'net-34', difficulty: 'advanced', type: 'single',
+    prompt: 'Deux sites reliés par VPN utilisent tous deux le réseau 192.168.1.0/24. Que faire pour que les machines des deux sites communiquent ?',
+    choices: [
+      'Rien : le VPN gère seul les adresses en double',
+      'Renuméroter un site, ou à défaut traduire un des réseaux (NAT) dans le tunnel',
+      'Activer le DHCP sur les deux sites pour qu’il résolve le conflit',
+      'Passer les deux sites en /16 pour agrandir l’espace d’adresses disponible pour tous',
+    ],
+    answer: ['b'],
+    explanation: 'Avec le même réseau des deux côtés, une machine croit que l’adresse distante est locale et ne passe jamais par le tunnel. La vraie solution est de renuméroter, la solution temporaire de présenter un site sous un autre réseau par NAT. Le DHCP ne connaît pas l’autre site, et un /16 commun garde le même chevauchement.',
+  },
+  {
+    key: 'net-35', difficulty: 'expert', type: 'single',
+    prompt: 'Une attaque DDoS volumétrique de plusieurs dizaines de Gbit/s sature le lien d’accès de 10 Gbit/s. Quelle protection est efficace ?',
+    choices: [
+      'Une règle de pare-feu sur le serveur qui bloque les adresses sources',
+      'Une protection en amont (fournisseur ou service anti-DDoS), qui filtre avant votre lien',
+      'Augmenter les ressources processeur et mémoire du serveur web attaqué',
+      'Changer le port d’écoute du service',
+    ],
+    answer: ['b'],
+    explanation: 'Quand le lien est saturé, tout filtrage chez soi arrive trop tard : le trafic légitime est déjà perdu en amont. Seul un filtrage chez le fournisseur ou un service de nettoyage (scrubbing, anycast) absorbe le volume. Un pare-feu local, plus de ressources ou un autre port ne libèrent pas le lien.',
+  },
+  {
+    key: 'net-36', difficulty: 'advanced', type: 'multiple',
+    prompt: 'Cochez les mesures qui protègent un réseau d’accès contre un serveur DHCP pirate et l’usurpation ARP.',
+    choices: [
+      'Le DHCP snooping, avec des ports de confiance vers les vrais serveurs',
+      'L’inspection ARP dynamique (DAI) appuyée sur la table du snooping',
+      'Un bail DHCP plus long, pour que les postes demandent moins souvent',
+      'La sécurité de port, qui limite le nombre d’adresses MAC par prise',
+    ],
+    answer: ['a', 'b', 'd'],
+    explanation: 'Le DHCP snooping ne laisse passer les réponses DHCP que depuis les ports de confiance, la DAI rejette les réponses ARP qui ne correspondent pas aux baux connus, et la sécurité de port limite l’usurpation d’adresses MAC. Un bail plus long ne bloque ni le serveur pirate ni l’usurpation ARP.',
+  },
+];

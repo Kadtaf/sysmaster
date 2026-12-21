@@ -17,25 +17,31 @@
 // pull request qui les ajoute ou les modifie.
 import cyber from './exam-banks/cyber.mjs';
 import devops from './exam-banks/devops.mjs';
+import devops2 from './exam-banks/devops-2.mjs';
 import docker from './exam-banks/docker.mjs';
 import kubernetes from './exam-banks/kubernetes.mjs';
+import kubernetes2 from './exam-banks/kubernetes-2.mjs';
 import linuxExpert from './exam-banks/linux-expert.mjs';
+import linuxExpert2 from './exam-banks/linux-expert-2.mjs';
 import linux from './exam-banks/linux.mjs';
 import network from './exam-banks/network.mjs';
+import network2 from './exam-banks/network-2.mjs';
 import postgresql from './exam-banks/postgresql.mjs';
+import postgresql2 from './exam-banks/postgresql-2.mjs';
 import windowsAdmin from './exam-banks/windows-admin.mjs';
+import windowsAdmin2 from './exam-banks/windows-admin-2.mjs';
 import windowsTech from './exam-banks/windows-tech.mjs';
 
 /** Banques par plateforme. Une certification tire dans les plateformes de son `exam_platforms`. */
 export const banks = {
-  linux: [...linux, ...linuxExpert],
-  network,
+  linux: [...linux, ...linuxExpert, ...linuxExpert2],
+  network: [...network, ...network2],
   docker,
   security: cyber,
-  windows: [...windowsTech, ...windowsAdmin],
-  devops,
-  kubernetes,
-  postgresql,
+  windows: [...windowsTech, ...windowsAdmin, ...windowsAdmin2],
+  devops: [...devops, ...devops2],
+  kubernetes: [...kubernetes, ...kubernetes2],
+  postgresql: [...postgresql, ...postgresql2],
 };
 
 /**
