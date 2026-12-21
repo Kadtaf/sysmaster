@@ -87,9 +87,9 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 
 ## Phase 7 — Échelle internationale
 
-- Multi-région, résidence des données UE, CDN, tests de charge (objectif 50 000 simultanés), Citus si nécessaire.
+- Multi-région, résidence des données UE, CDN, Citus si nécessaire. ✅ Test de charge (21 décembre 2026) : scénario k6 d'un apprenant (`infra/load/visite.js`, profils fumée, charge et pic, objectifs p95 < 500 ms et moins de 1 % d'erreurs), workflow « Test de charge » limité à l'environnement de test. ⏳ Mesure de référence sur l'environnement de test, puis paliers jusqu'à l'objectif de 50 000 simultanés.
 - Internationalisation (en, es, de, ar avec RTL, pt), contenu traduit et relu.
-- Terraform pour toute l'infrastructure, plan de reprise d'activité (le déploiement en production est livré, Phase 2).
+- Terraform pour toute l'infrastructure (le déploiement en production est livré, Phase 2). ✅ Plan de reprise d'activité (21 décembre 2026, [09](09-plan-reprise-activite.md)) : objectifs RPO 24 h (5 min avec le PITR de l'hébergeur) et RTO 4 h, sauvegarde chaque nuit des bases (pg_dump relu, chiffré, envoyé hors du cluster par rclone, rétention 35 jours), test de restauration automatique chaque semaine, alertes, scénarios de reprise. ⏳ Stockage et exercices à mettre en place par l'exploitant.
 - Conformité : ✅ RGPD (export, effacement après 7 jours de grâce avec résiliation des abonnements, durées de conservation appliquées, pièces comptables gardées dix ans, politique de confidentialité) ; ✅ accessibilité WCAG 2.2 AA vérifiée automatiquement à chaque CI (axe en thèmes clair et sombre, parcours clavier, [04 §7](04-specifications-techniques.md#accessibilité-wcag-22-aa)), relecture au lecteur d'écran à faire avant l'ouverture ; audit de sécurité externe, SOC 2 si clientèle entreprise.
 
 ## Risques principaux

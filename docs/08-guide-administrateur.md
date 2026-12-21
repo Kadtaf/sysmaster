@@ -354,7 +354,7 @@ Ordre d'un déploiement :
 3. si l'ensemble n'est pas prêt en 10 minutes, Helm revient automatiquement à la version précédente (`--atomic`) ;
 4. un test de fumée vérifie que `/api/v1/health` annonce bien la nouvelle version.
 
-**Ce qu'il faut fournir une fois** (le chart n'installe ni Postgres ni Keycloak, qui doivent être sauvegardés indépendamment de l'application) :
+**Ce qu'il faut fournir une fois** (le chart n'installe ni Postgres ni Keycloak ; il peut en revanche les sauvegarder chaque nuit hors du cluster et tester la restauration, voir [09](09-plan-reprise-activite.md)) :
 
 | Élément | Où | Contenu |
 |---|---|---|

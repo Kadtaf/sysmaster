@@ -1,0 +1,54 @@
+# Test de charge à la demande, sur l'environnement de test uniquement (docs/09 §2).
+# Jamais sur la production : le workflow ne connaît que STAGING_HOST.
+name: Test de charge
+
+on:
+  workflow_dispatch:
+    inputs:
+      profil:
+        description: "fumee (1 visiteur, 30 s), charge (palier de 10 min) ou pic (double brutalement)"
+        type: choice
+        options: [fumee, charge, pic]
+        default: fumee
+      visiteurs:
+        description: "Visiteurs simultanés du palier (profils charge et pic)"
+        type: string
+        default: "200"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charge
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environnement de test configuré ?
+        run: |
+          if [ -z "${{ vars.STAGING_HOST }}" ]; then
+            echo "::error::Variable STAGING_HOST absente : rien à mesurer (README, réglage 7)."
+            exit 1
+          fi
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "1.8.3"
+      - name: Mesure
+        env:
+          K6_NO_USAGE_REPORT: "true"
+          BASE_URL: https://${{ vars.STAGING_HOST }}
+          PROFIL: ${{ inputs.profil }}
+          VISITEURS: ${{ inputs.visiteurs }}
+          TOKEN: ${{ secrets.LOAD_TEST_TOKEN }}
+        run: k6 run --summary-export=resume.json infra/load/visite.js
+      - name: Résumé
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: charge-${{ inputs.profil }}-${{ github.run_number }}
+          path: resume.json
+          if-no-files-found: ignore
