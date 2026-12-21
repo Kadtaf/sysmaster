@@ -157,6 +157,40 @@ rollout:
   minReadySeconds: 0
   progressDeadlineSeconds: 600
 
+# Sauvegardes et test de restauration (docs/09). Désactivées par défaut : il faut d'abord un
+# stockage hors du cluster. Dans un secret à part (backup.rcloneSecret), la configuration rclone
+# en variables, par exemple pour un stockage S3 compatible, chiffré par rclone :
+#   RCLONE_CONFIG_DEPOT_TYPE=s3  RCLONE_CONFIG_DEPOT_PROVIDER=…  RCLONE_CONFIG_DEPOT_ENDPOINT=…
+#   RCLONE_CONFIG_DEPOT_ACCESS_KEY_ID=…  RCLONE_CONFIG_DEPOT_SECRET_ACCESS_KEY=…
+#   RCLONE_CONFIG_SAUVEGARDES_TYPE=crypt  RCLONE_CONFIG_SAUVEGARDES_REMOTE=depot:sysmaster-sauvegardes
+#   RCLONE_CONFIG_SAUVEGARDES_PASSWORD=<rclone obscure …>  (à garder aussi hors du cluster : sans lui, rien ne se relit)
+backup:
+  enabled: false
+  schedule: "15 2 * * *"
+  timeZone: Europe/Paris
+  # Bases à sauvegarder : nom de l'archive et clé du secret existant qui contient son URL.
+  # « sysmaster » est obligatoire (le test de restauration la lit). Keycloak a sa propre base :
+  # ajoutez-la si elle n'est pas déjà sauvegardée par l'hébergeur.
+  databases:
+    - { name: sysmaster, urlKey: DATABASE_URL }
+    # - { name: keycloak, urlKey: KEYCLOAK_DATABASE_URL }
+  remote: "sauvegardes:quotidiennes"   # <remote rclone>:<dossier>
+  rcloneSecret: sysmaster-backup-rclone
+  retentionDays: 35
+  postgresImage: postgres:16-alpine    # pg_dump doit être de même version majeure que le serveur, ou plus récent
+  rcloneImage: rclone/rclone:1.76.0
+  workSize: 5Gi
+  activeDeadlineSeconds: 3600
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  # Test de restauration hebdomadaire dans une base de test vide et jetable :
+  # RESTORE_TEST_DATABASE_URL dans le secret existant (jamais la base de l'application : refusé).
+  verify:
+    enabled: false
+    schedule: "45 4 * * 0"
+    minUsers: ""   # facultatif : nombre de comptes en dessous duquel le test échoue
+
 monitoring:
   # Nécessitent les CRD du Prometheus Operator (kube-prometheus-stack).
   serviceMonitor:

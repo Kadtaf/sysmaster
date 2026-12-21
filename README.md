@@ -17,6 +17,7 @@ Windows, Linux, macOS, iOS, iPadOS, Android, réseaux, cloud, cybersécurité, D
 | [06 — Authentification](docs/06-authentification.md) | Keycloak, rôles, 2FA, passkeys, fournisseurs sociaux, mise en production |
 | [07 — Guide utilisateur](docs/07-guide-utilisateur.md) | Parcours, fiches, diagnostic, tableau de bord, contribution |
 | [08 — Guide administrateur](docs/08-guide-administrateur.md) | Rôles, workflow éditorial, événements, base de données, dépannage |
+| [09 — Charge, sauvegardes et reprise](docs/09-plan-reprise-activite.md) | Objectifs RPO/RTO, test de charge, sauvegardes chiffrées hors du cluster, test de restauration, scénarios de reprise |
 
 ## Démarrage rapide
 
@@ -70,6 +71,7 @@ La plateforme fonctionne entièrement sans ces réglages : chaque fonction qui e
 | [Notifications push](#notifications-push) | Notifications sur téléphone | `PUSH_ENABLED` | Notifications dans l'application et par e-mail seulement |
 | [6. Application de bureau](#6-application-de-bureau-windows-macos-linux) | Paquets signés Windows et macOS | `SYSMASTER_WEB_URL`, `SYSMASTER_AUTH_URL`, certificats Apple et Windows | L'application se lance en local, non signée |
 | [7. Labs sur machine réelle](#7-labs-sur-machine-réelle) | Labs où l'apprenant travaille sur un vrai Linux isolé, en plus des labs simulés | Valeurs Helm `labs.real`, runtime gVisor ou Kata sur les nœuds | Seuls les labs simulés sont proposés ; les labs « machine réelle » sont masqués |
+| [9. Sauvegardes et test de charge](#9-sauvegardes-et-test-de-charge) | Sauvegarde chiffrée chaque nuit hors du cluster, test de restauration chaque semaine, mesure de charge sur le test | Valeurs Helm `backup.*`, secret `sysmaster-backup-rclone`, `RESTORE_TEST_DATABASE_URL`, `LOAD_TEST_TOKEN` (facultatif) | Seules les sauvegardes de l'hébergeur protègent la base |
 
 Après chaque modification de `.env` : `docker compose up -d --force-recreate api web` (option A), ou relancer `pnpm dev` (option B). Aucune reconstruction n'est nécessaire, les coordonnées de l'éditeur comprises : le site les lit à chaque requête.
 
@@ -219,6 +221,18 @@ La production reçoit exactement les images déjà testées en environnement de 
 4. **Mettre en production** : *Actions → Mise en production → Run workflow*, avec l'étiquette `sha-…` affichée dans le résumé de la CD. Le workflow vérifie que cette version est dans `main` et a passé le test, attend votre validation, déploie pod par pod, puis lance le test de fumée ; en cas d'échec il revient seul à la version précédente.
 
 **Revenir en arrière** : relancez le même workflow avec l'étiquette précédente.
+
+### 9. Sauvegardes et test de charge
+
+À faire avant d'ouvrir au public. Le détail, et quoi faire le jour d'une panne, est dans [09 — Charge, sauvegardes et reprise](docs/09-plan-reprise-activite.md).
+
+1. **Un stockage pour les sauvegardes**, compatible S3, **chez un autre fournisseur ou dans un autre compte** que la production (quelques euros par mois), avec le verrouillage d'objets activé si le fournisseur le propose. Créez un compartiment et une clé d'accès limitée à ce compartiment.
+2. **Un mot de passe de chiffrement** : `openssl rand -base64 32`, puis `rclone obscure '<mot de passe>'` pour la forme attendue par rclone. Gardez le mot de passe en clair dans le coffre de l'équipe : sans lui, aucune sauvegarde ne se relit.
+3. **Le secret** `sysmaster-backup-rclone` dans le namespace de production, avec les variables `RCLONE_CONFIG_DEPOT_*` (stockage) et `RCLONE_CONFIG_SAUVEGARDES_*` (chiffrement) dont l'exemple est dans `infra/helm/sysmaster/values.yaml`, section `backup`.
+4. **Les valeurs Helm** : `--set backup.enabled=true`. Ajoutez la base Keycloak dans `backup.databases` (clé `KEYCLOAK_DATABASE_URL` dans `sysmaster-secrets`) si l'hébergeur ne la sauvegarde pas déjà.
+5. **Le test de restauration** : une base vide et jetable, sur un autre serveur si possible, dont l'URL va dans `RESTORE_TEST_DATABASE_URL` (secret `sysmaster-secrets`), puis `--set backup.verify.enabled=true`.
+6. **Vérifier** : lancez une sauvegarde à la main (`kubectl create job --from=cronjob/<release>-backup essai`), puis le test (`kubectl create job --from=cronjob/<release>-backup-verify essai-restauration`) ; ses journaux donnent le nombre de comptes restaurés et la durée.
+7. **Test de charge** (sur l'environnement de test seulement) : *Actions → Test de charge → Run workflow*, profil `charge`. Facultatif : un compte de test dédié et son jeton dans le secret de dépôt `LOAD_TEST_TOKEN`, pour mesurer aussi la partie connectée.
 
 ### Autres réglages facultatifs
 

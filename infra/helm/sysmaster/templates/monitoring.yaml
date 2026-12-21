@@ -65,4 +65,21 @@ spec:
           annotations:
             summary: Aucun pod de l'API n'est prêt
             description: La sonde ready échoue généralement quand la base est injoignable (vérifier DATABASE_URL et Postgres).
+        {{- if .Values.backup.enabled }}
+        # Sauvegardes (docs/09 §3) : un job en échec, ou plus de 26 h sans sauvegarde réussie.
+        - alert: SysmasterSauvegardeEchouee
+          expr: sum(kube_job_status_failed{job_name=~"{{ include "sysmaster.fullname" . }}-backup-.*"}) > 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: Une sauvegarde ou un test de restauration a échoué
+            description: "kubectl logs job/<nom> --all-containers ; voir docs/09 §3. Supprimez le job en échec une fois la cause corrigée."
+        - alert: SysmasterSauvegardeAbsente
+          expr: time() - max(kube_cronjob_status_last_successful_time{cronjob="{{ include "sysmaster.fullname" . }}-backup"}) > 93600
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: Aucune sauvegarde réussie depuis plus de 26 heures
+            description: L'objectif de perte de données maximale (docs/09 §2) n'est plus tenu ; lancez une sauvegarde à la main (docs/09 §3).
+        {{- end }}
 {{- end }}

@@ -1,0 +1,197 @@
+{{- if .Values.backup.enabled }}
+{{- $name := printf "%s-backup" (include "sysmaster.fullname" .) -}}
+{{- $dbs := list -}}
+{{- range .Values.backup.databases }}{{ $dbs = append $dbs (printf "%s=%s" .name .urlKey) }}{{ end -}}
+# Sauvegardes (docs/09 §3) : chaque nuit, pg_dump des bases listées dans backup.databases, relecture
+# de chaque archive, puis envoi chiffré hors du cluster par rclone (dossier daté, rétention en jours).
+# Chaque semaine, backup.verify restaure la dernière sauvegarde dans une base de test et la contrôle.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sysmaster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup
+data:
+  backup-dump.sh: |
+    {{- .Files.Get "files/backup-dump.sh" | nindent 4 }}
+  backup-verify.sh: |
+    {{- .Files.Get "files/backup-verify.sh" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sysmaster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: {{ .Values.backup.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: {{ .Values.backup.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "sysmaster.labels" . | nindent 12 }}
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { fsGroup: 70 }
+          initContainers:
+            - name: dump
+              image: {{ .Values.backup.postgresImage | quote }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }
+              command: ["sh", "/scripts/backup-dump.sh"]
+              env:
+                - { name: OUT, value: /backup }
+                - { name: BACKUP_DATABASES, value: {{ join " " $dbs | quote }} }
+                {{- range .Values.backup.databases }}
+                - name: {{ .urlKey }}
+                  valueFrom: { secretKeyRef: { name: {{ $.Values.existingSecret }}, key: {{ .urlKey }} } }
+                {{- end }}
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: work, mountPath: /backup }
+                - { name: tmp, mountPath: /tmp }
+              resources: {{- toYaml .Values.backup.resources | nindent 16 }}
+          containers:
+            - name: upload
+              image: {{ .Values.backup.rcloneImage | quote }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  stamp="$(cat /backup/DERNIERE)"
+                  rclone copy "/backup/$stamp" "$REMOTE/$stamp" --checksum
+                  rclone check "/backup/$stamp" "$REMOTE/$stamp" --one-way
+                  rclone delete "$REMOTE" --min-age "${RETENTION_DAYS}d"
+                  rclone rmdirs "$REMOTE" --leave-root
+                  echo "Sauvegarde $stamp envoyée vers $REMOTE (rétention ${RETENTION_DAYS} jours)."
+              env:
+                - { name: REMOTE, value: {{ .Values.backup.remote | quote }} }
+                - { name: RETENTION_DAYS, value: {{ .Values.backup.retentionDays | quote }} }
+                - { name: RCLONE_CONFIG, value: /tmp/rclone.conf }
+                - { name: HOME, value: /tmp }
+              envFrom:
+                - secretRef: { name: {{ .Values.backup.rcloneSecret }} }
+              volumeMounts:
+                - { name: work, mountPath: /backup, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+          volumes:
+            - name: scripts
+              configMap: { name: {{ $name }} }
+            - name: work
+              emptyDir: { sizeLimit: {{ .Values.backup.workSize }} }
+            - name: tmp
+              emptyDir: {}
+{{- if .Values.backup.verify.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-verify
+  labels:
+    {{- include "sysmaster.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup-verify
+spec:
+  schedule: {{ .Values.backup.verify.schedule | quote }}
+  timeZone: {{ .Values.backup.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.backup.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "sysmaster.labels" . | nindent 12 }}
+            app.kubernetes.io/component: backup-verify
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: { fsGroup: 70 }
+          initContainers:
+            - name: download
+              image: {{ .Values.backup.rcloneImage | quote }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  stamp="$(rclone lsf "$REMOTE" --dirs-only | sort | tail -n 1 | tr -d /)"
+                  [ -n "$stamp" ] || { echo "Aucune sauvegarde dans $REMOTE." >&2; exit 1; }
+                  rclone copy "$REMOTE/$stamp" /backup/derniere
+                  echo "Sauvegarde $stamp téléchargée."
+              env:
+                - { name: REMOTE, value: {{ .Values.backup.remote | quote }} }
+                - { name: RCLONE_CONFIG, value: /tmp/rclone.conf }
+                - { name: HOME, value: /tmp }
+              envFrom:
+                - secretRef: { name: {{ .Values.backup.rcloneSecret }} }
+              volumeMounts:
+                - { name: work, mountPath: /backup }
+                - { name: tmp, mountPath: /tmp }
+          containers:
+            - name: restore
+              image: {{ .Values.backup.postgresImage | quote }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }
+              command: ["sh", "/scripts/backup-verify.sh", "/backup/derniere"]
+              env:
+                - name: RESTORE_TEST_DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: RESTORE_TEST_DATABASE_URL } }
+                - name: DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: DATABASE_URL } }
+                {{- with .Values.backup.verify.minUsers }}
+                - { name: MIN_USERS, value: {{ . | quote }} }
+                {{- end }}
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: work, mountPath: /backup, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+              resources: {{- toYaml .Values.backup.resources | nindent 16 }}
+          volumes:
+            - name: scripts
+              configMap: { name: {{ $name }} }
+            - name: work
+              emptyDir: { sizeLimit: {{ .Values.backup.workSize }} }
+            - name: tmp
+              emptyDir: {}
+{{- end }}
+{{- end }}
