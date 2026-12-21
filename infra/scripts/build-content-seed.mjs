@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commands, courses, paths, skills } from '../../db/content/index.mjs';
+import { careers, commands, courses, paths, skills } from '../../db/content/index.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'db', 'seeds', '006_contenu_parcours.sql');
@@ -24,7 +24,7 @@ const sql = `-- ================================================================
 -- FICHIER GÉNÉRÉ par infra/scripts/build-content-seed.mjs à partir de db/content/.
 -- Ne pas modifier à la main : modifier db/content puis relancer le script.
 --
--- Contenu des parcours « Administrateur Linux » et « Technicien informatique » :
+-- Contenu des parcours (Linux, Windows, Windows Server, DevOps, réseau) :
 -- ${commands.length} fiches commandes, ${courses.length} cours.
 -- Rejouable : un contenu déjà présent (même identifiant d'URL) n'est jamais réécrit, pour ne pas
 -- écraser une modification faite et relue dans le back-office.
@@ -138,6 +138,18 @@ BEGIN
           jsonb_build_object('kind', 'path', 'targetId', pid, 'key', p_slug, 'source', 'seed'));
 END
 $fn$;
+
+INSERT INTO learning.careers (code, name, description) VALUES
+${careers.map((c) => `  (${lit(c.code)}, ${lit(c.name)}, ${lit(c.description)})`).join(',\n')}
+ON CONFLICT (code) DO NOTHING;
+
+-- Parcours créés par ce contenu : jamais réécrits s'ils existent déjà (back-office).
+INSERT INTO learning.learning_paths (slug, title, summary, career_code, difficulty, est_hours, status) VALUES
+${paths
+  .filter((p) => p.title)
+  .map((p) => `  (${lit(p.slug)}, ${lit(p.title)}, ${lit(p.summary)}, ${lit(p.career)}, ${lit(p.difficulty)}, ${p.estHours}, 'published')`)
+  .join(',\n')}
+ON CONFLICT (slug) DO NOTHING;
 
 ${paths.map((p) => `SELECT pg_temp.seed_path(${lit(p.slug)}, ARRAY[${p.courses.map(lit).join(', ')}]);`).join('\n')}
 
