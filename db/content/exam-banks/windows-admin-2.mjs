@@ -1,0 +1,136 @@
+// Banque Windows administration, deuxième lot (winadm-25 et suivantes), niveaux avancé et
+// expert. Même format que ./windows-admin.mjs.
+export default [
+  {
+    key: 'winadm-25', difficulty: 'advanced', type: 'single',
+    prompt: 'La zone DNS intégrée à Active Directory contient des centaines d’enregistrements de postes retirés depuis des mois, et certains noms pointent vers de mauvaises adresses. Que mettre en place ?',
+    choices: [
+      'Le vieillissement et le nettoyage (aging/scavenging) des enregistrements dynamiques',
+      'Une suppression manuelle de la zone puis sa recréation à vide un week-end',
+      'Un TTL d’une minute sur chaque enregistrement de la zone',
+      'Le passage de la zone en zone principale standard, hors Active Directory et sans réplication',
+    ],
+    answer: ['a'],
+    explanation: 'Le vieillissement horodate les enregistrements dynamiques à chaque mise à jour, et le nettoyage supprime ceux qui n’ont pas été rafraîchis depuis les intervalles réglés, sur la zone et sur un serveur. Recréer la zone coupe la résolution, un TTL court ne supprime aucun enregistrement, et sortir la zone d’AD retire la réplication sécurisée sans régler le problème.',
+  },
+  {
+    key: 'winadm-26', difficulty: 'expert', type: 'single',
+    prompt: 'Le mot de passe du compte `krbtgt` doit être changé après une compromission du domaine. Comment procéder ?',
+    choices: [
+      'Le changer une fois, puis redémarrer tous les postes du domaine',
+      'Désactiver le compte krbtgt pour bloquer les tickets',
+      'Le changer deux fois, en attendant la réplication et la durée de vie des tickets entre les deux',
+      'Supprimer et recréer le compte krbtgt avec le même nom et des droits identiques',
+    ],
+    answer: ['c'],
+    explanation: 'Le domaine garde le mot de passe actuel et le précédent de krbtgt : un seul changement laisse valides les tickets d’or forgés avec l’ancien. On le change deux fois, en laissant passer la réplication et la durée de vie des tickets (10 h par défaut) entre les deux. Désactiver ou supprimer krbtgt casse Kerberos, et redémarrer les postes ne révoque rien.',
+  },
+  {
+    key: 'winadm-27', difficulty: 'advanced', type: 'single',
+    prompt: 'Comment donner à chaque poste un mot de passe administrateur local différent, changé régulièrement et lisible seulement par le support ?',
+    choices: [
+      'Une GPO qui fixe le même mot de passe sur tous les postes',
+      'Un fichier Excel partagé sur le serveur de fichiers',
+      'Windows LAPS, avec un droit de lecture délégué au groupe du support',
+      'Désactiver le compte administrateur local et donner les droits d’administration du domaine au support',
+    ],
+    answer: ['c'],
+    explanation: 'Windows LAPS génère un mot de passe unique par poste, le fait tourner et le stocke dans AD ou Entra ID avec des droits de lecture délégués. Un mot de passe commun permet de rebondir d’un poste à l’autre, un fichier partagé fuit, et donner les droits de domaine au support élargit beaucoup trop la surface d’attaque.',
+  },
+  {
+    key: 'winadm-28', difficulty: 'advanced', type: 'single',
+    prompt: 'Une nouvelle unité d’organisation ne doit pas hériter des GPO liées au domaine, sauf la stratégie de mots de passe marquée « Appliqué ». Quel réglage produit cet effet ?',
+    choices: [
+      'Bloquer l’héritage sur l’OU : seules les GPO appliquées (enforced) passent encore',
+      'Supprimer les liens des GPO au niveau du domaine',
+      'Mettre l’OU dans un autre domaine de la même forêt pour couper l’héritage',
+      'Désactiver la partie « Configuration utilisateur » de chaque GPO',
+    ],
+    answer: ['a'],
+    explanation: 'Le blocage d’héritage arrête les GPO des niveaux supérieurs, sauf celles marquées « Appliqué », qui passent malgré tout. Supprimer les liens retire ces GPO à toutes les autres OU, déplacer l’OU dans un autre domaine est une migration lourde, et désactiver une partie des GPO change leur contenu pour tout le monde.',
+  },
+  {
+    key: 'winadm-29', difficulty: 'expert', type: 'single',
+    prompt: 'Un outil de sécurité signale des comptes de service avec un SPN et un mot de passe faible, et parle de « Kerberoasting ». Quel est le risque et la réponse ?',
+    choices: [
+      'Le compte peut être verrouillé : augmenter le seuil de verrouillage',
+      'Un ticket de service se casse hors ligne : passer à des gMSA ou à de longs mots de passe',
+      'Le SPN rend le serveur visible depuis Internet : supprimer le DNS public',
+      'Le compte perd ses droits à chaque redémarrage du serveur qui héberge le service applicatif',
+    ],
+    answer: ['b'],
+    explanation: 'Tout utilisateur du domaine peut demander un ticket de service, chiffré avec le mot de passe du compte, puis tenter de le casser hors ligne sans aucun verrouillage. Les comptes de service gérés (gMSA) ont des mots de passe longs et changés automatiquement. Le verrouillage, le DNS public et les redémarrages ne sont pas en jeu.',
+  },
+  {
+    key: 'winadm-30', difficulty: 'advanced', type: 'single',
+    prompt: 'Une GPO doit s’appliquer uniquement aux portables de l’OU « Commerciaux », pas aux postes fixes de la même OU. Quelle méthode convient ?',
+    choices: [
+      'Un filtre WMI qui teste le type de châssis, ou un filtrage de sécurité par groupe',
+      'Créer une GPO par poste et la lier à chaque compte ordinateur',
+      'Appliquer la GPO à toute l’OU et demander aux utilisateurs des postes fixes de l’ignorer',
+      'Renommer les portables avec le préfixe « PORT- »',
+    ],
+    answer: ['a'],
+    explanation: 'Le filtrage de sécurité (un groupe de portables avec le droit « Appliquer la stratégie ») ou un filtre WMI sur le châssis limitent une GPO à une partie de l’OU. Une GPO par poste est ingérable, un utilisateur ne peut pas ignorer une GPO, et un préfixe de nom n’est pas lu par le moteur de stratégie sans filtre.',
+  },
+  {
+    key: 'winadm-31', difficulty: 'expert', type: 'single',
+    prompt: 'L’outil `dcdiag` signale une erreur de réplication SYSVOL, et les GPO récentes ne sont présentes que sur un contrôleur. Que vérifier en priorité ?',
+    choices: [
+      'L’état de la réplication DFSR du dossier SYSVOL sur les contrôleurs de domaine',
+      'L’espace disque des postes clients',
+      'La licence Windows Server du contrôleur',
+      'La version d’Office installée sur les serveurs et les postes de travail du domaine',
+    ],
+    answer: ['a'],
+    explanation: 'SYSVOL, qui contient les fichiers des GPO, est répliqué par DFSR (ou l’ancien FRS) : un arrêt de cette réplication laisse les contrôleurs avec des contenus différents. On lit les journaux DFS Replication et l’état des membres. Les disques clients, la licence et la version d’Office n’ont pas d’effet sur SYSVOL.',
+  },
+  {
+    key: 'winadm-32', difficulty: 'advanced', type: 'single',
+    prompt: 'Une application ancienne utilise encore NTLMv1. Comment préparer la désactivation sans casser la production ?',
+    choices: [
+      'Désactiver NTLM sur tout le domaine immédiatement',
+      'Auditer d’abord l’usage de NTLM, corriger les sources, puis restreindre',
+      'Ouvrir l’application à Internet pour qu’elle utilise un autre protocole',
+      'Ajouter l’application au groupe Administrateurs du domaine, ce qui la fait passer à Kerberos',
+    ],
+    answer: ['b'],
+    explanation: 'Les stratégies « Restreindre NTLM » ont un mode audit qui journalise qui utilise encore NTLM : on identifie et on corrige ces sources, puis on durcit (LmCompatibilityLevel 5, refus de NTLMv1). Tout couper d’un coup casse les applications non recensées, et exposer l’application ou lui donner des droits élevés ne change pas son protocole.',
+  },
+  {
+    key: 'winadm-33', difficulty: 'advanced', type: 'single',
+    prompt: 'Les membres du support doivent pouvoir réinitialiser les mots de passe des utilisateurs d’une OU, sans être administrateurs. Que faire ?',
+    choices: [
+      'Les ajouter au groupe Opérateurs de compte de tout le domaine',
+      'Leur donner le mot de passe d’un compte administrateur du domaine',
+      'Leur déléguer sur l’OU le droit « Réinitialiser le mot de passe »',
+      'Les ajouter à Administrateurs de l’entreprise pour une durée limitée à la journée de travail',
+    ],
+    answer: ['c'],
+    explanation: 'L’assistant de délégation d’Active Directory donne sur une OU précise le droit de réinitialiser les mots de passe, et rien d’autre. Opérateurs de compte agit sur tout le domaine et peut toucher des comptes sensibles, partager un compte administrateur supprime la traçabilité, et Administrateurs de l’entreprise donne tous les droits de la forêt.',
+  },
+  {
+    key: 'winadm-34', difficulty: 'expert', type: 'single',
+    prompt: 'Quel est l’intérêt du groupe « Protected Users » pour les comptes d’administration ?',
+    choices: [
+      'Les mots de passe de ses membres n’expirent plus',
+      'Ses membres sont masqués dans l’annuaire',
+      'Ses membres ne peuvent plus ouvrir de session interactive',
+      'Pas de NTLM, de délégation ni d’identifiants en cache : moins de vol d’identifiants',
+    ],
+    answer: ['d'],
+    explanation: 'Protected Users interdit pour ses membres NTLM, le chiffrement DES et RC4 pour Kerberos, la délégation et la mise en cache des identifiants, et raccourcit la durée des tickets : un attaquant récupère beaucoup moins de secrets sur une machine compromise. Il ne touche pas à l’expiration, ne masque rien et n’interdit pas l’ouverture de session.',
+  },
+  {
+    key: 'winadm-35', difficulty: 'advanced', type: 'multiple',
+    prompt: 'Cochez les éléments d’un modèle d’administration par niveaux (tiering) dans Active Directory.',
+    choices: [
+      'Des comptes distincts pour administrer les contrôleurs, les serveurs et les postes',
+      'Interdire aux comptes du niveau 0 d’ouvrir une session sur les postes de travail',
+      'Utiliser le même compte d’administrateur pour tous les niveaux, avec un mot de passe long',
+      'Des postes d’administration dédiés (PAW) pour les tâches du niveau 0',
+    ],
+    answer: ['a', 'b', 'd'],
+    explanation: 'Le tiering sépare les comptes par niveau, interdit aux comptes privilégiés de se connecter à des machines moins sûres où leurs identifiants pourraient être volés, et réserve des postes dédiés aux tâches les plus sensibles. Un compte unique pour tous les niveaux annule justement ce cloisonnement, quelle que soit la longueur du mot de passe.',
+  },
+];
