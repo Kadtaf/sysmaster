@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
 import { formatPrice } from '@/lib/billing';
-import { difficultyLabel, labCategoryLabel } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { LabConsole } from './lab-console';
 
@@ -33,6 +34,8 @@ export default async function LabPage({ params, searchParams }: Props) {
   }
   if (!lab) notFound();
   // Lab vendu sans accès : l'énoncé reste lisible, la machine attend l'achat.
+  const { t: all, locale } = await getI18n();
+  const t = all.labs;
   const locked = Boolean(lab.sale && lab.sale.hasAccess !== true);
 
   return (
@@ -41,24 +44,24 @@ export default async function LabPage({ params, searchParams }: Props) {
         <Link href="/labs" className="text-sm text-muted-foreground hover:text-foreground">← Labs</Link>
         <h1 className="mt-2 text-3xl font-bold">{lab.title}</h1>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{labCategoryLabel[lab.category]}</Badge>
-          <Badge>{difficultyLabel[lab.difficulty]}</Badge>
-          <Badge>{lab.ttlMinutes} min</Badge>
-          {lab.runtime === 'simulation' && <Badge>Machine simulée</Badge>}
-          {lab.runtime === 'container' && <Badge>Machine réelle</Badge>}
-          {lab.sale?.onSale && <Badge>Marketplace · {formatPrice(lab.sale.priceCents, lab.sale.currency)}</Badge>}
+          <Badge>{all.labCategory[lab.category]}</Badge>
+          <Badge>{all.labels.difficulty[lab.difficulty]}</Badge>
+          <Badge>{all.labels.minutes(lab.ttlMinutes)}</Badge>
+          {lab.runtime === 'simulation' && <Badge>{t.simulatedMachine}</Badge>}
+          {lab.runtime === 'container' && <Badge>{t.realMachine}</Badge>}
+          {lab.sale?.onSale && <Badge>{t.marketplace(formatPrice(lab.sale.priceCents, lab.sale.currency, INTL_LOCALE[locale]))}</Badge>}
         </div>
       </header>
 
       <div className="grid gap-6 md:grid-cols-3">
         <Card className="md:col-span-2">
-          <h2 className="mb-2 text-lg font-semibold">La situation</h2>
+          <h2 className="mb-2 text-lg font-semibold">{t.situation}</h2>
           <Markdown>{lab.briefMd}</Markdown>
         </Card>
         <Card>
-          <h2 className="text-lg font-semibold">Ce que vous allez apprendre</h2>
+          <h2 className="text-lg font-semibold">{t.learn}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{lab.objectives.map((o) => <li key={o}>{o}</li>)}</ul>
-          <h2 className="mt-4 text-lg font-semibold">Ce qui sera vérifié</h2>
+          <h2 className="mt-4 text-lg font-semibold">{t.checked}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{lab.checks.map((c) => <li key={c}>{c}</li>)}</ul>
         </Card>
       </div>
@@ -71,7 +74,7 @@ export default async function LabPage({ params, searchParams }: Props) {
       {locked ? null : lab.runtime === 'simulation' || lab.runtime === 'container' ? (
         <LabConsole slug={lab.slug} signedIn={Boolean(token)} real={lab.runtime === 'container'} ttlMinutes={lab.ttlMinutes} />
       ) : (
-        <Card>Ce lab demande une vraie machine isolée : il sera disponible prochainement.</Card>
+        <Card>{t.needsReal}</Card>
       )}
     </article>
   );

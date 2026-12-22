@@ -9,15 +9,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
-import { difficultyLabel, platformLabel } from '@/lib/labels';
-
-function levelText(r: PlacementResultDto): string {
-  return r.level ? `niveau ${difficultyLabel[r.level].toLowerCase()} acquis` : 'on commence par les bases';
-}
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
 /** Choisir un domaine, répondre, lire le niveau estimé et les recommandations. */
 export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDto[]; previous: PlacementResultDto[] }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.placement;
+  const difficultyLabel = all.labels.difficulty;
+  const platformLabel = all.labels.platform;
+  const levelText = (r: PlacementResultDto) => (r.level ? t.levelReached(difficultyLabel[r.level].toLowerCase()) : t.basics);
   const [platform, setPlatform] = useState<Platform>(topics[0]!.platform);
   const [test, setTest] = useState<PlacementSessionDto | null>(null);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
@@ -37,7 +39,7 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
     try {
       return await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action impossible pour le moment');
+      setError(e instanceof Error ? e.message : t.failed);
       return null;
     } finally {
       setLoading(false);
@@ -45,8 +47,8 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
   }
 
   async function start() {
-    const t = await call(() => apiRequest<PlacementSessionDto>('POST', '/placement', session?.accessToken, { platform }));
-    if (t) { setTest(t); setAnswers({}); setResult(null); }
+    const s = await call(() => apiRequest<PlacementSessionDto>('POST', '/placement', session?.accessToken, { platform }));
+    if (s) { setTest(s); setAnswers({}); setResult(null); }
   }
 
   async function submit() {
@@ -68,15 +70,15 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
 
   if (test) {
     const answered = test.questions.filter((q) => (answers[q.id] ?? []).length > 0).length;
-    const deadline = new Date(test.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const deadline = new Date(test.expiresAt).toLocaleTimeString(INTL_LOCALE[locale], { hour: '2-digit', minute: '2-digit' });
     return (
       <div className="space-y-6">
         <div className="space-y-1">
           <h2 ref={questionsRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">
-            {platformLabel[test.platform]} : {test.questions.length} questions
+            {t.questions(platformLabel[test.platform], test.questions.length)}
           </h2>
           <p className="text-sm text-muted-foreground">
-            À rendre avant {deadline}. Une question sans réponse compte comme fausse : si vous ne savez pas, laissez-la vide plutôt que de deviner.
+            {t.deadline(deadline)}
           </p>
         </div>
         <ol className="space-y-4">
@@ -85,7 +87,7 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
               <Card className="space-y-3">
                 <fieldset className="space-y-3">
                   <legend className="font-medium">{i + 1}. {q.promptMd}</legend>
-                  {q.type === 'multiple' && <p className="text-xs text-muted-foreground">Plusieurs réponses possibles.</p>}
+                  {q.type === 'multiple' && <p className="text-xs text-muted-foreground">{t.multiple}</p>}
                   <ul className="space-y-1">
                     {q.choices.map((c) => (
                       <li key={c.id}>
@@ -109,10 +111,10 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => void submit()} disabled={loading}>
-            {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} Voir mon niveau
+            {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} {t.seeLevel}
           </Button>
-          <Button variant="outline" onClick={() => setTest(null)} disabled={loading}>Abandonner</Button>
-          <span className="text-sm text-muted-foreground">{answered} / {test.questions.length} répondues</span>
+          <Button variant="outline" onClick={() => setTest(null)} disabled={loading}>{t.abandon}</Button>
+          <span className="text-sm text-muted-foreground">{t.answered(answered, test.questions.length)}</span>
         </div>
       </div>
     );
@@ -123,23 +125,23 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
       {result && (
         <section aria-labelledby="placement-result" className="space-y-4">
           <h2 id="placement-result" ref={resultRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">
-            {platformLabel[result.platform]} : {levelText(result)}
+            {t.topicResult(platformLabel[result.platform], levelText(result))}
           </h2>
           <Card>
-            <CardTitle>Détail par niveau</CardTitle>
+            <CardTitle>{t.byLevel}</CardTitle>
             <ul className="mt-2 space-y-1 text-sm">
               {result.byLevel.map((l) => (
-                <li key={l.level}>{difficultyLabel[l.level]} : {l.correct} / {l.total} bonnes réponses</li>
+                <li key={l.level}>{t.levelLine(difficultyLabel[l.level], l.correct, l.total)}</li>
               ))}
             </ul>
             <CardDescription className="mt-2">
-              Les corrections ne sont pas affichées : ces questions servent aussi aux examens de certification.
+              {t.noCorrections}
             </CardDescription>
           </Card>
           <Card>
-            <CardTitle>Parcours conseillés (niveau {difficultyLabel[result.target].toLowerCase()})</CardTitle>
+            <CardTitle>{t.advisedPaths(difficultyLabel[result.target].toLowerCase())}</CardTitle>
             {result.paths.length === 0 ? (
-              <CardDescription className="mt-2">Pas encore de parcours publié dans ce domaine.</CardDescription>
+              <CardDescription className="mt-2">{t.noPath}</CardDescription>
             ) : (
               <ul className="mt-2 space-y-1">
                 {result.paths.map((p) => (
@@ -153,14 +155,14 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
           </Card>
           {result.courses.length > 0 && (
             <Card>
-              <CardTitle>Cours du domaine</CardTitle>
+              <CardTitle>{t.courses}</CardTitle>
               <ul className="mt-2 space-y-1">
                 {result.courses.map((c) => (
                   <li key={c.slug} className="flex flex-wrap items-center gap-2">
                     {c.mastered && <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />}
                     <Link href={`/cours/${c.slug}`} className="link">{c.title}</Link>
                     <Badge>{difficultyLabel[c.difficulty]}</Badge>
-                    {c.mastered && <span className="text-xs text-muted-foreground">sans doute déjà maîtrisé, à survoler</span>}
+                    {c.mastered && <span className="text-xs text-muted-foreground">{t.mastered}</span>}
                   </li>
                 ))}
               </ul>
@@ -168,7 +170,7 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
           )}
           {result.certifications.length > 0 && (
             <Card>
-              <CardTitle>Certification à viser</CardTitle>
+              <CardTitle>{t.certification}</CardTitle>
               <ul className="mt-2 space-y-1">
                 {result.certifications.map((c) => (
                   <li key={c.code}>
@@ -183,32 +185,32 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
       )}
 
       <section aria-labelledby="placement-start" className="space-y-3">
-        <h2 id="placement-start" className="text-xl font-semibold">{result ? 'Tester un autre domaine' : 'Choisir un domaine'}</h2>
+        <h2 id="placement-start" className="text-xl font-semibold">{result ? t.another : t.choose}</h2>
         <fieldset>
-          <legend className="sr-only">Domaine du test</legend>
+          <legend className="sr-only">{t.topic}</legend>
           <div className="flex flex-wrap gap-2">
-            {topics.map((t) => (
-              <label key={t.platform} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
-                <input type="radio" name="platform" value={t.platform} checked={platform === t.platform} onChange={() => setPlatform(t.platform)} />
-                {platformLabel[t.platform]}
+            {topics.map((topic) => (
+              <label key={topic.platform} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                <input type="radio" name="platform" value={topic.platform} checked={platform === topic.platform} onChange={() => setPlatform(topic.platform)} />
+                {platformLabel[topic.platform]}
               </label>
             ))}
           </div>
         </fieldset>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <Button onClick={() => void start()} disabled={loading}>
-          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} Commencer le test
+          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} {t.start}
         </Button>
       </section>
 
       {history.length > 0 && (
         <section aria-labelledby="placement-history" className="space-y-2">
-          <h2 id="placement-history" className="text-xl font-semibold">Mes derniers résultats</h2>
+          <h2 id="placement-history" className="text-xl font-semibold">{t.history}</h2>
           <ul className="space-y-1 text-sm">
             {history.map((h) => (
               <li key={h.id}>
-                {platformLabel[h.platform]} : {levelText(h)}, le {new Date(h.submittedAt).toLocaleDateString('fr-FR')}
-                {h.paths[0] && <> · parcours conseillé : <Link href={`/parcours/${h.paths[0].slug}`} className="link">{h.paths[0].title}</Link></>}
+                {t.topicResult(platformLabel[h.platform], levelText(h))}{t.on(new Date(h.submittedAt).toLocaleDateString(INTL_LOCALE[locale]))}
+                {h.paths[0] && <>{t.advisedPath}<Link href={`/parcours/${h.paths[0].slug}`} className="link">{h.paths[0].title}</Link></>}
               </li>
             ))}
           </ul>
