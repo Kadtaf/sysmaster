@@ -9,38 +9,41 @@ import type { AnalyzeResponse, SymptomDto } from '@sysmaster/contracts';
 import { RiskBadge } from '@/components/risk-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { useI18n } from '@/i18n/client';
 import { publicApiBase } from '@/lib/api';
 import { MachineReportReader } from './machine-report';
 import { ScreenshotReader } from './screenshot-reader';
 import { SessionFeedback } from './session-feedback';
 
-/** Plateformes que le moteur de diagnostic connaît, avec un exemple réel pour chacune. */
+/**
+ * Plateformes que le moteur de diagnostic connaît, avec un exemple réel pour chacune. Les exemples restent
+ * en français dans toutes les langues : le repérage par mots-clés lit le français (les libellés sont traduits).
+ */
 const PLATFORMS = [
   {
-    value: 'windows', label: 'Poste Windows', short: 'Windows',
+    value: 'windows',
     example: 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.',
     exampleName: 'Mon PC redémarre seul',
-    evidence: 'ex. Event ID 41, Kernel-Power, critique',
   },
   {
-    value: 'linux', label: 'Serveur Linux', short: 'Linux',
+    value: 'linux',
     example: 'nginx ne démarre plus depuis que j’ai modifié la configuration.',
     exampleName: 'nginx ne démarre plus',
-    evidence: 'ex. sortie de journalctl -u nginx -n 30',
   },
   {
-    value: 'docker', label: 'Conteneur Docker', short: 'Docker',
+    value: 'docker',
     example: 'Depuis la nouvelle version de l’image, le conteneur redémarre en boucle.',
     exampleName: 'Le conteneur redémarre en boucle',
-    evidence: 'ex. sortie de docker logs --tail 30 <conteneur>',
   },
 ] as const;
 type Platform = (typeof PLATFORMS)[number]['value'];
 
 export function DiagnosticForm() {
   const { data: session } = useSession();
+  const { locale, t } = useI18n();
+  const d = t.diagnostic;
   const [platform, setPlatform] = useState<Platform>('windows');
-  const current = PLATFORMS.find((p) => p.value === platform)!;
+  const current = { ...PLATFORMS.find((p) => p.value === platform)!, ...d.platforms[platform] };
   const [description, setDescription] = useState('');
   const [evidence, setEvidence] = useState('');
   const [symptoms, setSymptoms] = useState<SymptomDto[]>([]);
@@ -59,8 +62,8 @@ export function DiagnosticForm() {
     fetch(`${publicApiBase}/diagnostic/symptoms?platform=${platform}`)
       .then((r) => (r.ok ? r.json() : []))
       .then(setSymptoms)
-      .catch(() => setError('API injoignable : démarrez la pile (docker compose up).'));
-  }, [platform]);
+      .catch(() => setError(d.apiDown));
+  }, [platform, d.apiDown]);
 
   async function analyze(extraSymptoms: string[] = []) {
     setLoading(true);
@@ -83,7 +86,7 @@ export function DiagnosticForm() {
       if (!res.ok) throw new Error(Array.isArray(body.message) ? body.message.join(' ') : body.message);
       setResult(body);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erreur inconnue');
+      setError(e instanceof Error ? e.message : d.unknownError);
     } finally {
       setLoading(false);
     }
@@ -102,7 +105,7 @@ export function DiagnosticForm() {
         }}
       >
         <fieldset>
-          <legend className="text-sm font-medium">Sur quoi porte la panne ?</legend>
+          <legend className="text-sm font-medium">{d.platformLegend}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {PLATFORMS.map((p) => (
               <label
@@ -117,14 +120,14 @@ export function DiagnosticForm() {
                   checked={platform === p.value}
                   onChange={() => setPlatform(p.value)}
                 />
-                {p.label}
+                {d.platforms[p.value].label}
               </label>
             ))}
           </div>
         </fieldset>
 
         <div>
-          <label htmlFor="desc" className="text-sm font-medium">Que se passe-t-il ?</label>
+          <label htmlFor="desc" className="text-sm font-medium">{d.whatHappens}</label>
           <textarea
             id="desc"
             rows={4}
@@ -134,13 +137,13 @@ export function DiagnosticForm() {
             className="mt-1 w-full rounded-md border bg-card p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <button type="button" className="mt-1 text-xs link" onClick={() => setDescription(current.example)}>
-            Utiliser l&apos;exemple « {current.exampleName} »
+            {d.useExample(current.exampleName)}
           </button>
         </div>
 
         {symptoms.length > 0 && (
           <fieldset>
-            <legend className="text-sm font-medium">Symptômes constatés ({current.short})</legend>
+            <legend className="text-sm font-medium">{d.symptomsLegend(current.short)}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {symptoms.map((s) => (
                 <label
@@ -156,7 +159,7 @@ export function DiagnosticForm() {
         )}
 
         <div>
-          <label htmlFor="evidence" className="text-sm font-medium">Extrait de journal (facultatif)</label>
+          <label htmlFor="evidence" className="text-sm font-medium">{d.evidenceLabel}</label>
           <textarea
             id="evidence"
             rows={3}
@@ -165,7 +168,7 @@ export function DiagnosticForm() {
             placeholder={current.evidence}
             className="mt-1 w-full rounded-md border bg-card p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           />
-          <p className="mt-1 text-xs text-muted-foreground">Ne collez pas de mots de passe ni de données personnelles.</p>
+          <p className="mt-1 text-xs text-muted-foreground">{d.noSecrets}</p>
         </div>
 
         <ScreenshotReader
@@ -185,17 +188,15 @@ export function DiagnosticForm() {
             onChange={(e) => setUseAi(e.target.checked)}
           />
           <span>
-            Repérer les symptômes avec l&apos;IA
+            {d.useAi}
             <span className="block text-xs text-muted-foreground">
-              {signedIn
-                ? 'L’IA lit votre description et le journal, et cite le passage qui justifie chaque symptôme. Les causes restent classées par le moteur de diagnostic. Compte dans votre quota quotidien.'
-                : 'Connectez-vous pour utiliser l’IA. Sans elle, les symptômes sont repérés par mots-clés.'}
+              {signedIn ? d.useAiHelp : d.useAiSignIn}
             </span>
           </span>
         </label>
 
         <Button type="submit" disabled={loading}>
-          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} Analyser
+          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} {d.analyze}
         </Button>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </form>
@@ -204,12 +205,11 @@ export function DiagnosticForm() {
         {result && (
           <div className="space-y-4">
             <Card>
-              <CardTitle>Confiance : {Math.round(result.confidence * 100)} %</CardTitle>
+              <CardTitle>{d.confidence(Math.round(result.confidence * 100))}</CardTitle>
               <CardDescription>
-                Symptômes retenus : {result.detectedSymptoms.map((s) => s.label).join(', ') || 'aucun'}
-                {result.extraction.method === 'ai' ? ' (repérés par l’IA)' : ''}.
-                {result.matchedEvidence.length > 0 &&
-                  ` Indices trouvés dans le journal : ${result.matchedEvidence.map((e) => e.name).join(', ')}.`}
+                {d.detected}{result.detectedSymptoms.map((s) => s.label).join(', ') || d.none}
+                {result.extraction.method === 'ai' ? d.byAi : ''}.
+                {result.matchedEvidence.length > 0 && d.evidenceFound(result.matchedEvidence.map((e) => e.name).join(', '))}
               </CardDescription>
               {result.extraction.note && <p className="mt-2 text-xs text-amber-700">{result.extraction.note}</p>}
               {result.extraction.quotes.length > 0 && (
@@ -217,14 +217,14 @@ export function DiagnosticForm() {
                   {result.extraction.quotes.map((q) => (
                     <li key={q.code}>
                       <span className="font-medium">{q.label}</span>
-                      <span className="text-muted-foreground"> : « {q.quote} » ({q.source === 'evidence' ? 'journal' : 'votre description'})</span>
+                      <span className="text-muted-foreground"> : « {q.quote} » ({q.source === 'evidence' ? d.sourceLog : d.sourceDescription})</span>
                     </li>
                   ))}
                 </ul>
               )}
               {result.extraction.logFindings.length > 0 && (
                 <details className="mt-3 text-sm" open>
-                  <summary className="cursor-pointer font-medium">Lignes du journal relevées</summary>
+                  <summary className="cursor-pointer font-medium">{d.logLines}</summary>
                   <ul className="mt-2 space-y-2">
                     {result.extraction.logFindings.map((f) => (
                       <li key={f.quote}>
@@ -237,7 +237,7 @@ export function DiagnosticForm() {
               )}
               {result.clarifyingQuestions.length > 0 && (
                 <div className="mt-4">
-                  <p className="text-sm font-medium">Pour affiner, répondez « oui » si c&apos;est le cas :</p>
+                  <p className="text-sm font-medium">{d.refine}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {result.clarifyingQuestions.map((q) => (
                       <Button key={q.symptom} variant="outline" size="sm" onClick={() => analyze([q.symptom])}>
@@ -255,14 +255,14 @@ export function DiagnosticForm() {
                   <Card>
                     <div className="flex items-baseline justify-between gap-4">
                       <CardTitle>{i + 1}. {h.label}</CardTitle>
-                      <span className="font-mono text-lg font-semibold">{Math.round(h.probability * 100)} %</span>
+                      <span className="font-mono text-lg font-semibold">{new Intl.NumberFormat(locale, { style: 'percent' }).format(Math.round(h.probability * 100) / 100)}</span>
                     </div>
                     <div className="mt-2 h-2 rounded-full bg-muted" role="presentation">
                       <div className="h-2 rounded-full bg-primary" style={{ width: `${h.probability * 100}%` }} />
                     </div>
                     <p className="mt-3 text-sm">{h.explanation}</p>
                     <details className="mt-3 text-sm">
-                      <summary className="cursor-pointer font-medium">Pourquoi ce classement ?</summary>
+                      <summary className="cursor-pointer font-medium">{d.whyRanking}</summary>
                       <ul className="mt-2 list-disc space-y-1 pl-6 text-muted-foreground">
                         {h.reasoning.map((r) => <li key={r}>{r}</li>)}
                       </ul>
@@ -275,7 +275,7 @@ export function DiagnosticForm() {
                               <span className="font-medium">{n + 1}. {s.step}</span>
                               <RiskBadge level={s.risk} />
                             </div>
-                            <p className="mt-1 text-muted-foreground">Pourquoi : {s.why}</p>
+                            <p className="mt-1 text-muted-foreground">{d.why}{s.why}</p>
                           </li>
                         ))}
                       </ol>
@@ -286,7 +286,7 @@ export function DiagnosticForm() {
             </AnimatePresence>
             {result.sessionId && result.hypotheses.length > 0 && (
               <Card>
-                <CardTitle>Après avoir essayé</CardTitle>
+                <CardTitle>{d.afterTrying}</CardTitle>
                 <div className="mt-3">
                   <SessionFeedback
                     key={result.sessionId}
@@ -297,15 +297,15 @@ export function DiagnosticForm() {
                 </div>
                 {signedIn && (
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Pas encore essayé ? Revenez plus tard depuis <Link href="/diagnostic/historique" className="link">Mes diagnostics</Link>.
+                    {d.notTriedYet}<Link href="/diagnostic/historique" className="link">{d.historyLink}</Link>.
                   </p>
                 )}
               </Card>
             )}
             {result.hypotheses.length === 0 && (
               <Card>
-                <CardTitle>Aucun symptôme reconnu</CardTitle>
-                <CardDescription>Sélectionnez des symptômes dans la liste ou reformulez la description.</CardDescription>
+                <CardTitle>{d.noSymptomTitle}</CardTitle>
+                <CardDescription>{d.noSymptomText}</CardDescription>
               </Card>
             )}
           </div>
