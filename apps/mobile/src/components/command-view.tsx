@@ -1,7 +1,7 @@
 import type { CommandDetail } from '@sysmaster/contracts';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { difficultyLabel, platformLabel, riskLabel } from '../lib/labels';
+import { useI18n } from '../i18n';
 import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
 
 /**
@@ -10,28 +10,29 @@ import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
  */
 export function CommandView({ command }: { command: CommandDetail }) {
   const [risksRead, setRisksRead] = useState(!command.maskedUntilRisksRead);
+  const { t } = useI18n();
   return (
     <View style={{ gap: 14 }}>
       <Title>{command.name}</Title>
       <Row>
-        <Badge>{platformLabel[command.platform] ?? command.platform}</Badge>
-        <Badge>{difficultyLabel[command.difficulty]}</Badge>
-        <Badge>{riskLabel[command.riskLevel]}</Badge>
-        {command.requiresAdmin && <Badge>Droits administrateur</Badge>}
+        <Badge>{t.labels.platform[command.platform] ?? command.platform}</Badge>
+        <Badge>{t.labels.difficulty[command.difficulty]}</Badge>
+        <Badge>{t.labels.risk[command.riskLevel]}</Badge>
+        {command.requiresAdmin && <Badge>{t.command.admin}</Badge>}
       </Row>
       <Body>{command.summary}</Body>
 
-      <Title level={2}>Pourquoi</Title>
+      <Title level={2}>{t.command.why}</Title>
       <Body>{command.why}</Body>
-      <Title level={2}>Quand l’utiliser</Title>
+      <Title level={2}>{t.command.when}</Title>
       <Body>{command.whenToUse}</Body>
 
       {command.risks.length > 0 && (
         <>
-          <Title level={2}>Risques</Title>
+          <Title level={2}>{t.command.risks}</Title>
           {command.risks.map((r) => (
             <Card key={r.text}>
-              <Body style={{ fontWeight: '700' }}>{riskLabel[r.level]}</Body>
+              <Body style={{ fontWeight: '700' }}>{t.labels.risk[r.level]}</Body>
               <Body>{r.text}</Body>
             </Card>
           ))}
@@ -40,9 +41,9 @@ export function CommandView({ command }: { command: CommandDetail }) {
 
       {risksRead ? (
         <>
-          <Title level={2}>Syntaxe</Title>
+          <Title level={2}>{t.command.syntax}</Title>
           <Code selectable={command.copyAllowed}>{command.syntax}</Code>
-          {command.examples.length > 0 && <Title level={2}>Exemples</Title>}
+          {command.examples.length > 0 && <Title level={2}>{t.command.examples}</Title>}
           {command.examples.map((e) => (
             <Card key={e.title}>
               <Body style={{ fontWeight: '700' }}>{e.title}</Body>
@@ -53,24 +54,24 @@ export function CommandView({ command }: { command: CommandDetail }) {
         </>
       ) : (
         <Card>
-          <Body>Cette commande peut endommager le système. Lisez les risques ci-dessus avant d’afficher la syntaxe et les exemples.</Body>
-          <Button title="J’ai lu les risques, afficher la commande" onPress={() => setRisksRead(true)} />
+          <Body>{t.command.dangerous}</Body>
+          <Button title={t.command.showCommand} onPress={() => setRisksRead(true)} />
         </Card>
       )}
 
-      {command.commonErrors.length > 0 && <Title level={2}>Erreurs fréquentes</Title>}
+      {command.commonErrors.length > 0 && <Title level={2}>{t.command.commonErrors}</Title>}
       {command.commonErrors.map((e) => (
         <Card key={e.error}>
           <Body style={{ fontWeight: '700' }}>{e.error}</Body>
-          <Body>Cause : {e.cause}</Body>
-          <Body>Solution : {e.fix}</Body>
+          <Body>{t.command.cause(e.cause)}</Body>
+          <Body>{t.command.fix(e.fix)}</Body>
         </Card>
       ))}
 
-      {command.bestPractices.length > 0 && <Title level={2}>Bonnes pratiques</Title>}
+      {command.bestPractices.length > 0 && <Title level={2}>{t.command.bestPractices}</Title>}
       {command.bestPractices.map((p) => <Body key={p}>• {p}</Body>)}
 
-      {command.sources.length > 0 && <Title level={2}>Sources</Title>}
+      {command.sources.length > 0 && <Title level={2}>{t.command.sources}</Title>}
       {command.sources.map((s) => <Body key={s.url} muted>{s.publisher} · {s.title}</Body>)}
     </View>
   );

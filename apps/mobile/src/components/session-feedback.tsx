@@ -2,6 +2,7 @@ import type { DiagnosticFeedbackDto } from '@sysmaster/contracts';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ApiClient } from '../lib/api';
+import { useI18n } from '../i18n';
 import { failureMessage } from '../lib/assistant';
 import { Body, Button, Card, Title } from './ui';
 
@@ -21,12 +22,13 @@ export function SessionFeedback({ api, signedIn, sessionId, hypotheses }: {
   const [saved, setSaved] = useState<Choice | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n();
 
   if (!signedIn) {
     return (
       <Card>
-        <Title level={2}>Après avoir essayé</Title>
-        <Body muted>Connectez-vous pour dire quelle piste a résolu le problème : ces retours aident à améliorer le moteur.</Body>
+        <Title level={2}>{t.feedback.title}</Title>
+        <Body muted>{t.feedback.signIn}</Body>
       </Card>
     );
   }
@@ -42,28 +44,28 @@ export function SessionFeedback({ api, signedIn, sessionId, hypotheses }: {
       });
       setSaved(choice);
     } catch (e) {
-      setError(failureMessage(e, 'diagnostic'));
+      setError(failureMessage(e, 'diagnostic', t.errors));
     } finally {
       setBusy(false);
     }
   };
 
   const options = [
-    ...hypotheses.map((h) => ({ value: h.cause, label: `Oui, c’était « ${h.label} »` })),
-    { value: 'other', label: 'Oui, mais la cause était autre' },
-    { value: 'no', label: 'Non, pas encore résolu' },
+    ...hypotheses.map((h) => ({ value: h.cause, label: t.feedback.yes(h.label) })),
+    { value: 'other', label: t.feedback.other },
+    { value: 'no', label: t.feedback.no },
   ];
   return (
     <Card>
-      <Title level={2}>Après avoir essayé</Title>
-      <Body>Une de ces pistes a-t-elle résolu le problème ?</Body>
+      <Title level={2}>{t.feedback.title}</Title>
+      <Body>{t.feedback.question}</Body>
       <View style={{ gap: 8 }} accessibilityRole="radiogroup">
         {options.map((o) => (
           <Button key={o.value} title={o.label} variant={choice === o.value ? 'primary' : 'secondary'} selected={choice === o.value} onPress={() => setChoice(o.value)} />
         ))}
       </View>
-      <Button title={saved ? 'Modifier mon retour' : 'Envoyer mon retour'} onPress={() => void send()} busy={busy} disabled={!choice || choice === saved} />
-      {saved && <Body accessibilityLiveRegion="polite">Merci, retour enregistré.</Body>}
+      <Button title={saved ? t.feedback.edit : t.feedback.send} onPress={() => void send()} busy={busy} disabled={!choice || choice === saved} />
+      {saved && <Body accessibilityLiveRegion="polite">{t.feedback.thanks}</Body>}
       {error && <Body accessibilityRole="alert">{error}</Body>}
     </Card>
   );

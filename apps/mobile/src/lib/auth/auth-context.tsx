@@ -2,6 +2,7 @@ import { AuthRequest, exchangeCodeAsync, fetchDiscoveryAsync, makeRedirectUri, R
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiClient } from '../api';
+import { currentLocale, useI18n } from '../../i18n';
 import { ContentCache, MemoryStore } from '../cache';
 import { config } from '../config';
 import { FileStore } from '../file-store';
@@ -47,7 +48,7 @@ function createServices() {
   }
   const cache = new ContentCache(store);
   const session = new SessionManager(secureStore, new KeycloakEndpoint(config.issuer, config.clientId));
-  const api = new ApiClient({ baseUrl: config.apiUrl, cache, accessToken: (o) => session.accessToken(o) });
+  const api = new ApiClient({ baseUrl: config.apiUrl, cache, accessToken: (o) => session.accessToken(o), acceptLanguage: currentLocale });
   const push = new PushRegistration(api, secureStore, nativeNotifications);
   return { cache, session, api, push };
 }
@@ -57,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t, locale } = useI18n();
 
   const loadProfile = useCallback(async () => {
     try {
@@ -95,11 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         responseType: ResponseType.Code,
         scopes: ['openid', 'profile', 'email'],
         usePKCE: true,
-        extraParams: { ui_locales: 'fr' },
+        extraParams: { ui_locales: locale },
       });
       const result = await request.promptAsync(discovery, { preferEphemeralSession: false });
       if (result.type !== 'success') {
-        if (result.type === 'error') setError(result.error?.message ?? 'La connexion a échoué.');
+        if (result.type === 'error') setError(result.error?.message ?? t.errors.signInFailed);
         return;
       }
       const tokens = await exchangeCodeAsync(
@@ -113,9 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       await loadProfile();
     } catch {
-      setError('Connexion impossible pour le moment. Vérifiez votre réseau et réessayez.');
+      setError(t.errors.signInUnavailable);
     }
-  }, [session, loadProfile]);
+  }, [session, loadProfile, locale, t]);
 
   const signOut = useCallback(async () => {
     // Avant de révoquer la session : retirer ce téléphone des notifications du compte.

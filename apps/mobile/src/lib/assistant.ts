@@ -1,24 +1,23 @@
 import type { AssistantSource, AssistantTurnDto, AssistantAnswer } from '@sysmaster/contracts';
+import { fr, type Messages } from '../i18n/fr';
 import { ApiError, OfflineError, SignInRequiredError, TimeoutError } from './api';
 
 /** L'assistant peut chercher, rédiger puis passer les garde-fous : on lui laisse plus de temps qu'à une lecture. */
 export const ASSISTANT_TIMEOUT_MS = 90_000;
 
-export const assistantLevels = [
-  { value: 'beginner', label: 'Débutant' },
-  { value: 'intermediate', label: 'Intermédiaire' },
-  { value: 'advanced', label: 'Avancé' },
-] as const;
+export const ASSISTANT_LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
+export const ASSISTANT_PLATFORMS = ['', 'linux', 'windows', 'macos', 'network'] as const;
 
-export const assistantPlatforms = [
-  { value: '', label: 'Indifférent' },
-  { value: 'linux', label: 'Linux' },
-  { value: 'windows', label: 'Windows' },
-  { value: 'macos', label: 'macOS' },
-  { value: 'network', label: 'Réseau' },
-] as const;
+export const assistantLevels = (m: Messages['assistant'] = fr.assistant) => ASSISTANT_LEVELS.map((value) => ({ value, label: m.levels[value] }));
 
-export const agentLabel = (agent: string | null) => (agent === 'diagnostician' ? 'Diagnostic' : agent === 'tutor' ? 'Tuteur' : null);
+export const assistantPlatforms = (m: Messages['assistant'] = fr.assistant) =>
+  ASSISTANT_PLATFORMS.map((value) => ({
+    value,
+    label: value === '' ? m.anyPlatform : value === 'network' ? m.network : value === 'macos' ? 'macOS' : value === 'linux' ? 'Linux' : 'Windows',
+  }));
+
+export const agentLabel = (agent: string | null, m: Messages['assistant'] = fr.assistant) =>
+  agent === 'diagnostician' ? m.agentDiagnostic : agent === 'tutor' ? m.agentTutor : null;
 
 export type SourceTarget = { kind: 'app'; route: `/commandes/${string}` } | { kind: 'web'; url: string } | null;
 
@@ -46,14 +45,11 @@ export const turnsFrom = (dto: AssistantTurnDto[]): Turn[] =>
   dto.map((t) => ({ messageId: t.reply ? t.messageId : null, question: t.question, reply: t.reply, agent: t.agent }));
 
 /** Message à montrer quand une question ou une analyse échoue (quota, service indisponible, réseau). */
-export function failureMessage(e: unknown, what: 'assistant' | 'diagnostic'): string {
-  if (e instanceof SignInRequiredError) return 'Connectez-vous depuis l’onglet Compte pour continuer.';
-  if (e instanceof TimeoutError) {
-    return what === 'assistant'
-      ? 'L’assistant n’a pas répondu à temps. Votre question est peut-être enregistrée : retrouvez-la dans vos conversations, ou reposez-la.'
-      : 'L’analyse n’a pas répondu à temps. Réessayez dans un instant.';
-  }
-  if (e instanceof OfflineError) return 'Pas de connexion : cette fonction a besoin du réseau.';
+export function failureMessage(e: unknown, what: 'assistant' | 'diagnostic', m: Messages['errors'] = fr.errors): string {
+  if (e instanceof SignInRequiredError) return m.signInToContinue;
+  if (e instanceof TimeoutError) return what === 'assistant' ? m.assistantTimeout : m.analysisTimeout;
+  if (e instanceof OfflineError) return m.needsNetwork;
+  // Message de l'API : déjà dans la langue de l'application (Accept-Language).
   if (e instanceof ApiError) return e.message;
-  return 'Une erreur est survenue. Réessayez dans un instant.';
+  return m.generic;
 }

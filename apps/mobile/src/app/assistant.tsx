@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AnswerView } from '../components/assistant-answer';
 import { Body, Button, Card, Choice, ErrorView, Field, Loading, Screen, Title } from '../components/ui';
-import { ASSISTANT_TIMEOUT_MS, assistantLevels, assistantPlatforms, failureMessage, turnsFrom, type Turn } from '../lib/assistant';
+import { useI18n } from '../i18n';
+import { ASSISTANT_LEVELS, ASSISTANT_PLATFORMS, ASSISTANT_TIMEOUT_MS, assistantLevels, assistantPlatforms, failureMessage, turnsFrom, type Turn } from '../lib/assistant';
 import { useAuth } from '../lib/auth/auth-context';
 import { useTheme } from '../lib/theme';
 
-type Level = (typeof assistantLevels)[number]['value'];
-type PlatformChoice = (typeof assistantPlatforms)[number]['value'];
+type Level = (typeof ASSISTANT_LEVELS)[number];
+type PlatformChoice = (typeof ASSISTANT_PLATFORMS)[number];
 
 /**
  * Assistant. Les questions et réponses restent sur le serveur (conversations effacées après un an sans
@@ -18,6 +19,7 @@ type PlatformChoice = (typeof assistantPlatforms)[number]['value'];
 export default function Assistant() {
   const t = useTheme();
   const { api, status, signIn } = useAuth();
+  const { t: m } = useI18n();
   const params = useLocalSearchParams<{ id?: string }>();
   const [conversationId, setConversationId] = useState<string | undefined>(params.id);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -47,9 +49,9 @@ export default function Assistant() {
   if (status !== 'signedIn') {
     return (
       <Screen>
-        <Title>Assistant</Title>
-        <Body>Connectez-vous pour poser une question à l’assistant et retrouver vos conversations.</Body>
-        <Button title="Se connecter" onPress={() => void signIn()} />
+        <Title>{m.assistant.title}</Title>
+        <Body>{m.assistant.signInText}</Body>
+        <Button title={m.common.signIn} onPress={() => void signIn()} />
       </Screen>
     );
   }
@@ -70,7 +72,7 @@ export default function Assistant() {
       setQuestion('');
       if (!conversationId) setConversationId(res.conversationId);
     } catch (e) {
-      setError(failureMessage(e, 'assistant'));
+      setError(failureMessage(e, 'assistant', m.errors));
     } finally {
       setAsking(null);
     }
@@ -84,15 +86,16 @@ export default function Assistant() {
 
   return (
     <Screen>
-      <Title>Assistant</Title>
-      {turns.length > 0 && <Button title="Nouvelle conversation" variant="secondary" onPress={newConversation} />}
+      <Title>{m.assistant.title}</Title>
+      {m.assistant.answersInFrench ? <Body muted>{m.assistant.answersInFrench}</Body> : null}
+      {turns.length > 0 && <Button title={m.assistant.newConversation} variant="secondary" onPress={newConversation} />}
       {loadingTurns && <Loading />}
       {loadError && <ErrorView error={loadError} onRetry={() => setReloadTick((n) => n + 1)} />}
 
       {turns.map((turn, i) => (
         <View key={turn.messageId ?? `q-${i}`} style={{ gap: 8 }}>
           <View style={{ alignSelf: 'flex-end', maxWidth: '90%', backgroundColor: t.code, borderRadius: 12, padding: 12 }}>
-            <Body accessibilityLabel={`Votre question : ${turn.question}`}>{turn.question}</Body>
+            <Body accessibilityLabel={m.assistant.yourQuestion(turn.question)}>{turn.question}</Body>
           </View>
           {turn.reply ? (
             <AnswerView
@@ -101,33 +104,33 @@ export default function Assistant() {
               onRate={turn.messageId ? (rating) => api.put(`/assistant/messages/${turn.messageId}/feedback`, { rating }) : undefined}
             />
           ) : (
-            <Body muted>Pas de réponse : l’assistant était indisponible. Reposez la question.</Body>
+            <Body muted>{m.assistant.noReply}</Body>
           )}
         </View>
       ))}
 
       {asking && (
         <Card>
-          <View accessible accessibilityLiveRegion="polite" accessibilityLabel="L’assistant prépare sa réponse" style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <View accessible accessibilityLiveRegion="polite" accessibilityLabel={m.assistant.preparing} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <ActivityIndicator color={t.primary} />
-            <Body muted style={{ flex: 1 }}>Recherche dans la base de connaissances, puis vérification par les garde-fous…</Body>
+            <Body muted style={{ flex: 1 }}>{m.assistant.searching}</Body>
           </View>
         </Card>
       )}
 
       <Field
-        label="Votre question"
+        label={m.assistant.question}
         value={question}
         onChangeText={setQuestion}
         multiline
         maxLength={4000}
-        placeholder="ex. Mon service nginx ne démarre plus après une mise à jour, comment trouver pourquoi ?"
-        hint="Ne collez pas de mots de passe, de clés ni de données personnelles. L’assistant ne lance aucune commande : c’est vous qui décidez."
+        placeholder={m.assistant.placeholder}
+        hint={m.assistant.questionHint}
       />
-      <Choice label="Plateforme" options={assistantPlatforms} value={platform} onChange={setPlatform} />
-      <Choice label="Niveau" options={assistantLevels} value={level} onChange={setLevel} />
-      <Button title="Demander" onPress={() => void ask()} busy={Boolean(asking)} disabled={question.trim().length < 3} />
-      {remaining !== null && <Body muted>{remaining} question{remaining > 1 ? 's' : ''} restante{remaining > 1 ? 's' : ''} aujourd’hui</Body>}
+      <Choice label={m.assistant.platform} options={assistantPlatforms(m.assistant)} value={platform} onChange={setPlatform} />
+      <Choice label={m.assistant.level} options={assistantLevels(m.assistant)} value={level} onChange={setLevel} />
+      <Button title={m.assistant.ask} onPress={() => void ask()} busy={Boolean(asking)} disabled={question.trim().length < 3} />
+      {remaining !== null && <Body muted>{m.assistant.remaining(remaining)}</Body>}
       {error && <Body accessibilityRole="alert">{error}</Body>}
     </Screen>
   );

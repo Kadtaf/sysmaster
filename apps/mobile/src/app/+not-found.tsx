@@ -1,12 +1,14 @@
 import { Link } from 'expo-router';
 import { Body, Screen, Title } from '../components/ui';
+import { useI18n } from '../i18n';
 
 export default function NotFound() {
+  const { t } = useI18n();
   return (
     <Screen>
-      <Title>Page introuvable</Title>
-      <Body>Ce lien ne correspond à aucun écran de l’application.</Body>
-      <Link href="/" accessibilityRole="link"><Body style={{ textDecorationLine: 'underline' }}>Retour à l’accueil</Body></Link>
+      <Title>{t.notFound.title}</Title>
+      <Body>{t.notFound.text}</Body>
+      <Link href="/" accessibilityRole="link"><Body style={{ textDecorationLine: 'underline' }}>{t.notFound.home}</Body></Link>
     </Screen>
   );
 }

@@ -44,6 +44,6 @@ export async function readWithAi(api: ApiClient, uri: string, platform: string):
 }
 
 /** Texte ajouté à l'extrait de journal, comme sur le site. */
-export function evidenceFrom(reading: ScreenshotReadingDto): string {
-  return ['--- Capture lue par l’IA ---', reading.description, reading.visibleText].filter(Boolean).join('\n');
+export function evidenceFrom(reading: ScreenshotReadingDto, header = '--- Capture lue par l’IA ---'): string {
+  return [header, reading.description, reading.visibleText].filter(Boolean).join('\n');
 }
