@@ -26,6 +26,22 @@ describeDb('API (e2e, PostgreSQL)', () => {
     expect(res.body).toMatchObject({ status: 'ok', database: 'up' });
   });
 
+  it('les messages d’erreur suivent Accept-Language, le français par défaut', async () => {
+    const get = (lang?: string) => {
+      const req = request(app.getHttpServer()).get('/api/v1/learning/courses/cours-inexistant');
+      return (lang ? req.set('Accept-Language', lang) : req).expect(404);
+    };
+    expect((await get()).body).toMatchObject({ statusCode: 404, message: 'Cours « cours-inexistant » introuvable' });
+    expect((await get('fr-FR,fr;q=0.9,en;q=0.8')).body.message).toBe('Cours « cours-inexistant » introuvable');
+    const en = await get('en-GB,en;q=0.9');
+    expect(en.body).toMatchObject({ statusCode: 404, message: 'Course “cours-inexistant” not found' });
+    expect(en.headers.vary).toMatch(/Accept-Language/i);
+    // Les erreurs de validation gardent leur forme : seuls les messages changent.
+    const invalid = await request(app.getHttpServer()).post('/api/v1/diagnostic/analyze').set('Accept-Language', 'en').send({ platform: 'windows' }).expect(400);
+    expect(invalid.body.statusCode).toBe(400);
+    expect(JSON.stringify(invalid.body.message)).not.toMatch(/[éèà]/);
+  });
+
   it('GET /learning/paths', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/learning/paths').expect(200);
     expect(res.body.map((p: { slug: string }) => p.slug)).toContain('administrateur-linux');

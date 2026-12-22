@@ -5,7 +5,7 @@ import { describeMasked, type ScreenshotReadingDto } from '@sysmaster/contracts'
 import { ImageUp, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/client';
-import { publicApiBase } from '@/lib/api';
+import { localeHeader, publicApiBase } from '@/lib/api-base';
 import { prepareForVision, readScreenshot, SCREENSHOT_MAX_BYTES, SCREENSHOT_TYPES } from '@/lib/ocr';
 
 type State =
@@ -73,7 +73,7 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
       form.append('image', image, image.type === 'image/png' ? 'capture.png' : 'capture.jpg');
       const res = await fetch(`${publicApiBase}/diagnostic/screenshot`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { ...localeHeader(), Authorization: `Bearer ${token}` },
         body: form,
       });
       const body = (await res.json()) as ScreenshotReadingDto & { message?: string | string[] };

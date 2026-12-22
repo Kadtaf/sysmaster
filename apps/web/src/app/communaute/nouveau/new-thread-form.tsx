@@ -8,7 +8,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { RISK_LEVELS, SCRIPT_LANGUAGES, type CommunityCategoryDto, type RiskLevel, type ScriptLanguage, type SimilarThreadDto, type ThreadKind } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { publicApiBase } from '@/lib/api';
+import { publicApiBase } from '@/lib/api-base';
 import { ApiError, apiRequest } from '@/lib/client-api';
 import { useI18n } from '@/i18n/client';
 

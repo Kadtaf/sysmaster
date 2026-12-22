@@ -1,6 +1,6 @@
 'use client';
 
-import { publicApiBase } from '@/lib/api';
+import { localeHeader, publicApiBase } from '@/lib/api-base';
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly body: Record<string, unknown>) {
@@ -14,6 +14,7 @@ export async function apiPost<T>(path: string, accessToken: string | undefined, 
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...localeHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -29,6 +30,7 @@ export async function apiPut(path: string, accessToken: string | undefined, body
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
+      ...localeHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: JSON.stringify(body),
@@ -42,6 +44,7 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | '
     method,
     headers: {
       'Content-Type': 'application/json',
+      ...localeHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -66,6 +69,7 @@ export async function apiStream<E extends { event: string; data: unknown }>(
     headers: {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
+      ...localeHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: JSON.stringify(body),

@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { publicApiBase } from '@/lib/api';
+import { publicApiBase } from '@/lib/api-base';
 import { cn } from '@/lib/utils';
 import { Field, FormProps, inputClass, LinesInput, ListEditor, RiskSelect } from './form-kit';
 

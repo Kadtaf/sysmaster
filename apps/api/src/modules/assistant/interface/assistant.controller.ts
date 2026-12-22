@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpException, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AskAssistantSchema, AssistantFeedbackSchema, type AssistantReplyDto, type AssistantStreamEvent } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser } from '../../iam/interface/auth.decorators';
 import { AssistantService } from '../application/assistant.service';
+import { requestLocale, translateMessage } from '../../../shared/i18n/localize';
 import { LIMITS, RateLimit } from '../../../shared/security/rate-limit';
 
 /** Ce que le contrôleur utilise de la réponse Express (sans dépendre de ses types). */
@@ -35,7 +36,7 @@ export class AssistantController {
   @ApiOperation({
     summary: 'Même question, en flux (Server-Sent Events) : meta, delta (résumé et explication), puis reply ; les étapes et commandes n’arrivent qu’avec reply, après les garde-fous',
   })
-  async askStream(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown, @Res() res: SseResponse): Promise<void> {
+  async askStream(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown, @Res() res: SseResponse, @Headers('accept-language') lang?: string): Promise<void> {
     const input = parse(AskAssistantSchema, body);
     // L'en-tête 200 ne part qu'au premier événement : un quota atteint ou un service injoignable
     // reste une erreur HTTP ordinaire (429, 503), traitée par les filtres de Nest.
@@ -54,7 +55,7 @@ export class AssistantController {
       if (!open) throw err;
       const status = err instanceof HttpException ? err.getStatus() : 500;
       const message = err instanceof HttpException ? err.message : 'Erreur interne.';
-      send({ event: 'error', data: { message, status } });
+      send({ event: 'error', data: { message: translateMessage(message, requestLocale(lang)), status } });
     }
     res.end();
   }

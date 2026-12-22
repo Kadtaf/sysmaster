@@ -10,7 +10,7 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { useI18n } from '@/i18n/client';
-import { publicApiBase } from '@/lib/api';
+import { localeHeader, publicApiBase } from '@/lib/api-base';
 import { MachineReportReader } from './machine-report';
 import { ScreenshotReader } from './screenshot-reader';
 import { SessionFeedback } from './session-feedback';
@@ -75,6 +75,7 @@ export function DiagnosticForm() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...localeHeader(),
           // Connecté : le diagnostic rejoint l'historique de l'utilisateur. Anonyme : il reste possible.
           ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
         },

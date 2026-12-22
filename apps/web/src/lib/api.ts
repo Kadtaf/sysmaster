@@ -1,10 +1,20 @@
 import { redirect } from 'next/navigation';
+import { getLocale } from '@/i18n/server';
 
 /**
  * Accès à l'API. Côté serveur on utilise l'URL interne (réseau Docker), côté navigateur l'URL publique.
  */
 const serverBase = process.env.API_URL_INTERNAL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-export const publicApiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+export { publicApiBase } from './api-base';
+
+/** Langue de la page en cours, transmise à l'API pour ses messages ; hors requête (build) : le français. */
+async function pageLocale(): Promise<string> {
+  try {
+    return await getLocale();
+  } catch {
+    return 'fr';
+  }
+}
 
 export class ApiUnavailableError extends Error {}
 
@@ -20,7 +30,7 @@ export async function apiGet<T>(path: string, accessToken?: string): Promise<T |
   try {
     res = await fetch(`${serverBase}${path}`, {
       cache: 'no-store',
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      headers: { 'Accept-Language': await pageLocale(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
     });
   } catch {
     throw new ApiUnavailableError(`API injoignable (${serverBase})`);

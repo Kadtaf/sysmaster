@@ -11,7 +11,7 @@ import { OrganisationDomains } from './organisation-domains';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { publicApiBase } from '@/lib/api';
+import { publicApiBase } from '@/lib/api-base';
 import { apiRequest } from '@/lib/client-api';
 import { useI18n } from '@/i18n/client';
 import { INTL_LOCALE } from '@/i18n/config';
