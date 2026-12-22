@@ -13,12 +13,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
 import { apiRequest } from '@/lib/client-api';
-import { licenceStateLabel, organizationKindLabel, organizationRoleLabel } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'long' }) : '—');
 const field = 'mt-1 w-full rounded-md border bg-card p-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 
 function CopyLink({ link }: { link: string }) {
+  const t = useI18n().t.org;
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -28,7 +29,7 @@ function CopyLink({ link }: { link: string }) {
       onClick={() => void navigator.clipboard.writeText(link).then(() => setDone(true))}
     >
       {done ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-      {done ? 'Lien copié' : 'Copier le lien'}
+      {done ? t.linkCopied : t.copyLink}
     </Button>
   );
 }
@@ -38,6 +39,9 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
   salesEmail: string | null;
 }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.org;
+  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'long' }) : '—');
   const token = session?.accessToken;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +58,7 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
         await fn();
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Opération impossible');
+        setError(e instanceof Error ? e.message : t.failed);
       }
     });
 
@@ -72,15 +76,15 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
   const downloadCsv = () =>
     run(async () => {
       const res = await fetch(`${publicApiBase}/organizations/${org.id}/progress.csv`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error('Export impossible');
+      if (!res.ok) throw new Error(t.exportFailed);
       const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `progression-${org.slug}.csv` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: t.csvName(org.slug) });
       a.click();
       URL.revokeObjectURL(url);
     });
 
   const leave = () => {
-    if (!confirm(`Quitter ${org.name} ? Vous perdrez l’accès donné par sa licence.`)) return;
+    if (!confirm(t.leaveConfirm(org.name))) return;
     run(async () => {
       await apiRequest('DELETE', `/organizations/${org.id}/members/${myId}`, token);
       router.push('/organisation');
@@ -92,80 +96,78 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-3xl font-bold">{org.name}</h1>
-          <Badge>{organizationKindLabel[org.kind]}</Badge>
+          <Badge>{t.kinds[org.kind]}</Badge>
         </div>
         <p className="mt-2 text-muted-foreground">
-          Votre rôle : {organizationRoleLabel[org.role]}. {licenceStateLabel[org.licence.state]}
-          {org.licence.endsAt && ` (fin le ${date(org.licence.endsAt)})`}.
+          {t.yourRole(t.roles[org.role] ?? org.role, t.licenceStates[org.licence.state] ?? org.licence.state)}
+          {org.licence.endsAt && t.ends(date(org.licence.endsAt))}.
         </p>
       </div>
 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <Card>
-        <CardTitle>Sièges</CardTitle>
+        <CardTitle>{t.seats}</CardTitle>
         <p className="mt-2 text-2xl font-semibold">{org.seatsUsed} / {org.seats}</p>
         <CardDescription>
-          Chaque membre occupe un siège, et chaque invitation en attente en réserve un jusqu’à son expiration.
-          Un siège donne l’accès Pro tant que la licence est en cours.
+          {t.seatsLead}
         </CardDescription>
       </Card>
 
       {payment === 'ok' && (
         <p role="status" className="rounded-md border p-3 text-sm">
-          Paiement reçu : les sièges ou la prolongation s’appliquent dès que Stripe le confirme. Actualisez la page dans quelques secondes.
+          {t.seatsPaid}
         </p>
       )}
-      {payment === 'annule' && <p role="status" className="rounded-md border p-3 text-sm">Paiement annulé : rien n’a été débité.</p>}
+      {payment === 'annule' && <p role="status" className="rounded-md border p-3 text-sm">{t.cancelled}</p>}
       {org.canManage && offer && <LicencePurchase orgId={org.id} offer={offer} endsAt={org.licence.endsAt} salesEmail={salesEmail} />}
 
       {org.canManage && (
         <Card className="space-y-4">
-          <CardTitle>Inviter des membres</CardTitle>
+          <CardTitle>{t.invite}</CardTitle>
           <form onSubmit={invite} className="space-y-3">
             <label className="block text-sm font-medium">
-              Adresses e-mail (une par ligne, ou séparées par des virgules)
+              {t.emails}
               <textarea rows={4} value={emails} onChange={(e) => setEmails(e.target.value)} className={field} autoComplete="off" />
             </label>
             <label className="block text-sm font-medium">
-              Rôle
+              {t.role}
               <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className={field}>
-                {INVITABLE_ROLES.map((r) => <option key={r} value={r}>{organizationRoleLabel[r]}</option>)}
+                {INVITABLE_ROLES.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
               </select>
             </label>
             <p className="text-xs text-muted-foreground">
-              {free > 0 ? `${free} siège(s) libre(s).` : 'Plus aucun siège libre.'} La personne doit se connecter avec l’adresse invitée.
-              Le lien est valable 14 jours.
+              {t.freeSeats(free)} {t.inviteNote}
             </p>
-            <Button type="submit" disabled={pending || free <= 0 || org.licence.state !== 'active'}>Inviter</Button>
+            <Button type="submit" disabled={pending || free <= 0 || org.licence.state !== 'active'}>{t.inviteButton}</Button>
           </form>
           {sent && (
             <div role="status" className="space-y-2 rounded-md border p-3 text-sm">
-              <p className="font-medium">{sent.invitations.length} invitation(s) créée(s).</p>
-              {sent.skipped.length > 0 && <p>Déjà membres ou déjà invités : {sent.skipped.join(', ')}.</p>}
+              <p className="font-medium">{t.created(sent.invitations.length)}</p>
+              {sent.skipped.length > 0 && <p>{t.skipped(sent.skipped.join(', '))}</p>}
               <ul className="space-y-2">
                 {sent.invitations.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-2">
                     <span className="break-all">{i.email}</span>
-                    {i.emailed ? <Badge>e-mail envoyé</Badge> : i.link && <CopyLink link={i.link} />}
+                    {i.emailed ? <Badge>{t.emailed}</Badge> : i.link && <CopyLink link={i.link} />}
                   </li>
                 ))}
               </ul>
               {sent.invitations.some((i) => !i.emailed) && (
-                <p className="text-xs text-muted-foreground">Les e-mails ne sont pas encore activés : transmettez vous-même ces liens. Ils ne seront plus affichés.</p>
+                <p className="text-xs text-muted-foreground">{t.linksNote}</p>
               )}
             </div>
           )}
           {org.invitations.length > 0 && (
             <div>
-              <h2 className="text-base font-semibold">Invitations en attente</h2>
+              <h2 className="text-base font-semibold">{t.pending}</h2>
               <ul className="mt-2 divide-y rounded-md border text-sm">
                 {org.invitations.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                    <span className="break-all">{i.email} · {organizationRoleLabel[i.role]} · expire le {date(i.expiresAt)}</span>
+                    <span className="break-all">{i.email} · {t.expires(t.roles[i.role] ?? i.role, date(i.expiresAt))}</span>
                     <Button variant="outline" size="sm" disabled={pending}
                       onClick={() => run(() => apiRequest('DELETE', `/organizations/${org.id}/invitations/${i.id}`, token))}>
-                      Annuler
+                      {t.cancel}
                     </Button>
                   </li>
                 ))}
@@ -178,7 +180,7 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
       {org.canManage && <OrganisationDomains orgId={org.id} domains={org.domains} sso={org.sso} />}
 
       <Card>
-        <CardTitle>Membres ({org.members.length})</CardTitle>
+        <CardTitle>{t.members(org.members.length)}</CardTitle>
         <ul className="mt-3 divide-y text-sm">
           {org.members.map((m) => (
             <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -188,18 +190,18 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
               </span>
               {org.canManage && m.role !== 'org_owner' && m.userId !== myId ? (
                 <span className="flex items-center gap-2">
-                  <label className="sr-only" htmlFor={`role-${m.userId}`}>Rôle de {m.displayName}</label>
+                  <label className="sr-only" htmlFor={`role-${m.userId}`}>{t.roleOf(m.displayName)}</label>
                   <select id={`role-${m.userId}`} value={m.role} disabled={pending} className="rounded-md border bg-card p-1 text-sm"
                     onChange={(e) => run(() => apiRequest('PATCH', `/organizations/${org.id}/members/${m.userId}`, token, { role: e.target.value as OrganizationRole }))}>
-                    {INVITABLE_ROLES.map((r) => <option key={r} value={r}>{organizationRoleLabel[r]}</option>)}
+                    {INVITABLE_ROLES.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
                   </select>
                   <Button variant="outline" size="sm" disabled={pending}
-                    onClick={() => confirm(`Retirer ${m.displayName} ? Son siège sera libéré.`) && run(() => apiRequest('DELETE', `/organizations/${org.id}/members/${m.userId}`, token))}>
-                    Retirer
+                    onClick={() => confirm(t.removeConfirm(m.displayName)) && run(() => apiRequest('DELETE', `/organizations/${org.id}/members/${m.userId}`, token))}>
+                    {t.remove}
                   </Button>
                 </span>
               ) : (
-                <Badge>{organizationRoleLabel[m.role]}</Badge>
+                <Badge>{t.roles[m.role]}</Badge>
               )}
             </li>
           ))}
@@ -209,26 +211,25 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
       {progress && (
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Progression des membres</CardTitle>
+            <CardTitle>{t.progress}</CardTitle>
             <Button variant="outline" size="sm" onClick={downloadCsv} disabled={pending}>
-              <Download className="size-4" aria-hidden /> Exporter en CSV
+              <Download className="size-4" aria-hidden /> {t.exportCsv}
             </Button>
           </div>
           <CardDescription>
-            Ce que vous voyez : niveau, XP, leçons, labs, parcours et certifications valides. Jamais les conversations avec l’assistant,
-            les diagnostics ni les messages privés.
+            {t.progressLead}
           </CardDescription>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau de progression">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.progressTable}>
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="text-muted-foreground">
                 <tr>
-                  <th scope="col" className="py-2 pr-3 font-medium">Nom</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Niveau</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Leçons</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Labs</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Parcours</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Certifications</th>
-                  <th scope="col" className="py-2 font-medium">Dernière activité</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.name}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.level}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.lessons}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.labs}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.paths}</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">{t.cols.certs}</th>
+                  <th scope="col" className="py-2 font-medium">{t.cols.last}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -238,7 +239,7 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
                     <td className="py-2 pr-3">{m.level} ({m.totalXp} XP)</td>
                     <td className="py-2 pr-3">{m.lessonsCompleted}</td>
                     <td className="py-2 pr-3">{m.labsSolved}</td>
-                    <td className="py-2 pr-3">{m.paths.map((p) => `${p.title} : ${p.completedAt ? 'terminé' : `${p.progressPct} %`}`).join(' · ') || '—'}</td>
+                    <td className="py-2 pr-3">{m.paths.map((p) => t.pathProgress(p.title, Boolean(p.completedAt), p.progressPct)).join(' · ') || '—'}</td>
                     <td className="py-2 pr-3">{m.certificates.map((c) => c.title).join(', ') || '—'}</td>
                     <td className="py-2">{m.lastActivity ? date(m.lastActivity) : '—'}</td>
                   </tr>
@@ -250,7 +251,7 @@ export function OrganisationView({ org, progress, myId, offer, payment, salesEma
       )}
 
       {org.role !== 'org_owner' && (
-        <Button variant="outline" onClick={leave} disabled={pending}>Quitter l’organisation</Button>
+        <Button variant="outline" onClick={leave} disabled={pending}>{t.leave}</Button>
       )}
     </div>
   );

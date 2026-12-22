@@ -5,10 +5,14 @@ import type { SellerStatusDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { authOptions } from '@/lib/auth';
+import { getI18n } from '@/i18n/server';
 import { SellerPanel } from './seller-panel';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Vendre mes contenus', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.seller.title, robots: { index: false } };
+}
 
 type Props = { searchParams: Promise<{ versements?: string }> };
 

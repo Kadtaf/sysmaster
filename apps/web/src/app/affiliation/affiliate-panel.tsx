@@ -7,16 +7,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/lib/billing';
 import { apiRequest } from '@/lib/client-api';
-
-const commissionLabel: Record<AffiliateCommissionStatus, string> = {
-  pending: 'En attente', available: 'Versable', paid: 'Versée', void: 'Annulée',
-};
-const payoutLabel = { pending: 'En cours', paid: 'Versé', failed: 'Échoué' } as const;
-const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
 /** Adhésion, lien d'invitation, soldes, commissions et coordonnées de versement (Stripe Connect). */
 export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatusDto; returned: 'retour' | 'relancer' | null }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.affiliation;
+  const p = all.payouts;
+  const intl = INTL_LOCALE[locale];
+  const commissionLabel: Record<AffiliateCommissionStatus, string> = t.commissionStatus;
+  const day = (iso: string) => new Date(iso).toLocaleDateString(intl);
+  const money = (cents: number, currency?: string) => formatPrice(cents, currency, intl);
   const [status, setStatus] = useState(initial);
   const [accepted, setAccepted] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -32,7 +35,7 @@ export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatus
       try {
         await fn();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Action impossible');
+        setError(e instanceof Error ? e.message : p.failed);
       }
     });
   const join = () => run(async () => setStatus(await apiRequest<AffiliateStatusDto>('POST', '/me/affiliate', session?.accessToken, { acceptTerms: true })));
@@ -49,21 +52,17 @@ export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatus
 
   const rules = (
     <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
-      <li>Vous touchez {program.commissionPct} % de chaque paiement d’abonnement de vos filleuls (hors taxes), pendant leurs {program.months} premiers mois.</li>
-      <li>Est filleul la personne qui accepte votre invitation dans les {program.claimWindowDays} jours suivant la création de son compte, et qui ne s’est jamais abonnée.</li>
-      <li>Une commission devient versable {program.holdDays} jours après le paiement (délai de remboursement). Une commission sur un paiement remboursé est annulée.</li>
-      <li>Les versements se font par virement sur votre compte, à partir de {formatPrice(program.minPayoutCents)} de solde versable. Vos coordonnées sont saisies chez Stripe, jamais chez nous.</li>
-      <li>Vos filleuls ne vous sont jamais nommés : vous voyez seulement leur nombre et vos commissions. Pas d’auto-parrainage, pas de faux comptes : le compte d’affiliation peut être suspendu.</li>
+      {t.rules({ ...program, minPayout: money(program.minPayoutCents) }).map((rule) => <li key={rule}>{rule}</li>)}
     </ul>
   );
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Affiliation</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">Recommandez SysMaster : chaque abonnement de vos filleuls vous rapporte une commission.</p>
+        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <p className="mt-2 max-w-2xl text-muted-foreground">{t.lead}</p>
         {!program.paymentEnabled && (
-          <p className="mt-2 text-sm font-medium">Le paiement en ligne n’est pas encore ouvert : vous pouvez adhérer et partager votre lien, les commissions commenceront avec les abonnements.</p>
+          <p className="mt-2 text-sm font-medium">{t.paymentClosed}</p>
         )}
       </div>
 
@@ -71,14 +70,14 @@ export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatus
 
       {!affiliate ? (
         <Card>
-          <CardTitle>Les règles du programme</CardTitle>
+          <CardTitle>{t.programRules}</CardTitle>
           {rules}
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); join(); }}>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
-              <span>J’accepte ces conditions et le traitement de mes données d’affiliation (code, commissions, versements) décrit dans la politique de confidentialité.</span>
+              <span>{t.accept}</span>
             </label>
-            <Button type="submit" disabled={pending || !accepted}>Rejoindre le programme</Button>
+            <Button type="submit" disabled={pending || !accepted}>{t.join}</Button>
           </form>
         </Card>
       ) : (
@@ -86,58 +85,58 @@ export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatus
           {affiliate.status !== 'active' && (
             <p role="status" className="text-sm font-medium">
               {affiliate.status === 'suspended'
-                ? 'Votre compte d’affiliation est suspendu : votre lien ne fonctionne plus et aucune commission ne s’ajoute. Contactez-nous pour en savoir plus.'
-                : 'Votre compte d’affiliation est fermé.'}
+                ? t.suspended
+                : t.closed}
             </p>
           )}
           <Card>
-            <CardTitle>Votre lien d’invitation</CardTitle>
-            <CardDescription>Code {affiliate.code} · commission de {affiliate.commissionPct} %</CardDescription>
+            <CardTitle>{t.yourLink}</CardTitle>
+            <CardDescription>{t.code(affiliate.code, affiliate.commissionPct)}</CardDescription>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="invitation-link">Lien d’invitation</label>
+              <label className="sr-only" htmlFor="invitation-link">{t.linkLabel}</label>
               <input id="invitation-link" readOnly value={link} className="min-w-0 flex-1 rounded-md border bg-card p-2 font-mono text-sm" onFocus={(e) => e.target.select()} />
-              <Button variant="outline" onClick={copy} disabled={!link || affiliate.status !== 'active'}>Copier le lien</Button>
+              <Button variant="outline" onClick={copy} disabled={!link || affiliate.status !== 'active'}>{t.copy}</Button>
             </div>
-            <p role="status" className="mt-2 text-sm">{copied ? 'Lien copié.' : ''}</p>
+            <p role="status" className="mt-2 text-sm">{copied ? t.copied : ''}</p>
           </Card>
 
           <Card>
-            <CardTitle>Vos résultats</CardTitle>
+            <CardTitle>{p.results}</CardTitle>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-              <div><dt className="text-muted-foreground">Filleuls</dt><dd className="text-lg font-semibold">{affiliate.referrals} (dont {affiliate.converted} abonnés)</dd></div>
-              <div><dt className="text-muted-foreground">En attente</dt><dd className="text-lg font-semibold">{formatPrice(affiliate.pendingCents)}</dd></div>
-              <div><dt className="text-muted-foreground">Versable</dt><dd className="text-lg font-semibold">{formatPrice(affiliate.availableCents)}</dd></div>
-              <div><dt className="text-muted-foreground">Déjà versé</dt><dd className="text-lg font-semibold">{formatPrice(affiliate.paidCents)}</dd></div>
+              <div><dt className="text-muted-foreground">{t.referrals}</dt><dd className="text-lg font-semibold">{t.referralCount(affiliate.referrals, affiliate.converted)}</dd></div>
+              <div><dt className="text-muted-foreground">{p.pending}</dt><dd className="text-lg font-semibold">{money(affiliate.pendingCents)}</dd></div>
+              <div><dt className="text-muted-foreground">{p.available}</dt><dd className="text-lg font-semibold">{money(affiliate.availableCents)}</dd></div>
+              <div><dt className="text-muted-foreground">{p.paid}</dt><dd className="text-lg font-semibold">{money(affiliate.paidCents)}</dd></div>
             </dl>
           </Card>
 
           <Card>
-            <CardTitle>Coordonnées de versement</CardTitle>
+            <CardTitle>{p.details}</CardTitle>
             <CardDescription>
               {affiliate.payoutsEnabled
-                ? 'Votre compte de versement est prêt. Les virements arrivent sur le compte bancaire indiqué chez Stripe.'
+                ? p.ready
                 : affiliate.connected
-                  ? 'Votre compte de versement n’est pas encore complet : Stripe attend encore des informations.'
-                  : 'Pour recevoir vos commissions, indiquez vos coordonnées bancaires et votre identité chez Stripe, notre prestataire de paiement.'}
+                  ? p.incomplete
+                  : t.noDetails}
             </CardDescription>
-            {returned === 'relancer' && <p role="status" className="mt-2 text-sm">Le formulaire Stripe a expiré : reprenez-le.</p>}
-            {returned === 'retour' && !affiliate.payoutsEnabled && <p role="status" className="mt-2 text-sm">Merci. Stripe vérifie vos informations, cela peut prendre quelques minutes.</p>}
+            {returned === 'relancer' && <p role="status" className="mt-2 text-sm">{p.expired}</p>}
+            {returned === 'retour' && !affiliate.payoutsEnabled && <p role="status" className="mt-2 text-sm">{p.checking}</p>}
             <Button className="mt-3" variant="outline" onClick={connect} disabled={pending || !program.paymentEnabled || affiliate.status !== 'active'}>
-              {affiliate.payoutsEnabled ? 'Ouvrir mon espace Stripe' : affiliate.connected ? 'Compléter chez Stripe' : 'Renseigner mes coordonnées'}
+              {affiliate.payoutsEnabled ? p.openStripe : affiliate.connected ? p.complete : p.enter}
             </Button>
           </Card>
 
           <section aria-labelledby="commissions" className="space-y-2">
-            <h2 id="commissions" className="text-xl font-semibold">Commissions</h2>
+            <h2 id="commissions" className="text-xl font-semibold">{t.commissions}</h2>
             {affiliate.commissions.length === 0 ? (
-              <CardDescription>Aucune commission pour l’instant.</CardDescription>
+              <CardDescription>{t.noCommission}</CardDescription>
             ) : (
               <table className="w-full text-left text-sm">
-                <thead><tr><th scope="col" className="py-1">Date</th><th scope="col">Montant</th><th scope="col">État</th><th scope="col">Versable le</th></tr></thead>
+                <thead><tr><th scope="col" className="py-1">{p.date}</th><th scope="col">{t.amount}</th><th scope="col">{t.state}</th><th scope="col">{t.availableOn}</th></tr></thead>
                 <tbody>
                   {affiliate.commissions.map((c, i) => (
                     <tr key={i} className="border-t">
-                      <td className="py-1">{day(c.createdAt)}</td><td>{formatPrice(c.amountCents, c.currency)}</td>
+                      <td className="py-1">{day(c.createdAt)}</td><td>{money(c.amountCents, c.currency)}</td>
                       <td>{commissionLabel[c.status]}</td><td>{c.status === 'pending' ? day(c.availableAt) : '–'}</td>
                     </tr>
                   ))}
@@ -148,17 +147,17 @@ export function AffiliatePanel({ initial, returned }: { initial: AffiliateStatus
 
           {affiliate.payouts.length > 0 && (
             <section aria-labelledby="payouts" className="space-y-2">
-              <h2 id="payouts" className="text-xl font-semibold">Versements</h2>
+              <h2 id="payouts" className="text-xl font-semibold">{p.payouts}</h2>
               <ul className="space-y-1 text-sm">
-                {affiliate.payouts.map((p, i) => (
-                  <li key={i}>{day(p.createdAt)} · {formatPrice(p.amountCents, p.currency)} · {payoutLabel[p.status]}</li>
+                {affiliate.payouts.map((po, i) => (
+                  <li key={i}>{day(po.createdAt)} · {money(po.amountCents, po.currency)} · {p.status[po.status]}</li>
                 ))}
               </ul>
             </section>
           )}
 
           <details className="text-sm">
-            <summary className="cursor-pointer font-medium">Rappel des règles</summary>
+            <summary className="cursor-pointer font-medium">{t.reminder}</summary>
             {rules}
           </details>
         </>

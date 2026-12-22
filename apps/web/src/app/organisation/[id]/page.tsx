@@ -5,10 +5,14 @@ import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
 import { salesContact } from '@/lib/site-info';
+import { getI18n } from '@/i18n/server';
 import { OrganisationView } from './organisation-view';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Organisation' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.org.orgTitle };
+}
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ paiement?: string }> };
 
