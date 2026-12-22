@@ -9,16 +9,19 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiError, apiRequest } from '@/lib/client-api';
-import { mentorshipStatusLabel as statusLabel, since } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
+import { since } from '@/lib/labels';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm';
-const message = (e: unknown) =>
+const message = (e: unknown, fallback: string) =>
   e instanceof ApiError && Array.isArray(e.body.issues) && e.body.issues.length
     ? (e.body.issues as { message: string }[]).map((i) => i.message).join(' ')
-    : e instanceof Error ? e.message : 'Action impossible';
+    : e instanceof Error ? e.message : fallback;
 
 export function MentorCard({ mentor: m, signedIn, self, busy }: { mentor: MentorDto; signedIn: boolean; self: boolean; busy: boolean }) {
   const { data: session } = useSession();
+  const { t: all } = useI18n();
+  const t = all.community;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [topic, setTopic] = useState('');
@@ -36,7 +39,7 @@ export function MentorCard({ mentor: m, signedIn, self, busy }: { mentor: Mentor
         setOpen(false);
         router.refresh();
       } catch (err) {
-        setError(message(err));
+        setError(message(err, t.failed));
       }
     });
   };
@@ -45,31 +48,31 @@ export function MentorCard({ mentor: m, signedIn, self, busy }: { mentor: Mentor
     <Card className="h-full space-y-3">
       <div className="flex items-start justify-between gap-2">
         <CardTitle className="text-lg">{m.displayName}</CardTitle>
-        <span className="text-sm text-muted-foreground">niv. {m.level}</span>
+        <span className="text-sm text-muted-foreground">{t.level(m.level)}</span>
       </div>
-      <div className="flex flex-wrap gap-1">{m.topics.map((t) => <Badge key={t}>{t}</Badge>)}</div>
+      <div className="flex flex-wrap gap-1">{m.topics.map((topicName) => <Badge key={topicName}>{topicName}</Badge>)}</div>
       <CardDescription className="whitespace-pre-line">{m.bio}</CardDescription>
-      <p className="text-xs text-muted-foreground">{full ? 'Complet pour le moment' : `Disponible : suit ${m.activeMentees} apprenant(s) sur ${m.maxMentees}`}</p>
+      <p className="text-xs text-muted-foreground">{full ? t.full : t.available(m.activeMentees, m.maxMentees)}</p>
       {self ? null : !signedIn ? (
-        <button type="button" onClick={() => signIn('keycloak')} className="text-sm underline">Connectez-vous pour demander un mentorat</button>
+        <button type="button" onClick={() => signIn('keycloak')} className="text-sm underline">{t.signInToRequest}</button>
       ) : busy ? (
-        <p className="text-sm text-muted-foreground">Une demande ou un mentorat est en cours avec ce mentor.</p>
+        <p className="text-sm text-muted-foreground">{t.busy}</p>
       ) : !open ? (
-        <Button size="sm" onClick={() => setOpen(true)} disabled={full}>Demander un mentorat</Button>
+        <Button size="sm" onClick={() => setOpen(true)} disabled={full}>{t.request}</Button>
       ) : (
         <form onSubmit={send} className="space-y-2">
           <label className="block text-sm font-medium">
-            Sujet
-            <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder="Ex. : préparer Linux Administrator" className={field} />
+            {t.subject}
+            <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} placeholder={t.subjectPlaceholder} className={field} />
           </label>
           <label className="block text-sm font-medium">
-            Message
+            {t.message}
             <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} className={field}
-              placeholder="Où vous en êtes, ce qui vous bloque, ce que vous attendez, vos disponibilités." />
+              placeholder={t.messagePlaceholder} />
           </label>
           <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={pending}>Envoyer la demande</Button>
-            <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+            <Button size="sm" type="submit" disabled={pending}>{t.sendRequest}</Button>
+            <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>{t.cancel}</Button>
           </div>
         </form>
       )}
@@ -80,6 +83,8 @@ export function MentorCard({ mentor: m, signedIn, self, busy }: { mentor: Mentor
 
 export function MyMentorships({ items }: { items: MentorshipDto[] }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.community;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -93,38 +98,38 @@ export function MyMentorships({ items }: { items: MentorshipDto[] }) {
         await apiRequest('POST', `/community/mentorships/${id}/action`, session?.accessToken, { action });
         router.refresh();
       } catch (e) {
-        setError(message(e));
+        setError(message(e, t.failed));
       }
     });
 
   return (
-    <section className="space-y-3" aria-label="Mes mentorats">
-      <h2 className="text-xl font-semibold">Mes mentorats</h2>
+    <section className="space-y-3" aria-label={t.myMentorships}>
+      <h2 className="text-xl font-semibold">{t.myMentorships}</h2>
       <ul className="space-y-3">
         {items.map((m) => (
           <li key={m.id}>
             <Card className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge>{statusLabel[m.status]}</Badge>
-                <span className="font-medium">{m.role === 'mentor' ? `Vous accompagnez ${m.other.displayName}` : `Avec ${m.other.displayName}`}</span>
-                <span className="text-muted-foreground">· {m.topic} · {since(m.createdAt)}</span>
+                <Badge>{t.mentorshipStatus[m.status]}</Badge>
+                <span className="font-medium">{m.role === 'mentor' ? t.youMentor(m.other.displayName) : t.with(m.other.displayName)}</span>
+                <span className="text-muted-foreground">· {m.topic} · {since(m.createdAt, locale)}</span>
               </div>
               {m.status === 'requested' && <p className="whitespace-pre-line text-sm text-muted-foreground">{m.message}</p>}
               <div className="flex flex-wrap gap-2">
                 {m.status !== 'declined' && m.status !== 'requested' && (
-                  <Link href={`/communaute/mentorat/${m.id}`} className="text-sm font-medium underline">Échanges</Link>
+                  <Link href={`/communaute/mentorat/${m.id}`} className="text-sm font-medium underline">{t.exchanges}</Link>
                 )}
                 {m.status === 'requested' && m.role === 'mentor' && (
                   <>
-                    <Button size="sm" onClick={() => act(m.id, 'accept')} disabled={pending}>Accepter</Button>
-                    <Button size="sm" variant="outline" onClick={() => act(m.id, 'decline')} disabled={pending}>Refuser</Button>
+                    <Button size="sm" onClick={() => act(m.id, 'accept')} disabled={pending}>{t.acceptRequest}</Button>
+                    <Button size="sm" variant="outline" onClick={() => act(m.id, 'decline')} disabled={pending}>{t.decline}</Button>
                   </>
                 )}
                 {m.status === 'requested' && m.role === 'mentee' && (
-                  <Button size="sm" variant="ghost" onClick={() => act(m.id, 'decline', 'Retirer votre demande ?')} disabled={pending}>Retirer la demande</Button>
+                  <Button size="sm" variant="ghost" onClick={() => act(m.id, 'decline', t.withdrawConfirm)} disabled={pending}>{t.withdraw}</Button>
                 )}
                 {m.status === 'active' && (
-                  <Button size="sm" variant="ghost" onClick={() => act(m.id, 'end', 'Mettre fin à ce mentorat ? Les échanges resteront lisibles.')} disabled={pending}>Terminer</Button>
+                  <Button size="sm" variant="ghost" onClick={() => act(m.id, 'end', t.endConfirm)} disabled={pending}>{t.end}</Button>
                 )}
               </div>
             </Card>
@@ -138,6 +143,8 @@ export function MyMentorships({ items }: { items: MentorshipDto[] }) {
 
 export function MentorProfileForm({ current }: { current: MentorDto | null }) {
   const { data: session } = useSession();
+  const { t: all } = useI18n();
+  const t = all.community;
   const router = useRouter();
   const [open, setOpen] = useState(!current);
   const [bio, setBio] = useState(current?.bio ?? '');
@@ -155,12 +162,12 @@ export function MentorProfileForm({ current }: { current: MentorDto | null }) {
       setSaved(false);
       try {
         await apiRequest('PUT', '/community/mentors/me', session?.accessToken, {
-          bio, accepting, maxMentees, topics: topics.split(',').map((t) => t.trim()).filter(Boolean),
+          bio, accepting, maxMentees, topics: topics.split(',').map((x) => x.trim()).filter(Boolean),
         });
         setSaved(true);
         router.refresh();
       } catch (err) {
-        setError(message(err));
+        setError(message(err, t.failed));
       }
     });
   };
@@ -168,30 +175,30 @@ export function MentorProfileForm({ current }: { current: MentorDto | null }) {
   return (
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle className="text-base">Mon profil de mentor</CardTitle>
-        {current && <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)}>{open ? 'Replier' : 'Modifier'}</Button>}
+        <CardTitle className="text-base">{t.mentorProfile}</CardTitle>
+        {current && <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)}>{open ? t.fold : t.edit}</Button>}
       </div>
-      {!current && <CardDescription>Vous avez le rôle de mentor : présentez-vous pour apparaître dans la liste.</CardDescription>}
+      {!current && <CardDescription>{t.mentorIntro}</CardDescription>}
       {open && (
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium sm:col-span-2">
-            Présentation
+            {t.bio}
             <textarea rows={4} value={bio} onChange={(e) => setBio(e.target.value)} maxLength={1000} className={field} />
           </label>
           <label className="text-sm font-medium sm:col-span-2">
-            Sujets <span className="font-normal text-muted-foreground">(séparés par des virgules, 8 au plus)</span>
-            <input value={topics} onChange={(e) => setTopics(e.target.value)} placeholder="linux, réseau, docker" className={field} />
+            {t.mentorTopics} <span className="font-normal text-muted-foreground">{t.mentorTopicsHint}</span>
+            <input value={topics} onChange={(e) => setTopics(e.target.value)} placeholder={t.mentorTopicsPlaceholder} className={field} />
           </label>
           <label className="text-sm font-medium">
-            Apprenants suivis au plus
+            {t.maxMentees}
             <input type="number" min={1} max={10} value={maxMentees} onChange={(e) => setMax(Number(e.target.value))} className={field} />
           </label>
           <label className="flex items-center gap-2 self-end text-sm">
-            <input type="checkbox" checked={accepting} onChange={(e) => setAccepting(e.target.checked)} /> J’accepte de nouvelles demandes
+            <input type="checkbox" checked={accepting} onChange={(e) => setAccepting(e.target.checked)} /> {t.accepting}
           </label>
           <div className="sm:col-span-2 flex items-center gap-3">
-            <Button type="submit" disabled={pending}>Enregistrer</Button>
-            {saved && <span className="text-sm text-muted-foreground">Enregistré.</span>}
+            <Button type="submit" disabled={pending}>{t.save}</Button>
+            {saved && <span className="text-sm text-muted-foreground">{t.saved}</span>}
           </div>
         </form>
       )}

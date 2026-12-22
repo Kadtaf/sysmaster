@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import type { ThreadDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { ThreadView } from './thread-view';
 
@@ -15,11 +16,12 @@ async function load(id: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { t } = await getI18n();
   try {
-    const t = await load((await params).id);
-    return { title: t ? t.title : 'Sujet introuvable' };
+    const thread = await load((await params).id);
+    return { title: thread ? thread.title : t.community.threadNotFound };
   } catch {
-    return { title: 'Communauté' };
+    return { title: t.community.title };
   }
 }
 

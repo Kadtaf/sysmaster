@@ -17,14 +17,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
 import { ApiError, apiPut, apiStream } from '@/lib/client-api';
+import { useI18n } from '@/i18n/client';
 
-const levelLabel: Record<(typeof ASSISTANT_LEVELS)[number], string> = {
-  beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé',
-};
-const PLATFORM_CHOICES = [
-  ['', 'Indifférent'], ['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS'], ['network', 'Réseau'],
-  ['docker', 'Docker'], ['kubernetes', 'Kubernetes'], ['postgresql', 'PostgreSQL'],
-] as const;
+const PLATFORM_CHOICES = ['linux', 'windows', 'macos', 'network', 'docker', 'kubernetes', 'postgresql'] as const;
 
 interface Turn { messageId: string | null; question: string; reply: AssistantAnswer | null; agent: string | null }
 
@@ -39,6 +34,8 @@ interface Pending {
 
 export function AssistantChat({ conversations: initial }: { conversations: AssistantConversationSummary[] }) {
   const { data: session } = useSession();
+  const { t: all } = useI18n();
+  const t = all.assistant;
   const token = session?.accessToken;
   const [conversations, setConversations] = useState(initial);
   const [conversationId, setConversationId] = useState<string | undefined>();
@@ -54,10 +51,10 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
   async function open(id: string) {
     setError(null);
     const res = await fetch(`${publicApiBase}/assistant/conversations/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) return setError('Conversation introuvable.');
+    if (!res.ok) return setError(t.notFound);
     const body = (await res.json()) as AssistantTurnDto[];
     setConversationId(id);
-    setTurns(body.map((t) => ({ messageId: t.reply ? t.messageId : null, question: t.question, reply: t.reply, agent: t.agent })));
+    setTurns(body.map((b) => ({ messageId: b.reply ? b.messageId : null, question: b.question, reply: b.reply, agent: b.agent })));
   }
 
   async function ask() {
@@ -78,7 +75,7 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
             break;
           case 'reply': {
             const res = e.data;
-            setTurns((t) => [...t, { messageId: res.messageId, question: asked, reply: res.answer, agent: res.agent }]);
+            setTurns((prev) => [...prev, { messageId: res.messageId, question: asked, reply: res.answer, agent: res.agent }]);
             setRemaining(res.remainingToday);
             setQuestion('');
             if (!conversationId) {
@@ -92,7 +89,7 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
         }
       });
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : 'Erreur inconnue');
+      setError(e instanceof ApiError || e instanceof Error ? e.message : t.unknownError);
     } finally {
       setPending(null);
       setLoading(false);
@@ -103,7 +100,7 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
     <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_3fr]">
       <aside className="space-y-2">
         <Button variant="outline" size="sm" onClick={() => { setConversationId(undefined); setTurns([]); }}>
-          <MessageSquarePlus className="size-4" aria-hidden /> Nouvelle conversation
+          <MessageSquarePlus className="size-4" aria-hidden /> {t.newConversation}
         </Button>
         <ul className="space-y-1 text-sm">
           {conversations.map((c) => (
@@ -122,13 +119,13 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
 
       <div className="space-y-6">
         <div aria-live="polite" className="space-y-6">
-          {turns.map((t, i) => (
-            <div key={t.messageId ?? `q-${i}`} className="space-y-3">
-              <p className="ml-auto max-w-xl rounded-lg bg-primary/10 p-3 text-sm">{t.question}</p>
-              {t.reply ? (
-                <AnswerView answer={t.reply} agent={t.agent} messageId={t.messageId} token={token} />
+          {turns.map((turn, i) => (
+            <div key={turn.messageId ?? `q-${i}`} className="space-y-3">
+              <p className="ml-auto max-w-xl rounded-lg bg-primary/10 p-3 text-sm">{turn.question}</p>
+              {turn.reply ? (
+                <AnswerView answer={turn.reply} agent={turn.agent} messageId={turn.messageId} token={token} />
               ) : (
-                <p className="text-sm text-muted-foreground">Pas de réponse : l&apos;assistant était indisponible. Reposez la question.</p>
+                <p className="text-sm text-muted-foreground">{t.noReply}</p>
               )}
             </div>
           ))}
@@ -142,35 +139,36 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
             void ask();
           }}
         >
-          <label htmlFor="question" className="text-sm font-medium">Votre question</label>
+          <label htmlFor="question" className="text-sm font-medium">{t.question}</label>
           <textarea
             id="question"
             rows={3}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="ex. Mon service nginx ne démarre plus après une mise à jour, comment trouver pourquoi ?"
+            placeholder={t.placeholder}
             className="w-full rounded-md border bg-card p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2">
-              Plateforme
+              {t.platform}
               <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="rounded-md border bg-card px-2 py-1">
-                {PLATFORM_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                <option value="">{t.anyPlatform}</option>
+                {PLATFORM_CHOICES.map((v) => <option key={v} value={v}>{all.labels.platform[v]}</option>)}
               </select>
             </label>
             <label className="flex items-center gap-2">
-              Niveau
+              {t.level}
               <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className="rounded-md border bg-card px-2 py-1">
-                {ASSISTANT_LEVELS.map((l) => <option key={l} value={l}>{levelLabel[l]}</option>)}
+                {ASSISTANT_LEVELS.map((l) => <option key={l} value={l}>{t.levels[l]}</option>)}
               </select>
             </label>
             <Button type="submit" disabled={loading || question.trim().length < 3}>
-              {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} Demander
+              {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} {t.ask}
             </Button>
-            {remaining !== null && <span className="text-xs text-muted-foreground">{remaining} question(s) restante(s) aujourd&apos;hui</span>}
+            {remaining !== null && <span className="text-xs text-muted-foreground">{t.remaining(remaining)}</span>}
           </div>
           <p className="text-xs text-muted-foreground">
-            Ne collez pas de mots de passe, de clés ni de données personnelles. L&apos;assistant ne lance aucune commande : c&apos;est vous qui décidez.
+            {t.warning}
           </p>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         </form>
@@ -180,6 +178,7 @@ export function AssistantChat({ conversations: initial }: { conversations: Assis
 }
 
 function PendingView({ pending }: { pending: Pending }) {
+  const t = useI18n().t.assistant;
   return (
     <div className="space-y-3">
       <p className="ml-auto max-w-xl rounded-lg bg-primary/10 p-3 text-sm">{pending.question}</p>
@@ -188,16 +187,16 @@ function PendingView({ pending }: { pending: Pending }) {
           <CardTitle>{pending.summary}</CardTitle>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Search className="size-4" aria-hidden /> Recherche dans la base de connaissances…
+            <Search className="size-4" aria-hidden /> {t.searching}
           </p>
         )}
         {pending.explanation && <CardDescription className="whitespace-pre-line">{pending.explanation}</CardDescription>}
         {pending.consulted.length > 0 && (
-          <p className="text-xs text-muted-foreground">Consulté : {pending.consulted.map((d) => d.title).join(' · ')}</p>
+          <p className="text-xs text-muted-foreground">{t.consulted(pending.consulted.map((d) => d.title).join(' · '))}</p>
         )}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3 animate-spin" aria-hidden />
-          Les étapes et les commandes s&apos;afficheront une fois vérifiées par les garde-fous.
+          {t.stepsLater}
         </p>
       </Card>
     </div>
@@ -206,6 +205,7 @@ function PendingView({ pending }: { pending: Pending }) {
 
 function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnswer; agent: string | null; messageId: string | null; token?: string }) {
   const [rated, setRated] = useState<1 | -1 | null>(null);
+  const t = useI18n().t.assistant;
 
   async function rate(rating: 1 | -1) {
     if (!messageId) return;
@@ -217,17 +217,17 @@ function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnsw
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <CardTitle>{answer.summary}</CardTitle>
-        {agent && <Badge>{agent === 'diagnostician' ? 'Diagnostic' : 'Tuteur'}</Badge>}
+        {agent && <Badge>{agent === 'diagnostician' ? t.agentDiagnostic : t.agentTutor}</Badge>}
         {!answer.verified && (
           <Badge className="bg-amber-100 text-amber-900">
-            <AlertTriangle className="mr-1 size-3" aria-hidden /> Non vérifiée
+            <AlertTriangle className="mr-1 size-3" aria-hidden /> {t.unverified}
           </Badge>
         )}
       </div>
       <CardDescription className="whitespace-pre-line">{answer.explanation}</CardDescription>
       {!answer.verified && (
         <p className="text-xs text-muted-foreground">
-          Cette réponse ne s&apos;appuie sur aucune fiche de la base : vérifiez-la dans la documentation officielle avant d&apos;agir.
+          {t.unverifiedNote}
         </p>
       )}
 
@@ -240,10 +240,10 @@ function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnsw
                 <RiskBadge level={s.risk} />
               </div>
               <dl className="mt-2 grid gap-1 text-muted-foreground sm:grid-cols-[8rem_1fr]">
-                <dt className="font-medium text-foreground">Pourquoi</dt><dd>{s.why}</dd>
-                <dt className="font-medium text-foreground">Comment</dt><dd>{s.how}</dd>
-                <dt className="font-medium text-foreground">Quand</dt><dd>{s.when}</dd>
-                {s.alternatives.length > 0 && (<><dt className="font-medium text-foreground">Alternatives</dt><dd>{s.alternatives.join(' ; ')}</dd></>)}
+                <dt className="font-medium text-foreground">{t.why}</dt><dd>{s.why}</dd>
+                <dt className="font-medium text-foreground">{t.how}</dt><dd>{s.how}</dd>
+                <dt className="font-medium text-foreground">{t.when}</dt><dd>{s.when}</dd>
+                {s.alternatives.length > 0 && (<><dt className="font-medium text-foreground">{t.alternatives}</dt><dd>{s.alternatives.join(' ; ')}</dd></>)}
               </dl>
               {s.command && (
                 <div className="mt-3">
@@ -255,7 +255,7 @@ function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnsw
                     copyAllowed={s.copyAllowed}
                   />
                   {s.flaggedBy.length > 0 && (
-                    <p className="mt-2 text-xs text-muted-foreground">Signalée par les garde-fous : {s.flaggedBy.join(', ')}.</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{t.flagged(s.flaggedBy.join(', '))}</p>
                   )}
                 </div>
               )}
@@ -266,27 +266,27 @@ function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnsw
 
       {answer.checkQuestions.length > 0 && (
         <div className="text-sm">
-          <p className="font-medium">Pour vérifier que vous avez compris</p>
+          <p className="font-medium">{t.checkUnderstanding}</p>
           <ul className="mt-1 list-disc pl-6 text-muted-foreground">{answer.checkQuestions.map((q) => <li key={q}>{q}</li>)}</ul>
         </div>
       )}
 
       {answer.sources.length > 0 && (
         <div className="text-sm">
-          <p className="flex items-center gap-2 font-medium"><BookOpen className="size-4" aria-hidden /> Sources</p>
+          <p className="flex items-center gap-2 font-medium"><BookOpen className="size-4" aria-hidden /> {t.sources}</p>
           <ul className="mt-1 space-y-1">
             {answer.sources.map((s) => (
               <li key={s.ref}>
                 [{s.ref}]{' '}
                 {s.kind === 'official_doc' ? (
                   <>
-                    <Badge className="mr-1 bg-sky-100 text-sky-900">Doc officielle</Badge>
+                    <Badge className="mr-1 bg-sky-100 text-sky-900">{t.officialDoc}</Badge>
                     <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.title}</a>
                     {s.attribution && <span className="block pl-6 text-xs text-muted-foreground">{s.attribution}</span>}
                   </>
                 ) : (
                   <>
-                    <Badge className="mr-1">Fiche SysMaster</Badge>
+                    <Badge className="mr-1">{t.sysmasterSheet}</Badge>
                     <a href={s.url} className="link">{s.title}</a>
                   </>
                 )}
@@ -299,9 +299,9 @@ function AnswerView({ answer, agent, messageId, token }: { answer: AssistantAnsw
 
       {messageId && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          Cette réponse vous a-t-elle aidé ?
-          <Button variant={rated === 1 ? 'default' : 'ghost'} size="sm" aria-label="Utile" onClick={() => void rate(1)}><ThumbsUp className="size-4" /></Button>
-          <Button variant={rated === -1 ? 'default' : 'ghost'} size="sm" aria-label="Pas utile" onClick={() => void rate(-1)}><ThumbsDown className="size-4" /></Button>
+          {t.helpful}
+          <Button variant={rated === 1 ? 'default' : 'ghost'} size="sm" aria-label={t.useful} onClick={() => void rate(1)}><ThumbsUp className="size-4" /></Button>
+          <Button variant={rated === -1 ? 'default' : 'ghost'} size="sm" aria-label={t.notUseful} onClick={() => void rate(-1)}><ThumbsDown className="size-4" /></Button>
         </div>
       )}
     </Card>

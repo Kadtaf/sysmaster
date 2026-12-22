@@ -5,6 +5,7 @@ import type { AssistantConversationSummary } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { authOptions } from '@/lib/auth';
+import { getI18n } from '@/i18n/server';
 import { AssistantChat } from './assistant-chat';
 
 export const dynamic = 'force-dynamic';
@@ -22,13 +23,14 @@ export default async function AssistantPage() {
     throw e;
   }
 
+  const t = (await getI18n()).t.assistant;
   return (
     <>
-      <h1 className="text-3xl font-bold">Assistant</h1>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
-        Posez une question d&apos;administration système. Chaque réponse explique pourquoi, comment et quand agir, avec les
-        risques, et cite les fiches de la base de connaissances sur lesquelles elle s&apos;appuie.
+        {t.lead}
       </p>
+      {t.answersInFrench && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t.answersInFrench}</p>}
       <AssistantChat conversations={conversations} />
     </>
   );

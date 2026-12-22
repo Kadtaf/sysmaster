@@ -9,10 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
+import { useI18n } from '@/i18n/client';
 import { MessagesPanel } from '../../messages-panel';
 
 export function GroupView({ initial }: { initial: StudyGroupDetailDto }) {
   const { data: session } = useSession();
+  const t = useI18n().t.community;
   const router = useRouter();
   const [g, setG] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -25,19 +27,19 @@ export function GroupView({ initial }: { initial: StudyGroupDetailDto }) {
       try {
         setG(await apiRequest<StudyGroupDetailDto>('POST', `/community/groups/${g.id}/join`, session?.accessToken));
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Impossible de rejoindre');
+        setError(e instanceof Error ? e.message : t.joinFailed);
       }
     });
   const leave = () =>
     start(async () => {
       const last = g.me?.owner && g.memberCount === 1;
-      if (!window.confirm(last ? 'Vous êtes seul dans ce groupe : le quitter le ferme, avec ses messages. Continuer ?' : 'Quitter ce groupe ?')) return;
+      if (!window.confirm(last ? t.leaveLast : t.leaveConfirm)) return;
       try {
         await apiRequest('POST', `/community/groups/${g.id}/leave`, session?.accessToken);
         router.push('/communaute/groupes');
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Action impossible');
+        setError(e instanceof Error ? e.message : t.failed);
       }
     });
 
@@ -46,25 +48,25 @@ export function GroupView({ initial }: { initial: StudyGroupDetailDto }) {
       <section className="space-y-4">
         <div>
           <div className="flex flex-wrap gap-2">
-            {!g.isPublic && <Badge><Lock className="mr-1 size-3" aria-hidden />Privé</Badge>}
-            <Badge>{g.memberCount} / {g.maxMembers} membres</Badge>
+            {!g.isPublic && <Badge><Lock className="mr-1 size-3" aria-hidden />{t.private}</Badge>}
+            <Badge>{t.members(g.memberCount, g.maxMembers)}</Badge>
           </div>
           <h1 className="mt-2 text-3xl font-bold">{g.name}</h1>
-          {g.goal && <p className="mt-2 font-medium">Objectif : {g.goal}</p>}
+          {g.goal && <p className="mt-2 font-medium">{t.goal(g.goal)}</p>}
           {g.description && <p className="mt-2 whitespace-pre-line text-muted-foreground">{g.description}</p>}
         </div>
         {member ? (
           <Card>
-            <CardTitle className="text-base">Échanges du groupe</CardTitle>
-            <CardDescription className="mb-4">Visibles des seuls membres.</CardDescription>
-            <MessagesPanel path={`/community/groups/${g.id}/messages`} canHideOthers={!!g.me?.owner} emptyText="Aucun message : présentez-vous et dites où vous en êtes." />
+            <CardTitle className="text-base">{t.groupMessages}</CardTitle>
+            <CardDescription className="mb-4">{t.membersOnly}</CardDescription>
+            <MessagesPanel path={`/community/groups/${g.id}/messages`} canHideOthers={!!g.me?.owner} emptyText={t.groupEmpty} />
           </Card>
         ) : !session ? (
-          <Card><p className="text-sm"><button type="button" onClick={() => signIn('keycloak')} className="font-medium underline">Connectez-vous</button> pour rejoindre ce groupe.</p></Card>
+          <Card><p className="text-sm"><button type="button" onClick={() => signIn('keycloak')} className="font-medium underline">{t.signIn}</button>{t.signInToJoin}</p></Card>
         ) : (
           <Card className="space-y-3">
-            {g.joinBlocker ? <CardDescription>{g.joinBlocker}</CardDescription> : <CardDescription>Rejoignez le groupe pour lire et écrire dans ses échanges.</CardDescription>}
-            <Button onClick={join} disabled={pending || !!g.joinBlocker}>Rejoindre le groupe</Button>
+            {g.joinBlocker ? <CardDescription>{g.joinBlocker}</CardDescription> : <CardDescription>{t.joinToRead}</CardDescription>}
+            <Button onClick={join} disabled={pending || !!g.joinBlocker}>{t.joinGroup}</Button>
           </Card>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -73,26 +75,26 @@ export function GroupView({ initial }: { initial: StudyGroupDetailDto }) {
       <aside className="space-y-4">
         {g.inviteCode && (
           <Card>
-            <CardTitle className="text-base">Code d’invitation</CardTitle>
+            <CardTitle className="text-base">{t.inviteCode}</CardTitle>
             <p className="mt-2 font-mono text-2xl tracking-widest">{g.inviteCode}</p>
-            <CardDescription className="mt-1">Partagez-le avec les personnes que vous invitez.</CardDescription>
+            <CardDescription className="mt-1">{t.shareCode}</CardDescription>
           </Card>
         )}
         {member && (
           <Card>
-            <CardTitle className="text-base">Membres</CardTitle>
+            <CardTitle className="text-base">{t.membersTitle}</CardTitle>
             <ul className="mt-3 space-y-1 text-sm">
               {g.members.map((m) => (
                 <li key={m.userId} className="flex justify-between gap-2">
-                  <span>{m.displayName}{m.role === 'owner' && <span className="text-muted-foreground"> · anime</span>}</span>
-                  <span className="text-muted-foreground">niv. {m.level}</span>
+                  <span>{m.displayName}{m.role === 'owner' && <span className="text-muted-foreground">{t.leads}</span>}</span>
+                  <span className="text-muted-foreground">{t.level(m.level)}</span>
                 </li>
               ))}
             </ul>
-            <Button variant="outline" size="sm" className="mt-4" onClick={leave} disabled={pending}>Quitter le groupe</Button>
+            <Button variant="outline" size="sm" className="mt-4" onClick={leave} disabled={pending}>{t.leaveGroup}</Button>
           </Card>
         )}
-        <p className="text-xs text-muted-foreground">Animé par {g.owner}.</p>
+        <p className="text-xs text-muted-foreground">{t.ledBy(g.owner)}.</p>
       </aside>
     </div>
   );

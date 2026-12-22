@@ -5,10 +5,14 @@ import type { StudyGroupDetailDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
+import { getI18n } from '@/i18n/server';
 import { GroupView } from './group-view';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Groupe d’étude' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.community.group };
+}
 
 export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
   let group: StudyGroupDetailDto | null;
@@ -19,9 +23,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     throw e;
   }
   if (!group) notFound();
+  const t = (await getI18n()).t.community;
   return (
     <div className="space-y-6">
-      <Link href="/communaute/groupes" className="text-sm text-muted-foreground hover:text-foreground">← Groupes d’étude</Link>
+      <Link href="/communaute/groupes" className="text-sm text-muted-foreground hover:text-foreground">← {t.groups}</Link>
       <GroupView initial={group} />
     </div>
   );

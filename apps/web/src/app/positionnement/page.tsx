@@ -3,11 +3,15 @@ import Link from 'next/link';
 import { PLACEMENT_MASTERY, PLACEMENT_TIME_LIMIT_S, type PlacementResultDto, type PlacementTopicDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { PlacementRunner } from './placement-runner';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Test de positionnement' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.placement.title };
+}
 
 export default async function PlacementPage() {
   const token = await serverAccessToken();
@@ -22,24 +26,21 @@ export default async function PlacementPage() {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
+  const t = (await getI18n()).t.placement;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold">Test de positionnement</h1>
+        <h1 className="text-3xl font-bold">{t.title}</h1>
         <p className="text-muted-foreground">
-          Quelques questions de difficulté croissante pour estimer votre niveau dans un domaine, puis les parcours,
-          cours et certifications qui vous correspondent. Un niveau est considéré comme acquis à partir de{' '}
-          {Math.round(PLACEMENT_MASTERY * 100)} % de bonnes réponses. Vous avez {PLACEMENT_TIME_LIMIT_S / 60} minutes ;
-          rien n’est noté ni affiché aux autres, et vous pouvez recommencer quand vous voulez.
+          {t.lead(Math.round(PLACEMENT_MASTERY * 100), PLACEMENT_TIME_LIMIT_S / 60)}
         </p>
       </header>
       {!token ? (
         <p>
-          <Link href="/connexion?callbackUrl=/positionnement" className="link">Connectez-vous</Link> pour passer le test :
-          le résultat sert à personnaliser votre tableau de bord.
+          <Link href="/connexion?callbackUrl=/positionnement" className="link">{t.signIn}</Link>{t.signInTail}
         </p>
       ) : (topics ?? []).length === 0 ? (
-        <p className="text-muted-foreground">Aucun domaine n’a encore assez de questions relues pour un test.</p>
+        <p className="text-muted-foreground">{t.noTopic}</p>
       ) : (
         <PlacementRunner topics={topics ?? []} previous={mine ?? []} />
       )}

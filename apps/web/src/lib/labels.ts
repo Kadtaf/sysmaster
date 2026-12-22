@@ -1,4 +1,6 @@
 import type { Difficulty, LabCategory, Platform, RiskLevel } from '@sysmaster/contracts';
+import { INTL_LOCALE, type Locale } from '@/i18n/config';
+import { messages } from '@/i18n/messages';
 
 export const difficultyLabel: Record<Difficulty, string> = {
   beginner: 'Débutant',
@@ -92,16 +94,17 @@ export const contentKindMeta: Record<string, { label: string; newLabel: string; 
 
 export const MODERATOR_ROLES = ['moderator', 'admin', 'super_admin'];
 
-/** « il y a 3 h », « il y a 2 j » : assez précis pour un fil de discussion. */
-export function since(iso: string, now = Date.now()): string {
+/** « il y a 3 h », « il y a 2 j » (ou « 3 h ago ») : assez précis pour un fil de discussion. */
+export function since(iso: string, locale: Locale = 'fr', now = Date.now()): string {
+  const ago = messages[locale].labels.ago;
   const m = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
-  if (m < 1) return 'à l’instant';
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 1) return ago.now;
+  if (m < 60) return ago.minutes(m);
   const h = Math.round(m / 60);
-  if (h < 24) return `il y a ${h} h`;
+  if (h < 24) return ago.hours(h);
   const d = Math.round(h / 24);
-  if (d < 31) return `il y a ${d} j`;
-  return new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
+  if (d < 31) return ago.days(d);
+  return new Date(iso).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'medium' });
 }
 
 export const mentorshipStatusLabel: Record<'requested' | 'active' | 'ended' | 'declined', string> = {

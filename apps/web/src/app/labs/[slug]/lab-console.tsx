@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Link from 'next/link';
 import { ApiError, apiPost } from '@/lib/client-api';
+import { useI18n } from '@/i18n/client';
 
 /** real : lab sur machine réelle (runtime « container ») ; ttlMinutes : durée de vie de la machine. */
 export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug: string; signedIn: boolean; real?: boolean; ttlMinutes?: number }) {
-  const ttlLabel = ttlMinutes ? `${ttlMinutes} minutes` : 'la durée du lab';
+  const t = useI18n().t.labs;
+  const ttlLabel = ttlMinutes ? t.ttl(ttlMinutes) : t.ttlDefault;
   const { data: session } = useSession();
   const token = session?.accessToken;
   const [instance, setInstance] = useState<LabInstanceDto | null>(null);
@@ -34,8 +36,8 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
   if (!signedIn) {
     return (
       <Card className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Connectez-vous pour recevoir votre machine : votre progression et vos indices sont gardés.</p>
-        <Button onClick={() => signIn('keycloak', { callbackUrl: `/labs/${slug}` })}>Se connecter pour démarrer</Button>
+        <p className="text-sm text-muted-foreground">{t.signInLead}</p>
+        <Button onClick={() => signIn('keycloak', { callbackUrl: `/labs/${slug}` })}>{t.signIn}</Button>
       </Card>
     );
   }
@@ -47,7 +49,7 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
     try {
       return await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action impossible');
+      setError(e instanceof Error ? e.message : t.failed);
       setUpgrade(e instanceof ApiError && e.status === 402);
       return undefined;
     } finally {
@@ -68,13 +70,13 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           {real
-            ? <>Une vraie machine Linux, isolée et sans réseau, vous est prêtée pour {ttlLabel}. Vous y êtes root : chaque commande s&apos;exécute vraiment.</>
-            : <>Rien ne s&apos;exécute réellement : chaque commande transforme une machine simulée. Tapez <code>help</code> pour la liste des commandes.</>}
+            ? t.realIntro(ttlLabel)
+            : <>{t.simIntroBefore} <code>help</code> {t.simIntroAfter}</>}
         </p>
-        <Button disabled={busy} onClick={() => start()}>Démarrer le lab</Button>
+        <Button disabled={busy} onClick={() => start()}>{t.start}</Button>
         {error && (
           <p role="alert" className="w-full text-sm text-red-600 dark:text-red-400">
-            {error} {upgrade && <Link href="/tarifs" className="link">Voir les offres</Link>}
+            {error} {upgrade && <Link href="/tarifs" className="link">{t.seePlans}</Link>}
           </p>
         )}
       </Card>
@@ -124,20 +126,20 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
     });
 
   return (
-    <section className="space-y-4" aria-label="Terminal du lab">
+    <section className="space-y-4" aria-label={t.terminal}>
       <div
         ref={screen}
         className="h-96 overflow-y-auto rounded-lg bg-slate-950 p-4 font-mono text-sm text-slate-100"
         onClick={() => input.current?.focus()}
       >
         {/* Journal : chaque nouvelle sortie est lue par le lecteur d'écran sans déplacer le focus (4.1.3). */}
-        <div role="log" aria-label="Sortie du terminal">
-          <p className="text-slate-400">Machine simulée prête. Tapez help pour commencer.</p>
-          {current.transcript.map((t, i) => (
+        <div role="log" aria-label={t.output}>
+          <p className="text-slate-400">{real ? t.readyReal : t.readySim}</p>
+          {current.transcript.map((entry, i) => (
             <div key={i} className="mt-2">
-              <p><span className="text-emerald-400">$</span> {t.command}</p>
-              {t.output && <pre className={`whitespace-pre-wrap ${t.exitCode === 0 ? 'text-slate-200' : 'text-red-300'}`}>{t.output}</pre>}
-              {t.warning && <p className="mt-1 rounded bg-amber-900/50 p-2 text-amber-100">⚠ {t.warning}</p>}
+              <p><span className="text-emerald-400">$</span> {entry.command}</p>
+              {entry.output && <pre className={`whitespace-pre-wrap ${entry.exitCode === 0 ? 'text-slate-200' : 'text-red-300'}`}>{entry.output}</pre>}
+              {entry.warning && <p className="mt-1 rounded bg-amber-900/50 p-2 text-amber-100">⚠ {entry.warning}</p>}
             </div>
           ))}
         </div>
@@ -162,42 +164,42 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error} {upgrade && <Link href="/tarifs" className="link">Voir les offres</Link>}
+          {error} {upgrade && <Link href="/tarifs" className="link">{t.seePlans}</Link>}
         </p>
       )}
 
       <div className="flex flex-wrap gap-3">
         {running && (
           <>
-            <Button onClick={check} disabled={busy}>Vérifier ma réparation</Button>
+            <Button onClick={check} disabled={busy}>{t.check}</Button>
             <Button variant="outline" onClick={hint} disabled={busy || current.hints.length >= current.hintCount}>
               <Lightbulb className="mr-2 size-4" aria-hidden />
-              Indice ({current.hints.length}/{current.hintCount}) : coûte des points
+              {t.hint(current.hints.length, current.hintCount)}
             </Button>
           </>
         )}
         <Button variant="ghost" onClick={() => start(true)} disabled={busy}>
           <RotateCcw className="mr-2 size-4" aria-hidden />
-          Recommencer avec une machine neuve
+          {t.restart}
         </Button>
       </div>
 
       {current.hints.length > 0 && (
         <Card>
-          <h2 className="font-semibold">Indices</h2>
+          <h2 className="font-semibold">{t.hints}</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{current.hints.map((h) => <li key={h}>{h}</li>)}</ol>
         </Card>
       )}
 
       {checks && (
         <Card>
-          <h2 className="font-semibold">{current.status === 'solved' ? 'Machine réparée' : 'Pas encore'}</h2>
+          <h2 className="font-semibold">{current.status === 'solved' ? t.repaired : t.notYet}</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {checks.map((c) => (
               <li key={c.description} className="flex items-center gap-2">
                 {c.passed ? <CheckCircle2 className="size-4 text-emerald-600" aria-hidden /> : <XCircle className="size-4 text-red-600 dark:text-red-400" aria-hidden />}
                 <span>{c.description}</span>
-                <span className="sr-only">{c.passed ? 'vérifié' : 'pas encore'}</span>
+                <span className="sr-only">{c.passed ? t.passed : t.notPassed}</span>
               </li>
             ))}
           </ul>
@@ -206,14 +208,14 @@ export function LabConsole({ slug, signedIn, real = false, ttlMinutes }: { slug:
 
       {current.status === 'solved' && current.solutionMd && (
         <Card>
-          <h2 className="text-lg font-semibold">Bravo : score {current.score}/100</h2>
+          <h2 className="text-lg font-semibold">{t.bravo(current.score ?? 0)}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {current.hints.length === 0 ? 'Résolu sans indice : c’est ce qui rapporte le plus d’XP.' : `Résolu avec ${current.hints.length} indice${current.hints.length > 1 ? 's' : ''}.`}
+            {current.hints.length === 0 ? t.noHint : t.withHints(current.hints.length)}
           </p>
           <div className="mt-4"><Markdown>{current.solutionMd}</Markdown></div>
         </Card>
       )}
-      {current.status === 'expired' && <Card>Cette session a expiré. Recommencez avec une machine neuve.</Card>}
+      {current.status === 'expired' && <Card>{t.expired}</Card>}
     </section>
   );
 }

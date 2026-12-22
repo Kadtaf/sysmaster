@@ -5,6 +5,7 @@ import type { PracticeQuizDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { MarketplacePurchase } from '@/components/marketplace-purchase';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { QuizRunner } from './quiz-runner';
 
@@ -13,8 +14,8 @@ export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  return { title: `Quiz ${slug}` };
+  const [{ slug }, { t }] = await Promise.all([params, getI18n()]);
+  return { title: t.quiz.metaTitle(slug) };
 }
 
 export default async function QuizPage({ params, searchParams }: Props) {
@@ -28,15 +29,16 @@ export default async function QuizPage({ params, searchParams }: Props) {
     throw e;
   }
   if (!quiz) notFound();
+  const t = (await getI18n()).t.quiz;
   return (
     <article className="mx-auto max-w-3xl space-y-6 px-4 py-10">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold">{quiz.title}</h1>
         <p className="text-sm text-muted-foreground">
-          Entraînement : autant d’essais que vous voulez. Chaque réponse est expliquée après correction.
-          {quiz.questions.length < quiz.questionCount && ` Aperçu : ${quiz.questions.length} question sur ${quiz.questionCount}.`}
+          {t.lead}
+          {quiz.questions.length < quiz.questionCount && t.preview(quiz.questions.length, quiz.questionCount)}
           {quiz.commandSlug && (
-            <> Fiche liée : <Link href={`/commandes/${quiz.commandSlug}`} className="link">{quiz.commandSlug}</Link>.</>
+            <>{t.linkedSheet}<Link href={`/commandes/${quiz.commandSlug}`} className="link">{quiz.commandSlug}</Link>.</>
           )}
         </p>
       </header>
