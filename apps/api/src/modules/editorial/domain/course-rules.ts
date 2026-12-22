@@ -24,16 +24,15 @@ export function courseIssues(c: CourseContent, ctx: CourseContext): ContentIssue
   if (c.modules.length === 0) issues.push({ field: 'modules', message: 'Le cours n’a aucun module.' });
   const seen = new Set<string>();
   c.modules.forEach((m, mi) => {
-    const where = `module ${mi + 1}`;
-    if (!m.title.trim()) issues.push({ field: `modules.${mi}.title`, message: `Le ${where} n’a pas de titre.` });
-    if (m.lessons.length === 0) issues.push({ field: `modules.${mi}.lessons`, message: `Le ${where} n’a aucune leçon.` });
+    if (!m.title.trim()) issues.push({ field: `modules.${mi}.title`, message: `Le module ${mi + 1} n’a pas de titre.` });
+    if (m.lessons.length === 0) issues.push({ field: `modules.${mi}.lessons`, message: `Le module ${mi + 1} n’a aucune leçon.` });
     m.lessons.forEach((l, li) => {
       const at = `modules.${mi}.lessons.${li}`;
-      const name = l.title.trim() || `leçon ${li + 1} du ${where}`;
+      const name = l.title.trim() || `leçon ${li + 1} du module ${mi + 1}`;
       if (!l.slug) issues.push({ field: `${at}.slug`, message: `« ${name} » n’a pas d’identifiant d’URL.` });
       else if (seen.has(l.slug)) issues.push({ field: `${at}.slug`, message: `L’identifiant « ${l.slug} » est utilisé deux fois dans ce cours.` });
       seen.add(l.slug);
-      if (!l.title.trim()) issues.push({ field: `${at}.title`, message: `La leçon ${li + 1} du ${where} n’a pas de titre.` });
+      if (!l.title.trim()) issues.push({ field: `${at}.title`, message: `La leçon ${li + 1} du module ${mi + 1} n’a pas de titre.` });
       if (l.objectives.length === 0) {
         issues.push({ field: `${at}.objectives`, message: `« ${name} » : indiquez au moins un objectif (ce que l’apprenant saura faire).` });
       }
