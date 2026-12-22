@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiGet, auditPage, DEMO_ORGANIZATION, expectNoViolations, stateFile } from './helpers';
+import { apiGet, auditPage, DEMO_ORGANIZATION, expectNoViolations, signedInAs } from './helpers';
 
 type Slug = { slug: string };
 
@@ -90,7 +90,7 @@ test('sans cookie, la langue du navigateur est suivie', async ({ browser, baseUR
 });
 
 test.describe('apprenant connecté, interface en anglais', () => {
-  test.use({ storageState: stateFile('alice') });
+  signedInAs('alice');
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
@@ -98,7 +98,7 @@ test.describe('apprenant connecté, interface en anglais', () => {
 });
 
 test.describe('apprenant connecté', () => {
-  test.use({ storageState: stateFile('alice') });
+  signedInAs('alice');
 
   for (const url of [
     '/tableau-de-bord',
@@ -183,7 +183,7 @@ test.describe('apprenant connecté', () => {
 });
 
 test.describe('mentor, auteur et relecteur', () => {
-  test.use({ storageState: stateFile('mentor') });
+  signedInAs('mentor');
 
   for (const url of ['/vendre', '/editorial', '/editorial/competences', '/editorial/calibration', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
     test(url, async ({ page }) => auditPage(page, url));
@@ -191,7 +191,7 @@ test.describe('mentor, auteur et relecteur', () => {
 });
 
 test.describe('administrateur', () => {
-  test.use({ storageState: stateFile('admin') });
+  signedInAs('admin');
   test('/admin/organisations', async ({ page }) => auditPage(page, '/admin/organisations'));
   test('/admin/codes-promo', async ({ page }) => auditPage(page, '/admin/codes-promo'));
   test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
