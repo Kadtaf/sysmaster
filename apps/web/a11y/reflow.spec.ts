@@ -5,7 +5,14 @@ import { DEMO_ORGANIZATION, expectNoViolations, stateFile } from './helpers';
 async function noHorizontalScroll(page: Page, url: string) {
   await page.goto(url, { waitUntil: 'networkidle' });
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width, `${url} déborde : ${width} px pour 320`).toBeLessThanOrEqual(320);
+  // En cas de débordement, le message nomme les éléments qui dépassent, pour corriger sans deviner.
+  const culprits = width > 320 ? await page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > 321 && el.children.length === 0)
+      .slice(0, 5)
+      .map((el) => `<${el.tagName.toLowerCase()} class="${el.getAttribute('class') ?? ''}"> ${(el.textContent ?? '').trim().slice(0, 60)} (${Math.round(el.getBoundingClientRect().right)} px)`),
+  ) : [];
+  expect(width, `${url} déborde : ${width} px pour 320\n${culprits.join('\n')}`).toBeLessThanOrEqual(320);
   // Sur petit écran, des libellés disparaissent au profit d'icônes : elles doivent garder un nom.
   await expectNoViolations(page, `${url} [320 px]`);
 }
