@@ -26,6 +26,8 @@ class FakeLlm:
     model = "fake"
 
     async def answer(self, system: str, user: str) -> LlmResult:
+        if "Réponds en anglais" in system:
+            return self._answer_en(user)
         refs = [int(n) for n in re.findall(r"^\[(\d+)\] ", user, re.MULTILINE)]
         names = re.findall(r"^Commande : (\S+)", user, re.MULTILINE)
         steps = [
@@ -47,6 +49,32 @@ class FakeLlm:
             steps=steps,
             source_refs=refs[:2],
             check_questions=["Quelle étape est sans risque, et pourquoi ?"],
+        )
+        return LlmResult(draft=draft, outcome="answered", model=self.model)
+
+    def _answer_en(self, user: str) -> LlmResult:
+        """Même réponse de démonstration, en anglais (consigne de langue du socle)."""
+        refs = [int(n) for n in re.findall(r"^\[(\d+)\] ", user, re.MULTILINE)]
+        names = re.findall(r"^Commande : (\S+)", user, re.MULTILINE)
+        steps = [
+            DraftStep(
+                title=f"Observe with {name}",
+                why="Understand the actual state before acting.",
+                how=f"Read the “{name}” sheet.",
+                command=None,
+                shell=None,
+                when="First.",
+                risk="none",
+                risk_note="None: read only.",
+            )
+            for name in names[:2]
+        ]
+        draft = DraftAnswer(
+            summary="Demonstration answer (fake model) built from the knowledge base.",
+            explanation="Set AI_LLM=claude and an API key to get a real answer.",
+            steps=steps,
+            source_refs=refs[:2],
+            check_questions=["Which step is risk-free, and why?"],
         )
         return LlmResult(draft=draft, outcome="answered", model=self.model)
 
@@ -79,7 +107,12 @@ class FakeLlm:
                 symptoms.append(DraftSymptom(code=code, quote=text[i : i + len(label)]))
         journal = re.search(r"<journal>\n(.*)\n</journal>", user, re.DOTALL)
         findings = [
-            DraftLogFinding(summary="Ligne d'erreur relevée (modèle factice).", quote=line.strip())
+            DraftLogFinding(
+                summary="Error line spotted (fake model)."
+                if "Langue des explications : anglais" in system
+                else "Ligne d'erreur relevée (modèle factice).",
+                quote=line.strip(),
+            )
             for line in (journal.group(1).splitlines() if journal else [])
             if re.search(r"error|erreur|critical|critique|fail", line, re.IGNORECASE)
         ][:5]
@@ -92,7 +125,11 @@ class FakeLlm:
             draft=DraftScreenshot(
                 visible_text="Le service Spouleur d'impression n'a pas pu démarrer.\nErreur 1053 : le service n'a pas répondu à temps.\n"
                 "Contact : support@exemple.fr",
-                description=f"Boîte de dialogue d'erreur Windows (modèle factice, image {media_type} de {len(image_base64) * 3 // 4} octets).",
+                description=(
+                    f"Windows error dialog (fake model, {media_type} image of {len(image_base64) * 3 // 4} bytes)."
+                    if "Langue de la description : anglais" in user
+                    else f"Boîte de dialogue d'erreur Windows (modèle factice, image {media_type} de {len(image_base64) * 3 // 4} octets)."
+                ),
                 is_screenshot=True,
             ),
             outcome="answered",

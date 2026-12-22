@@ -6,8 +6,27 @@ from app.schemas import Answer, DraftAnswer, Source, Step
 
 HIGH = ("high", "critical")
 
+# Ce que les garde-fous écrivent eux-mêmes dans la réponse, dans la langue de la personne.
+TEXTS = {
+    "fr": {
+        "citation": "Citation [{ref}] ignorée : ce document n'a pas été fourni.",
+        "raised": "Étape « {title} » : risque relevé de {risk} à {raised} ({flagged}).",
+        "removed": "Étape « {title} » : commande retirée, faute d'explication.",
+        "none": "Aucun : lecture seule.",
+        "undescribed": "Risque non décrit : vérifiez avant d'exécuter.",
+    },
+    "en": {
+        "citation": "Citation [{ref}] ignored: this document was not provided.",
+        "raised": "Step “{title}”: risk raised from {risk} to {raised} ({flagged}).",
+        "removed": "Step “{title}”: command removed, as it had no explanation.",
+        "none": "None: read only.",
+        "undescribed": "Risk not described: check before running.",
+    },
+}
 
-def enforce(draft: DraftAnswer, documents: list[Document]) -> Answer:
+
+def enforce(draft: DraftAnswer, documents: list[Document], language: str = "fr") -> Answer:
+    t = TEXTS.get(language, TEXTS["fr"])
     notes: list[str] = []
 
     # Citations : seulement des documents réellement fournis au modèle (aucune URL inventée possible).
@@ -16,7 +35,7 @@ def enforce(draft: DraftAnswer, documents: list[Document]) -> Answer:
     for ref in dict.fromkeys(draft.source_refs):
         doc = by_ref.get(ref)
         if doc is None:
-            notes.append(f"Citation [{ref}] ignorée : ce document n'a pas été fourni.")
+            notes.append(t["citation"].format(ref=ref))
             continue
         sources.append(Source(ref=ref, title=doc.title, url=doc.url, kind=doc.kind, slug=doc.slug, attribution=doc.attribution))
 
@@ -26,18 +45,16 @@ def enforce(draft: DraftAnswer, documents: list[Document]) -> Answer:
         risk = s.risk
         flagged: list[str] = []
         if command:
-            floor, flagged = classify(command)
+            floor, flagged = classify(command, language)
             raised = max_risk(risk, floor)
             if raised != risk:
-                notes.append(f"Étape « {s.title} » : risque relevé de {risk} à {raised} ({', '.join(flagged)}).")
+                notes.append(t["raised"].format(title=s.title, risk=risk, raised=raised, flagged=", ".join(flagged)))
                 risk = raised
             if not s.why.strip():
                 # Pas de commande sans pourquoi : on la retire plutôt que de la laisser copier.
-                notes.append(f"Étape « {s.title} » : commande retirée, faute d'explication.")
+                notes.append(t["removed"].format(title=s.title))
                 command = None
-        risk_note = s.risk_note.strip() or (
-            "Aucun : lecture seule." if risk == "none" else "Risque non décrit : vérifiez avant d'exécuter."
-        )
+        risk_note = s.risk_note.strip() or (t["none"] if risk == "none" else t["undescribed"])
         steps.append(
             Step(
                 title=s.title,

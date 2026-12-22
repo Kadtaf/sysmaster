@@ -55,10 +55,28 @@ moins risquée à la plus risquée ; aucune réparation avant une observation qu
 }
 
 
-def system_prompt(agent: str, domain: str | None, profiles: Mapping[str, str] | None = None) -> str:
+# Langue de la réponse : seules ces deux consignes changent ; le reste du socle est commun (cache de prompt).
+_ANSWER_FR = "- Réponds en français, avec des phrases complètes et un vocabulaire adapté au niveau indiqué."
+_TRANSLATE_FR = "Traduis en\n  français ce que tu reprends d'un document en anglais."
+CORE_EN = CORE.replace(
+    _ANSWER_FR,
+    "- Réponds en anglais (la personne a choisi l'anglais), avec des phrases complètes et un vocabulaire adapté\n"
+    "  au niveau indiqué. Garde tels quels les commandes, options, chemins et messages d'erreur.",
+).replace(
+    _TRANSLATE_FR,
+    "Les fiches\n  SysMaster sont en français : traduis en anglais ce que tu en reprends.",
+)
+assert CORE_EN.count("anglais (la personne") == 1 and "traduis en anglais" in CORE_EN, "consignes de langue introuvables dans CORE"
+
+
+def core(language: str = "fr") -> str:
+    return CORE_EN if language == "en" else CORE
+
+
+def system_prompt(agent: str, domain: str | None, profiles: Mapping[str, str] | None = None, language: str = "fr") -> str:
     """Socle de sécurité, puis mission, puis domaine. `profiles` : textes publiés (code → consignes)."""
     texts = {**DEFAULTS, **(profiles or {})}
-    parts = [CORE, texts[MISSION_PROFILE[agent]]]
+    parts = [core(language), texts[MISSION_PROFILE[agent]]]
     if domain:
         parts.append(texts[DOMAIN_PROFILE[domain]])
     return "\n\n".join(parts)

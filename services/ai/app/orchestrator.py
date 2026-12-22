@@ -16,15 +16,26 @@ from app.schemas import Answer, AskRequest, AskResponse, Usage
 KIND_LABEL = {"kb_command": "Fiche SysMaster", "official_doc": "Documentation officielle"}
 LEVELS = {"beginner": "débutant", "intermediate": "intermédiaire", "advanced": "avancé"}
 
-REFUSED = Answer(
-    summary="Je ne peux pas répondre à cette demande.",
-    explanation="Elle a été déclinée par les règles de sécurité du modèle. Reformulez-la en expliquant votre objectif.",
-    steps=[],
-    sources=[],
-    check_questions=[],
-    verified=False,
-    out_of_scope=False,
-)
+REFUSED = {
+    "fr": Answer(
+        summary="Je ne peux pas répondre à cette demande.",
+        explanation="Elle a été déclinée par les règles de sécurité du modèle. Reformulez-la en expliquant votre objectif.",
+        steps=[],
+        sources=[],
+        check_questions=[],
+        verified=False,
+        out_of_scope=False,
+    ),
+    "en": Answer(
+        summary="I cannot answer this request.",
+        explanation="It was declined by the model’s safety rules. Rephrase it and explain what you are trying to do.",
+        steps=[],
+        sources=[],
+        check_questions=[],
+        verified=False,
+        out_of_scope=False,
+    ),
+}
 
 
 class Deduction(Protocol):
@@ -115,9 +126,9 @@ async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None) ->
     return Prepared(r, p, documents, engine, tools.llms.get(p.model_tier), usage)
 
 
-def _response(prep: Prepared, result: LlmResult, started: float) -> AskResponse:
+def _response(prep: Prepared, result: LlmResult, started: float, language: str = "fr") -> AskResponse:
     r, documents = prep.route, prep.documents
-    answer = enforce(result.draft, documents) if result.draft else REFUSED
+    answer = enforce(result.draft, documents, language) if result.draft else REFUSED.get(language, REFUSED["fr"])
     return AskResponse(
         answer=answer,
         agent=r.agent,
@@ -137,9 +148,9 @@ async def ask(
     prep = await prepare(req, retriever, tools)
     r = prep.route
     result = await (prep.llm or llm).answer(
-        system_prompt(r.agent, r.domain, profiles), build_user_message(req, prep.documents, prep.engine)
+        system_prompt(r.agent, r.domain, profiles, req.language), build_user_message(req, prep.documents, prep.engine)
     )
-    return _response(prep, result, started)
+    return _response(prep, result, started, req.language)
 
 
 async def ask_stream(
@@ -164,7 +175,7 @@ async def ask_stream(
     sent = dict.fromkeys(STREAMED_FIELDS, "")
     result: LlmResult | None = None
     async for item in (prep.llm or llm).answer_stream(
-        system_prompt(r.agent, r.domain, profiles), build_user_message(req, documents, prep.engine)
+        system_prompt(r.agent, r.domain, profiles, req.language), build_user_message(req, documents, prep.engine)
     ):
         if isinstance(item, LlmResult):
             result = item
@@ -177,4 +188,4 @@ async def ask_stream(
                 sent[name] = value
     if result is None:
         raise RuntimeError("flux du modèle interrompu sans réponse finale")
-    yield "answer", _response(prep, result, started).model_dump(by_alias=True)
+    yield "answer", _response(prep, result, started, req.language).model_dump(by_alias=True)
