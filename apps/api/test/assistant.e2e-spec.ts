@@ -69,10 +69,12 @@ describeDb('Assistant (e2e)', () => {
     const first = await auth(http().post('/api/v1/assistant/ask')).send({ question: 'Mon service nginx ne démarre pas', platform: 'linux' }).expect(200);
     expect(first.body).toMatchObject({ agent: 'diagnostician', domain: 'linux', outcome: 'answered', remainingToday: 2 });
     expect(first.body.answer.steps[0].command).toBe('journalctl -u nginx -n 50');
-    expect(ai.calls[0]).toMatchObject({ question: 'Mon service nginx ne démarre pas', platform: 'linux', level: 'beginner', history: [] });
+    expect(ai.calls[0]).toMatchObject({ question: 'Mon service nginx ne démarre pas', platform: 'linux', level: 'beginner', history: [], language: 'fr' });
 
     const conversationId = first.body.conversationId;
-    await auth(http().post('/api/v1/assistant/ask')).send({ question: 'Et ensuite ?', conversationId }).expect(200);
+    // Interface en anglais : le modèle est prié de répondre en anglais.
+    await auth(http().post('/api/v1/assistant/ask')).set('accept-language', 'en-GB,en;q=0.9').send({ question: 'Et ensuite ?', conversationId }).expect(200);
+    expect(ai.calls[1].language).toBe('en');
     expect(ai.calls[1].history).toEqual([{ question: 'Mon service nginx ne démarre pas', summary: answer.summary }]);
 
     const list = await auth(http().get('/api/v1/assistant/conversations')).expect(200);

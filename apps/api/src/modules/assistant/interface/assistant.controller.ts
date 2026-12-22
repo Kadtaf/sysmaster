@@ -27,8 +27,8 @@ export class AssistantController {
   @RateLimit(LIMITS.ai)
   @HttpCode(200)
   @ApiOperation({ summary: 'Pose une question à l’assistant : réponse structurée (pourquoi, comment, risques), citée, avec garde-fous' })
-  ask(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown): Promise<AssistantReplyDto> {
-    return this.assistant.ask(user, parse(AskAssistantSchema, body));
+  ask(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown, @Headers('accept-language') lang?: string): Promise<AssistantReplyDto> {
+    return this.assistant.ask(user, parse(AskAssistantSchema, body), requestLocale(lang));
   }
 
   @Post('ask/stream')
@@ -50,7 +50,7 @@ export class AssistantController {
       res.write(`event: ${e.event}\ndata: ${JSON.stringify(e.data)}\n\n`);
     };
     try {
-      send({ event: 'reply', data: await this.assistant.askStream(user, input, send) });
+      send({ event: 'reply', data: await this.assistant.askStream(user, input, send, requestLocale(lang)) });
     } catch (err) {
       if (!open) throw err;
       const status = err instanceof HttpException ? err.getStatus() : 500;

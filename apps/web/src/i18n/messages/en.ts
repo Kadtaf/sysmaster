@@ -688,7 +688,7 @@ export const en: Messages = {
   assistant: {
     title: 'Assistant',
     lead: 'Ask a system administration question. Each answer explains why, how and when to act, with the risks, and cites the knowledge base sheets it relies on.',
-    answersInFrench: 'The assistant answers in French for now; you can ask your question in English.',
+    sourcesInFrench: 'The assistant answers in English. The knowledge base sheets it cites are in French for now.',
     levels: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
     anyPlatform: 'Any',
     notFound: 'Conversation not found.',

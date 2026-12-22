@@ -16,7 +16,7 @@ export class AiSymptomExtractor extends AssistedSymptomExtractor {
     super();
   }
 
-  async extract(user: AuthenticatedUser, platform: string, description: string, evidence: string, catalogue: Symptom[]): Promise<AssistedExtraction> {
+  async extract(user: AuthenticatedUser, platform: string, description: string, evidence: string, catalogue: Symptom[], language: 'fr' | 'en'): Promise<AssistedExtraction> {
     let remainingToday: number;
     try {
       remainingToday = await this.quota.reserveDiagnostic(user);
@@ -26,7 +26,7 @@ export class AiSymptomExtractor extends AssistedSymptomExtractor {
     }
     try {
       const res = await this.ai.extractSymptoms({
-        platform, description, evidence,
+        platform, description, evidence, language,
         catalogue: catalogue.map((s) => ({ code: s.code, label: [s.label, ...s.synonyms.slice(0, 3)].join(' ; ').slice(0, 300) })),
       });
       await this.usage.record({

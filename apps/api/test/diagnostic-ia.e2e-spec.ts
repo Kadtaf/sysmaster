@@ -62,8 +62,10 @@ describeDb('Diagnostic assisté par l’IA (e2e)', () => {
   it('symptômes repérés par l’IA, cités, enregistrés avec leur origine ; usage tracé pour le quota et les coûts', async () => {
     const identity = newIdentity();
     const token = await tokenFor(identity);
-    const res = await http().post('/api/v1/diagnostic/analyze').auth(token, { type: 'bearer' }).send(body).expect(201);
+    const res = await http().post('/api/v1/diagnostic/analyze').auth(token, { type: 'bearer' }).set('accept-language', 'en').send(body).expect(201);
 
+    // Explications rédigées dans la langue de l'interface.
+    expect(ai.calls[0].language).toBe('en');
     // Catalogue envoyé : celui de la plateforme, jamais les causes.
     expect(ai.calls[0].catalogue.some((s) => s.code === 'unexpected_reboot')).toBe(true);
     expect(res.body.detectedSymptoms).toEqual([{ code: 'unexpected_reboot', label: 'Le PC redémarre seul' }]);

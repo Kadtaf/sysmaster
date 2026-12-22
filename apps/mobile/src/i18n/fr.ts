@@ -172,7 +172,7 @@ export const fr = {
     question: 'Votre question',
     placeholder: 'ex. Mon service nginx ne démarre plus après une mise à jour, comment trouver pourquoi ?',
     questionHint: 'Ne collez pas de mots de passe, de clés ni de données personnelles. L’assistant ne lance aucune commande : c’est vous qui décidez.',
-    answersInFrench: '',
+    sourcesInFrench: '',
     platform: 'Plateforme',
     level: 'Niveau',
     ask: 'Demander',

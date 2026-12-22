@@ -166,7 +166,7 @@ export const en: Messages = {
     question: 'Your question',
     placeholder: 'e.g. My nginx service no longer starts after an update. How do I find out why?',
     questionHint: 'Do not paste passwords, keys or personal data. The assistant never runs a command: you decide.',
-    answersInFrench: 'The assistant answers in French for now.',
+    sourcesInFrench: 'The assistant answers in English. The sheets it cites are in French for now.',
     platform: 'Platform',
     level: 'Level',
     ask: 'Ask',

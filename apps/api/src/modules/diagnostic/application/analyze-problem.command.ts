@@ -17,6 +17,8 @@ export class AnalyzeProblemCommand {
   constructor(
     readonly request: AnalyzeRequest,
     readonly user: AuthenticatedUser | null = null,
+    /** Langue de l'interface : celle des explications rédigées par l'IA. */
+    readonly locale: 'fr' | 'en' = 'fr',
   ) {}
 }
 
@@ -38,7 +40,7 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
    * Le modèle repère, le moteur décide : l'IA ne fait que proposer des codes du catalogue, justifiés
    * par une citation du texte de l'utilisateur. Si elle est indisponible, les synonymes prennent le relais.
    */
-  private async extract(request: AnalyzeRequest, user: AuthenticatedUser | null, kb: KnowledgeSnapshot): Promise<Extracted> {
+  private async extract(request: AnalyzeRequest, user: AuthenticatedUser | null, kb: KnowledgeSnapshot, locale: 'fr' | 'en'): Promise<Extracted> {
     const rules = (note: string | null): Extracted => ({
       codes: extractSymptoms(request.description ?? '', kb.symptoms),
       source: 'extracted_text',
@@ -48,7 +50,7 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
     if (!user) throw new UnauthorizedException('Connectez-vous pour utiliser l’analyse par l’IA.');
     if (!this.assisted) return rules('Analyse par l’IA non disponible sur ce serveur : repérage par mots-clés.');
     try {
-      const res = await this.assisted.extract(user, request.platform, request.description ?? '', request.evidence ?? '', kb.symptoms);
+      const res = await this.assisted.extract(user, request.platform, request.description ?? '', request.evidence ?? '', kb.symptoms, locale);
       return {
         codes: res.codes.filter((c) => kb.symptoms.some((s) => s.code === c)),
         source: 'extracted_ai',
@@ -61,12 +63,12 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
     }
   }
 
-  async execute({ request, user }: AnalyzeProblemCommand): Promise<AnalyzeResponse> {
+  async execute({ request, user, locale }: AnalyzeProblemCommand): Promise<AnalyzeResponse> {
     const kb = await this.knowledge.load(request.platform);
     const userId = user?.id ?? null;
 
     const selected = (request.symptoms ?? []).filter((c) => kb.symptoms.some((s) => s.code === c));
-    const found = await this.extract(request, user, kb);
+    const found = await this.extract(request, user, kb, locale);
     const extracted = found.codes.filter((c) => !selected.includes(c));
     const all = [...selected, ...extracted];
 

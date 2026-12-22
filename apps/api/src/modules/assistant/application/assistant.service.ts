@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { AskAssistantInput, AssistantReplyDto } from '@sysmaster/contracts';
+import type { ApiLocale } from '../../../shared/i18n/localize';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { conversationTitle } from '../domain/quota';
 import { AiQuota } from './ai-quota';
@@ -15,16 +16,17 @@ export class AssistantService {
     private readonly quota: AiQuota,
   ) {}
 
-  ask(user: AuthenticatedUser, input: AskAssistantInput): Promise<AssistantReplyDto> {
-    return this.run(user, input, (req) => this.ai.ask(req));
+  /** language : langue de l'interface ; la réponse du modèle est rédigée dans cette langue. */
+  ask(user: AuthenticatedUser, input: AskAssistantInput, language: ApiLocale = 'fr'): Promise<AssistantReplyDto> {
+    return this.run(user, input, language, (req) => this.ai.ask(req));
   }
 
   /** Même parcours (quota, historique, enregistrement) ; le texte arrive pendant la génération. */
-  askStream(user: AuthenticatedUser, input: AskAssistantInput, onEvent: (e: AiStreamEvent) => void): Promise<AssistantReplyDto> {
-    return this.run(user, input, (req) => this.ai.askStream(req, onEvent));
+  askStream(user: AuthenticatedUser, input: AskAssistantInput, onEvent: (e: AiStreamEvent) => void, language: ApiLocale = 'fr'): Promise<AssistantReplyDto> {
+    return this.run(user, input, language, (req) => this.ai.askStream(req, onEvent));
   }
 
-  private async run(user: AuthenticatedUser, input: AskAssistantInput, call: (req: AiAskRequest) => Promise<AiAskResponse>): Promise<AssistantReplyDto> {
+  private async run(user: AuthenticatedUser, input: AskAssistantInput, language: ApiLocale, call: (req: AiAskRequest) => Promise<AiAskResponse>): Promise<AssistantReplyDto> {
     const remainingToday = await this.quota.reserve(user);
 
     let conversationId = input.conversationId;
@@ -38,7 +40,7 @@ export class AssistantService {
     conversationId ??= await this.conversations.create(user.id, conversationTitle(input.question));
 
     try {
-      const res = await call({ question: input.question, platform: input.platform, level: input.level, history });
+      const res = await call({ question: input.question, platform: input.platform, level: input.level, history, language });
       const messageId = await this.conversations.saveTurn(user.id, conversationId, input.question, res);
       return {
         conversationId, messageId, answer: res.answer, agent: res.agent, domain: res.domain, outcome: res.outcome,

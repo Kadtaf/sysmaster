@@ -16,6 +16,8 @@ export class ReadScreenshotCommand {
     readonly user: AuthenticatedUser,
     readonly platform: string | undefined,
     readonly image: UploadedImage | undefined,
+    /** Langue de l'interface : celle de la description. */
+    readonly locale: 'fr' | 'en' = 'fr',
   ) {}
 }
 
@@ -40,7 +42,7 @@ export class ReadScreenshotHandler implements ICommandHandler<ReadScreenshotComm
     private readonly usage: AiUsageRepository,
   ) {}
 
-  async execute({ user, platform, image }: ReadScreenshotCommand): Promise<ScreenshotReadingDto> {
+  async execute({ user, platform, image, locale }: ReadScreenshotCommand): Promise<ScreenshotReadingDto> {
     if (!image?.buffer?.length) throw new BadRequestException('Ajoutez une image (champ « image »).');
     if (image.size > SCREENSHOT_UPLOAD_MAX_BYTES) throw new BadRequestException('Image trop lourde (5 Mo au plus).');
     const mediaType = sniffImage(image.buffer);
@@ -56,7 +58,7 @@ export class ReadScreenshotHandler implements ICommandHandler<ReadScreenshotComm
       throw err;
     }
     try {
-      const res = await this.ai.describeScreenshot({ platform: target, mediaType, imageBase64: image.buffer.toString('base64') });
+      const res = await this.ai.describeScreenshot({ platform: target, mediaType, imageBase64: image.buffer.toString('base64'), language: locale });
       await this.usage.record({
         userId: user.id, agentCode: 'screenshot_reader', model: res.model, latencyMs: res.latencyMs,
         outcome: res.outcome === 'refused' ? 'refused' : 'ok', usage: res.usage,
