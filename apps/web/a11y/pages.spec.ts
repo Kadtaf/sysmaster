@@ -74,6 +74,7 @@ test.describe('apprenant connecté', () => {
     '/notifications',
     '/positionnement',
     '/assistant',
+    '/diagnostic/historique',
     '/communaute/nouveau',
     '/communaute/groupes',
     '/communaute/mentorat',
@@ -151,7 +152,7 @@ test.describe('apprenant connecté', () => {
 test.describe('mentor, auteur et relecteur', () => {
   test.use({ storageState: stateFile('mentor') });
 
-  for (const url of ['/vendre', '/editorial', '/editorial/competences', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
+  for (const url of ['/vendre', '/editorial', '/editorial/competences', '/editorial/calibration', '/communaute/moderation', '/communaute/mentorat', `/organisation/${DEMO_ORGANIZATION}`]) {
     test(url, async ({ page }) => auditPage(page, url));
   }
 });

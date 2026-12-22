@@ -77,7 +77,7 @@ Sortie :
 
 Règles :
 - Le moteur ne propose jamais une action destructive en première étape.
-- L'utilisateur indique à la fin si la piste a résolu le problème (alimente la calibration).
+- L'utilisateur indique à la fin, ou plus tard dans « Mes diagnostics » (30 jours), si une piste a résolu le problème. Les relecteurs en tirent un rapport de calibration ; les ajustements passent par une révision relue.
 
 **Critères (Phase 1)** : pour « Mon PC redémarre seul, surtout en jeu, et il chauffe », la surchauffe arrive en tête avec une probabilité affichée et un plan d'action expliqué ; l'ajout de la preuve « Event ID 41 Kernel-Power » fait remonter l'alimentation.
 

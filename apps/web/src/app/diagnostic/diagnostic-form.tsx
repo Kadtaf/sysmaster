@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useSession } from 'next-auth/react';
@@ -11,6 +12,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
 import { MachineReportReader } from './machine-report';
 import { ScreenshotReader } from './screenshot-reader';
+import { SessionFeedback } from './session-feedback';
 
 /** Plateformes que le moteur de diagnostic connaît, avec un exemple réel pour chacune. */
 const PLATFORMS = [
@@ -282,6 +284,24 @@ export function DiagnosticForm() {
                 </motion.div>
               ))}
             </AnimatePresence>
+            {result.sessionId && result.hypotheses.length > 0 && (
+              <Card>
+                <CardTitle>Après avoir essayé</CardTitle>
+                <div className="mt-3">
+                  <SessionFeedback
+                    key={result.sessionId}
+                    sessionId={result.sessionId}
+                    hypotheses={result.hypotheses.slice(0, 3).map((h) => ({ cause: h.cause, label: h.label }))}
+                    token={session?.accessToken}
+                  />
+                </div>
+                {signedIn && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Pas encore essayé ? Revenez plus tard depuis <Link href="/diagnostic/historique" className="link">Mes diagnostics</Link>.
+                  </p>
+                )}
+              </Card>
+            )}
             {result.hypotheses.length === 0 && (
               <Card>
                 <CardTitle>Aucun symptôme reconnu</CardTitle>

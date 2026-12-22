@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
           <li><strong>Compte</strong> (e-mail, nom affiché, rôles) : vous identifier et sécuriser l’accès. Base légale : exécution du service.</li>
           <li><strong>Apprentissage</strong> (parcours, leçons, quiz, tests de positionnement, labs, examens, certificats) : suivre votre progression et délivrer des certificats vérifiables. Base légale : exécution du service.</li>
-          <li><strong>Assistant et diagnostic</strong> (questions, descriptions, journaux collés) : vous répondre. Ne collez pas de mots de passe ni de données de tiers. Base légale : exécution du service.</li>
+          <li><strong>Assistant et diagnostic</strong> (questions, descriptions, journaux collés) : vous répondre. Ne collez pas de mots de passe ni de données de tiers. Base légale : exécution du service. Si vous indiquez quelle piste a résolu un problème, ce retour sert aussi, sous forme de comptages sans votre nom ni votre description, à améliorer le moteur de diagnostic ; il est facultatif, modifiable pendant 30 jours, et suit la durée de conservation du diagnostic.</li>
           <li><strong>Communauté</strong> (sujets, réponses, messages de groupe et de mentorat, signalements) : permettre l’entraide et la modérer. Base légale : exécution du service et intérêt légitime (modération).</li>
           <li><strong>Paiement</strong> (offre souscrite, factures, examens achetés, codes promo utilisés, montants) : encaisser et tenir la comptabilité. Base légale : exécution du contrat et obligation légale (conservation des pièces comptables).</li>
           <li>
