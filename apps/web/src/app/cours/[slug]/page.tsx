@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, Lock } from 'lucide-react';
 import { Card, CardDescription } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
-import { difficultyLabel, lessonTypeLabel, platformLabel } from '@/lib/labels';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { MarketplacePurchase } from '@/components/marketplace-purchase';
 
@@ -23,6 +23,8 @@ export default async function CoursePage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { achat } = await searchParams;
   const token = await serverAccessToken();
+  const { t } = await getI18n();
+  const lessonType = t.labels.lessonType as Record<string, string>;
   let course: CourseDetail | null;
   try {
     course = await apiGet<CourseDetail>(`/learning/courses/${encodeURIComponent(slug)}`, token);
@@ -38,12 +40,12 @@ export default async function CoursePage({ params, searchParams }: Props) {
         <h1 className="text-3xl font-bold">{course.title}</h1>
         <p className="mt-2 max-w-3xl text-lg text-muted-foreground">{course.summary}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{platformLabel[course.platform]}</Badge>
-          <Badge>{difficultyLabel[course.difficulty]}</Badge>
+          <Badge>{t.labels.platform[course.platform]}</Badge>
+          <Badge>{t.labels.difficulty[course.difficulty]}</Badge>
         </div>
         {!token && (
           <p className="mt-4 text-sm text-muted-foreground">
-            Connectez-vous pour enregistrer votre progression. Chaque leçon se valide après la précédente, car elle s&apos;appuie dessus.
+            {t.course.signInHint}
           </p>
         )}
       </header>
@@ -53,16 +55,16 @@ export default async function CoursePage({ params, searchParams }: Props) {
       {course.prerequisites.length > 0 && (
         <section aria-labelledby="prerequis">
           <Card>
-            <h2 id="prerequis" className="text-lg font-semibold">Avant ce cours</h2>
+            <h2 id="prerequis" className="text-lg font-semibold">{t.course.before}</h2>
             <CardDescription>
-              Ce cours s’appuie sur des notions vues ailleurs. Ce n’est qu’un conseil : vous pouvez commencer quand vous voulez.
+              {t.course.beforeText}
             </CardDescription>
             <ul className="mt-3 space-y-2">
               {course.prerequisites.map((p) => (
                 <li key={p.slug} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {p.completed && <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />}
                   <Link href={`/cours/${p.slug}`} className="link">{p.title}</Link>
-                  {p.completed === true && <span className="text-xs text-muted-foreground">terminé</span>}
+                  {p.completed === true && <span className="text-xs text-muted-foreground">{t.course.done}</span>}
                   <span className="text-xs text-muted-foreground">({p.skills.map((s) => s.name).join(', ')})</span>
                 </li>
               ))}
@@ -73,20 +75,20 @@ export default async function CoursePage({ params, searchParams }: Props) {
 
       {course.modules.map((m, mi) => (
         <section key={m.title} aria-labelledby={`module-${mi}`}>
-          <h2 id={`module-${mi}`} className="text-xl font-semibold">Module {mi + 1} · {m.title}</h2>
+          <h2 id={`module-${mi}`} className="text-xl font-semibold">{t.course.module(mi + 1, m.title)}</h2>
           <Card className="mt-3 p-0">
             <ol className="divide-y">
               {m.lessons.map((l) => (
                 <li key={l.slug}>
                   <Link href={`/cours/${course.slug}/${l.slug}`} className="flex items-center gap-3 p-4 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    {l.paywalled ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : <LessonStatusIcon status={l.status} />}
+                    {l.paywalled ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : <LessonStatusIcon status={l.status} labels={t.labels.lessonStatus} />}
                     <span className={`flex-1 ${l.status === 'locked' || l.paywalled ? 'text-muted-foreground' : ''}`}>
                       {l.title}
-                      {l.paywalled && <span className="sr-only"> (réservée aux acheteurs du cours)</span>}
+                      {l.paywalled && <span className="sr-only">{t.course.reservedSr}</span>}
                     </span>
-                    {l.paywalled && <Badge>Réservée</Badge>}
-                    <Badge>{lessonTypeLabel[l.type] ?? l.type}</Badge>
-                    {l.estMinutes && <span className="text-xs text-muted-foreground">{l.estMinutes} min</span>}
+                    {l.paywalled && <Badge>{t.course.reserved}</Badge>}
+                    <Badge>{lessonType[l.type] ?? l.type}</Badge>
+                    {l.estMinutes && <span className="text-xs text-muted-foreground">{t.labels.minutes(l.estMinutes)}</span>}
                   </Link>
                 </li>
               ))}

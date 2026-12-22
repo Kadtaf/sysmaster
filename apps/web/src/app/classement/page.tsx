@@ -7,16 +7,21 @@ import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { VisibilityToggle } from './visibility-toggle';
+import { getI18n } from '@/i18n/server';
+import type { Messages } from '@/i18n/messages';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Classement' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.leaderboard.title };
+}
 
-function Row({ e }: { e: LeaderboardEntryDto }) {
+function Row({ e, t }: { e: LeaderboardEntryDto; t: Messages['leaderboard'] }) {
   return (
     <li className={cn('flex items-center gap-3 rounded-md px-3 py-2', e.isMe && 'bg-primary/10 font-medium')}>
       <span className="w-8 text-right font-mono text-muted-foreground">{e.position}</span>
-      <span className="flex-1">{e.name}{e.isMe && ' (vous)'}</span>
-      <span className="text-xs text-muted-foreground">niv. {e.level}</span>
+      <span className="flex-1">{e.name}{e.isMe && t.you}</span>
+      <span className="text-xs text-muted-foreground">{t.level(e.level)}</span>
       <span className="w-20 text-right font-mono">{e.totalXp} XP</span>
     </li>
   );
@@ -24,6 +29,8 @@ function Row({ e }: { e: LeaderboardEntryDto }) {
 
 export default async function LeaderboardPage() {
   const token = await serverAccessToken();
+  const { t: all } = await getI18n();
+  const t = all.leaderboard;
   let board: LeaderboardDto | null;
   let dashboard: DashboardDto | null = null;
   try {
@@ -42,33 +49,32 @@ export default async function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-3xl font-bold"><Trophy className="size-7 text-primary" aria-hidden /> Classement</h1>
+        <h1 className="flex items-center gap-2 text-3xl font-bold"><Trophy className="size-7 text-primary" aria-hidden /> {t.title}</h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">
-          L&apos;XP récompense la compréhension, pas la vitesse : une leçon validée, un diagnostic mené à terme, un parcours
-          terminé. Les noms sont abrégés et chacun peut se retirer du classement.
+          {t.lead}
         </p>
       </div>
 
       <Card>
         {top.length === 0 ? (
-          <CardDescription>Personne n&apos;est encore classé. Validez une leçon pour ouvrir le bal.</CardDescription>
+          <CardDescription>{t.empty}</CardDescription>
         ) : (
-          <ol className="space-y-1 text-sm" aria-label="Meilleurs apprenants">
-            {top.map((e) => <Row key={`${e.position}-${e.name}`} e={e} />)}
+          <ol className="space-y-1 text-sm" aria-label={t.top}>
+            {top.map((e) => <Row key={`${e.position}-${e.name}`} e={e} t={t} />)}
           </ol>
         )}
         {meOutsideTop && (
-          <ol className="mt-3 border-t pt-3 text-sm" aria-label="Votre rang"><Row e={me} /></ol>
+          <ol className="mt-3 border-t pt-3 text-sm" aria-label={t.yourRank}><Row e={me} t={t} /></ol>
         )}
       </Card>
 
       {dashboard && (
         <Card>
-          <CardTitle>Votre visibilité</CardTitle>
+          <CardTitle>{t.visibility}</CardTitle>
           <CardDescription className="mb-4">
             {dashboard.gamification.showInLeaderboard
-              ? 'Vous apparaissez sous un nom abrégé. Vous retirer ne supprime ni votre XP ni vos badges.'
-              : 'Vous n’apparaissez pas dans le classement. Votre XP et vos badges continuent d’être comptés.'}
+              ? t.visible
+              : t.hidden}
           </CardDescription>
           <VisibilityToggle visible={dashboard.gamification.showInLeaderboard} />
         </Card>

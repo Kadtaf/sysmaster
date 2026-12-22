@@ -7,13 +7,19 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
-import { platformLabel } from '@/lib/labels';
+import { getI18n } from '@/i18n/server';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Base de connaissances' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.commands.title };
+}
 
 export default async function CommandsPage({ searchParams }: { searchParams: Promise<{ q?: string; platform?: string }> }) {
   const { q = '', platform: wanted = '' } = await searchParams;
+  const { t: all } = await getI18n();
+  const t = all.commands;
+  const platformLabel = all.labels.platform as Record<string, string>;
   const platform = (COMMAND_PLATFORMS as readonly string[]).includes(wanted) ? wanted : '';
   const params = new URLSearchParams();
   if (q) params.set('q', q);
@@ -28,30 +34,31 @@ export default async function CommandsPage({ searchParams }: { searchParams: Pro
   }
   return (
     <>
-      <h1 className="text-3xl font-bold">Base de connaissances</h1>
-      <p className="mt-2 text-muted-foreground">Chaque fiche explique la commande avant de la montrer.</p>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <p className="mt-2 text-muted-foreground">{t.lead}</p>
+      {t.contentInFrench && <p className="mt-2 text-sm text-muted-foreground">{t.contentInFrench}</p>}
       <form className="mt-6 flex max-w-2xl flex-wrap gap-2" role="search">
-        <label htmlFor="q" className="sr-only">Rechercher une commande</label>
+        <label htmlFor="q" className="sr-only">{t.search}</label>
         <input
           id="q"
           name="q"
           defaultValue={q}
-          placeholder="ex. journal, service, sfc…"
+          placeholder={t.placeholder}
           className="h-10 min-w-0 flex-1 rounded-md border bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
-        <label htmlFor="platform" className="sr-only">Plateforme</label>
+        <label htmlFor="platform" className="sr-only">{t.platform}</label>
         <select
           id="platform"
           name="platform"
           defaultValue={platform}
           className="h-10 rounded-md border bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         >
-          <option value="">Toutes les plateformes</option>
+          <option value="">{t.allPlatforms}</option>
           {COMMAND_PLATFORMS.map((p) => (
             <option key={p} value={p}>{platformLabel[p]}</option>
           ))}
         </select>
-        <Button type="submit">Rechercher</Button>
+        <Button type="submit">{t.submit}</Button>
       </form>
       <ul className="mt-8 grid gap-3 md:grid-cols-2">
         {(commands ?? []).map((c) => (
@@ -69,10 +76,10 @@ export default async function CommandsPage({ searchParams }: { searchParams: Pro
           </li>
         ))}
       </ul>
-      {commands?.length === 0 && <p className="mt-8 text-muted-foreground">Aucune fiche ne correspond.</p>}
+      {commands?.length === 0 && <p className="mt-8 text-muted-foreground">{t.none}</p>}
       {commands?.length === COMMAND_SEARCH_LIMIT && (
         <p className="mt-6 text-muted-foreground">
-          Seules les {COMMAND_SEARCH_LIMIT} fiches les plus pertinentes sont affichées : précisez la recherche ou choisissez une plateforme.
+          {t.limited(COMMAND_SEARCH_LIMIT)}
         </p>
       )}
     </>
