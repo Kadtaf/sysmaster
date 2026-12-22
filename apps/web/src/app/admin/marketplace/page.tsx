@@ -4,11 +4,15 @@ import { notFound, redirect } from 'next/navigation';
 import type { AdminProductDto, AdminSellerDto, MarketplaceProgramDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { authOptions } from '@/lib/auth';
 import { AdminMarketplace } from './admin-marketplace';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Marketplace (administration)', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.admin.marketplace.metaTitle, robots: { index: false } };
+}
 
 export default async function AdminMarketplacePage() {
   const session = await getServerSession(authOptions);
@@ -27,6 +31,6 @@ export default async function AdminMarketplacePage() {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
-  if (!program) throw new Error('Règles de la marketplace illisibles');
+  if (!program) throw new Error((await getI18n()).t.admin.marketplace.unreadable);
   return <AdminMarketplace products={products ?? []} sellers={sellers ?? []} program={program} />;
 }

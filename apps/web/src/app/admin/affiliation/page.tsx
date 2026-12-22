@@ -4,11 +4,15 @@ import { notFound, redirect } from 'next/navigation';
 import type { AdminAffiliateDto, AffiliateProgramDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { authOptions } from '@/lib/auth';
 import { AdminAffiliates } from './admin-affiliates';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Affiliation (administration)', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.admin.affiliates.metaTitle, robots: { index: false } };
+}
 
 export default async function AdminAffiliationPage() {
   const session = await getServerSession(authOptions);
@@ -25,6 +29,6 @@ export default async function AdminAffiliationPage() {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
-  if (!program) throw new Error('Programme d’affiliation illisible');
+  if (!program) throw new Error((await getI18n()).t.admin.affiliates.unreadable);
   return <AdminAffiliates affiliates={affiliates ?? []} program={program} />;
 }

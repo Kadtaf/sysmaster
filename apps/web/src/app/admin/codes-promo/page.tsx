@@ -4,11 +4,15 @@ import { notFound, redirect } from 'next/navigation';
 import type { AdminCouponDto, BillingCatalogDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { authOptions } from '@/lib/auth';
 import { AdminCoupons } from './admin-coupons';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Codes promo', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.admin.coupons.title, robots: { index: false } };
+}
 
 export default async function AdminCouponsPage() {
   const session = await getServerSession(authOptions);

@@ -4,11 +4,15 @@ import { notFound, redirect } from 'next/navigation';
 import { LIMITED_PLANS, type BillingCatalogDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { authOptions } from '@/lib/auth';
 import { AdminPlanLimits } from './admin-plan-limits';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Plafonds des offres', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.admin.plans.title, robots: { index: false } };
+}
 
 export default async function AdminPlansPage() {
   const session = await getServerSession(authOptions);
