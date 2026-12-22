@@ -64,6 +64,31 @@ test.describe('visiteur', () => {
   });
 });
 
+// Interface en anglais : la langue choisie (cookie) change `lang` et les textes, et reste accessible.
+test.describe('visiteur, interface en anglais', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
+  });
+  for (const url of ['/', '/tarifs', '/connexion']) test(url, async ({ page }) => auditPage(page, url));
+
+  test('la langue suit le cookie, puis le sélecteur', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Learn IT by understanding every step.');
+    await page.getByLabel('Choose the interface language').selectOption('fr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Apprendre l’informatique en comprenant chaque geste.');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  });
+});
+
+test('sans cookie, la langue du navigateur est suivie', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'en-US' });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await context.close();
+});
+
 test.describe('apprenant connecté', () => {
   test.use({ storageState: stateFile('alice') });
 
