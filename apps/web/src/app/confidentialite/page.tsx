@@ -2,9 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ERASURE_GRACE_DAYS, RETENTION_DAYS } from '@sysmaster/contracts';
 import { Card, CardTitle } from '@/components/ui/card';
+import { getI18n } from '@/i18n/server';
 import { legalName, privacyContact } from '@/lib/site-info';
+import { PrivacyPolicyEn } from './policy-en';
 
-export const metadata: Metadata = { title: 'Confidentialité et données personnelles' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.privacyPolicy.title };
+}
 // Identité de l'éditeur lue à chaque requête : elle se renseigne au déploiement, sans reconstruire l'image.
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +31,17 @@ const retention: [string, string][] = [
   ['Factures, achats d’examens, commandes de licence, commissions et versements d’affiliation, ventes et versements de la marketplace (pièces comptables)', `${years(RETENTION_DAYS.billingRecords)}, même après la suppression du compte`],
 ];
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const { locale } = await getI18n();
   // Tant qu'elle manque (docs/08 §RGPD), la page le dit.
+  if (locale === 'en') {
+    return (
+      <PrivacyPolicyEn
+        editor={legalName() ?? '[publisher’s legal name and address to be provided]'}
+        contact={privacyContact() ?? '[GDPR contact address to be provided]'}
+      />
+    );
+  }
   const editor = legalName() ?? '[raison sociale et adresse de l’éditeur à renseigner]';
   const contact = privacyContact() ?? '[adresse de contact RGPD à renseigner]';
   return (
