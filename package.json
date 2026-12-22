@@ -24,7 +24,8 @@
     "overrides": {
       "postcss": "^8.5.23",
       "axe-core": "4.14.0",
-      "cross-spawn": "7.1.2"
+      "cross-spawn": "7.1.2",
+      "plist": "5.1.2"
     }
   }
 }

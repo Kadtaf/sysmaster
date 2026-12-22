@@ -78,6 +78,30 @@ describeDb('API (e2e, PostgreSQL)', () => {
     expect(res.body.hypotheses[0].actionPlan.length).toBeGreaterThan(0);
   });
 
+  it('POST /diagnostic/analyze sur Linux et Docker : causes et indices de la plateforme seulement', async () => {
+    const linux = await request(app.getHttpServer())
+      .post('/api/v1/diagnostic/analyze')
+      .send({ platform: 'linux', description: 'PostgreSQL s’est arrêté', evidence: 'could not write to file "pg_wal/xlogtemp.1": No space left on device' })
+      .expect(201);
+    expect(linux.body.hypotheses[0].cause).toBe('linux_disk_full');
+    expect(linux.body.hypotheses[0].actionPlan[0].command_slug).toBe('linux-df');
+    // Le même message existe pour Docker : il ne doit pas apparaître dans les preuves d'un diagnostic Linux.
+    expect(linux.body.matchedEvidence.map((e: { name: string }) => e.name)).toEqual(['No space left on device']);
+
+    const docker = await request(app.getHttpServer())
+      .post('/api/v1/diagnostic/analyze')
+      .send({ platform: 'docker', description: 'Le conteneur redémarre en boucle', evidence: '"OOMKilled": true' })
+      .expect(201);
+    expect(docker.body.hypotheses[0].cause).toBe('docker_oom');
+    expect(docker.body.hypotheses.every((h: { cause: string }) => h.cause.startsWith('docker_'))).toBe(true);
+  });
+
+  it('GET /diagnostic/symptoms : par plateforme, 400 sur une plateforme inconnue', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/diagnostic/symptoms?platform=docker').expect(200);
+    expect(res.body.map((s: { code: string }) => s.code)).toContain('docker_restart_loop');
+    await request(app.getHttpServer()).get('/api/v1/diagnostic/symptoms?platform=amiga').expect(400);
+  });
+
   it('POST /diagnostic/analyze refuse une requête vide', () =>
     request(app.getHttpServer()).post('/api/v1/diagnostic/analyze').send({ platform: 'windows' }).expect(400));
 });
