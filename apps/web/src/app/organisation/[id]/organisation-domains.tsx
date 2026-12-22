@@ -8,9 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
 const field = 'mt-1 w-full rounded-md border bg-card p-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
-const time = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
 /**
  * Domaines de messagerie de l'organisation (gestionnaires) : déclaration, preuve DNS, adhésion libre.
@@ -18,6 +19,9 @@ const time = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle:
  */
 export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; domains: OrganizationDomainDto[]; sso: OrganizationSsoDto }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.org;
+  const time = (iso: string) => new Date(iso).toLocaleString(INTL_LOCALE[locale], { dateStyle: 'short', timeStyle: 'short' });
   const token = session?.accessToken;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -33,7 +37,7 @@ export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; do
         await fn();
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Opération impossible');
+        setError(e instanceof Error ? e.message : t.failed);
       }
     });
 
@@ -50,17 +54,15 @@ export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; do
     run(async () => {
       const res = await apiRequest<OrganizationDomainDto>('POST', `/organizations/${orgId}/domains/${d.id}/verify`, token);
       setNotice(res.verifiedAt
-        ? `${d.domain} est vérifié.`
-        : `Enregistrement introuvable pour ${d.domain}. La propagation DNS peut prendre jusqu’à quelques heures : réessayez plus tard.`);
+        ? t.verified(d.domain)
+        : t.notFoundDns(d.domain));
     });
 
   return (
     <Card className="space-y-4">
-      <CardTitle>Domaines et connexion d’établissement</CardTitle>
+      <CardTitle>{t.domainsTitle}</CardTitle>
       <CardDescription>
-        Déclarez le domaine de vos adresses professionnelles (par exemple <code>ecole.fr</code>) et prouvez que vous le contrôlez.
-        Une fois vérifié, vous pouvez laisser les personnes dont l’adresse vérifiée est sur ce domaine rejoindre l’organisation
-        sans invitation, dans la limite des sièges.
+        {t.domainsLeadBefore} <code>ecole.fr</code>{t.domainsLeadAfter}
       </CardDescription>
 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -73,16 +75,16 @@ export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; do
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2 font-medium">
                   {d.domain}
-                  <Badge>{d.verifiedAt ? 'vérifié' : 'à vérifier'}</Badge>
+                  <Badge>{d.verifiedAt ? t.domainVerified : t.domainToVerify}</Badge>
                 </span>
                 <span className="flex flex-wrap gap-2">
                   {!d.verifiedAt && (
-                    <Button size="sm" disabled={pending} onClick={() => verify(d)}>Vérifier maintenant</Button>
+                    <Button size="sm" disabled={pending} onClick={() => verify(d)}>{t.verifyNow}</Button>
                   )}
                   <Button variant="outline" size="sm" disabled={pending}
-                    onClick={() => confirm(`Retirer ${d.domain} ? Les membres restent ; seules les nouvelles arrivées par ce domaine cessent.`)
+                    onClick={() => confirm(t.removeDomainConfirm(d.domain))
                       && run(() => apiRequest('DELETE', `/organizations/${orgId}/domains/${d.id}`, token))}>
-                    Retirer
+                    {t.remove}
                   </Button>
                 </span>
               </div>
@@ -91,18 +93,18 @@ export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; do
                   <input type="checkbox" className="mt-1" checked={d.autoJoin} disabled={pending}
                     onChange={(e) => run(() => apiRequest('PATCH', `/organizations/${orgId}/domains/${d.id}`, token, { autoJoin: e.target.checked }))} />
                   <span>
-                    Laisser rejoindre sans invitation les adresses vérifiées <code>@{d.domain}</code> (rôle membre, un siège chacune).
+                    {t.autoJoinBefore} <code>@{d.domain}</code> {t.autoJoinAfter}
                   </span>
                 </label>
               ) : (
                 <div className="space-y-1 text-muted-foreground">
-                  <p>Chez l’hébergeur DNS du domaine, ajoutez cet enregistrement, puis cliquez sur « Vérifier maintenant » :</p>
+                  <p>{t.dnsHelp}</p>
                   <dl className="grid gap-1 rounded-md bg-muted p-2 font-mono text-xs sm:grid-cols-[auto_1fr]">
-                    <dt>Type</dt><dd>TXT</dd>
-                    <dt>Nom</dt><dd className="break-all">{d.txtName}</dd>
-                    <dt>Valeur</dt><dd className="break-all">{d.txtValue}</dd>
+                    <dt>{t.dnsType}</dt><dd>TXT</dd>
+                    <dt>{t.dnsName}</dt><dd className="break-all">{d.txtName}</dd>
+                    <dt>{t.dnsValue}</dt><dd className="break-all">{d.txtValue}</dd>
                   </dl>
-                  {d.lastCheckedAt && <p className="text-xs">Dernière recherche : {time(d.lastCheckedAt)}.</p>}
+                  {d.lastCheckedAt && <p className="text-xs">{t.lastCheck(time(d.lastCheckedAt))}</p>}
                 </div>
               )}
             </li>
@@ -112,24 +114,22 @@ export function OrganisationDomains({ orgId, domains, sso }: { orgId: string; do
 
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
         <label className="block grow text-sm font-medium">
-          Nouveau domaine
+          {t.newDomain}
           <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="ecole.fr" className={field} autoComplete="off" />
         </label>
-        <Button type="submit" disabled={pending}>Déclarer</Button>
+        <Button type="submit" disabled={pending}>{t.declare}</Button>
       </form>
 
       <div className="rounded-md border p-3 text-sm">
-        <p className="font-medium">Connexion par le compte de l’établissement (SSO)</p>
+        <p className="font-medium">{t.ssoTitle}</p>
         {sso.idpAlias ? (
           <p className="mt-1 text-muted-foreground">
-            Active. Les personnes de vos domaines vérifiés choisissent « Connexion entreprise ou école » et passent par votre fournisseur
-            d’identité ; elles peuvent ensuite rejoindre l’organisation sans invitation.
-            {sso.enforced && ' Elle est obligatoire : la connexion par mot de passe est refusée pour ces adresses.'}
+            {t.ssoActive}
+            {sso.enforced && t.ssoEnforced}
           </p>
         ) : (
           <p className="mt-1 text-muted-foreground">
-            Pas encore configurée. Pour brancher Microsoft Entra ID, Google Workspace ou tout fournisseur SAML ou OpenID Connect,
-            vérifiez d’abord votre domaine, puis écrivez au support SysMaster.
+            {t.ssoNone}
           </p>
         )}
       </div>

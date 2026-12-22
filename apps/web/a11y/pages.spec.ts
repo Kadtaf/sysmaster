@@ -94,7 +94,7 @@ test.describe('apprenant connecté, interface en anglais', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
-  for (const url of ['/compte', '/abonnement', '/notifications', '/assistant', '/positionnement', '/labs/linux-identifiants-sauvegarde', '/quiz/exercices-bash-production', '/communaute/nouveau', '/vendre']) test(url, async ({ page }) => auditPage(page, url));
+  for (const url of ['/compte', '/abonnement', '/notifications', '/assistant', '/positionnement', '/labs/linux-identifiants-sauvegarde', '/quiz/exercices-bash-production', '/communaute/nouveau', '/vendre', '/organisation', `/organisation/${DEMO_ORGANIZATION}`, '/organisation/acheter']) test(url, async ({ page }) => auditPage(page, url));
 });
 
 test.describe('apprenant connecté', () => {

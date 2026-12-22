@@ -7,12 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { formatPrice } from '@/lib/billing';
 import { ApiError, apiPost } from '@/lib/client-api';
-import { organizationKindLabel } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
 const field = 'mt-1 w-full rounded-md border bg-card p-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-ring';
 
 export function BuyLicenceForm({ offers, max, signedIn, initialKind }: { offers: SeatOfferDto[]; max: number; signedIn: boolean; initialKind?: string }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.org;
+  const money = (cents: number, currency?: string) => formatPrice(cents, currency, INTL_LOCALE[locale]);
   const [kind, setKind] = useState(offers.find((o) => o.kind === initialKind)?.kind ?? offers[0]!.kind);
   const [name, setName] = useState('');
   const [seats, setSeats] = useState('10');
@@ -25,8 +29,8 @@ export function BuyLicenceForm({ offers, max, signedIn, initialKind }: { offers:
   if (!signedIn) {
     return (
       <Card className="space-y-3">
-        <p className="text-sm">Connectez-vous avec le compte qui gérera l’organisation.</p>
-        <Button onClick={() => signIn('keycloak', { callbackUrl: '/organisation/acheter' })}>Se connecter pour acheter</Button>
+        <p className="text-sm">{t.signInManager}</p>
+        <Button onClick={() => signIn('keycloak', { callbackUrl: '/organisation/acheter' })}>{t.signInToBuy}</Button>
       </Card>
     );
   }
@@ -39,7 +43,7 @@ export function BuyLicenceForm({ offers, max, signedIn, initialKind }: { offers:
       const { url } = await apiPost<RedirectDto>('/organizations/purchase', session?.accessToken, { kind, name: name.trim(), seats: n });
       window.location.assign(url);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Paiement indisponible pour le moment.');
+      setError(err instanceof ApiError ? err.message : t.paymentUnavailable);
       setPending(false);
     }
   };
@@ -48,31 +52,30 @@ export function BuyLicenceForm({ offers, max, signedIn, initialKind }: { offers:
     <Card>
       <form onSubmit={submit} className="grid gap-4" aria-describedby={totalId}>
         <label className="text-sm font-medium">
-          Type de structure
+          {t.structureType}
           <select value={kind} onChange={(e) => setKind(e.target.value as SeatOfferDto['kind'])} className={field}>
             {offers.map((o) => (
-              <option key={o.kind} value={o.kind}>{organizationKindLabel[o.kind]} · {formatPrice(o.unitPriceCents, o.currency)} par siège et par an</option>
+              <option key={o.kind} value={o.kind}>{t.offerOption(t.kinds[o.kind] ?? o.kind, money(o.unitPriceCents, o.currency))}</option>
             ))}
           </select>
         </label>
         <label className="text-sm font-medium">
-          Nom de l’organisation
+          {t.orgName}
           <input value={name} onChange={(e) => setName(e.target.value)} className={field} required minLength={2} maxLength={120} autoComplete="organization" />
         </label>
         <label className="text-sm font-medium">
-          Nombre de sièges (de 1 à {max}, le vôtre compris)
+          {t.seatCount(max)}
           <input type="number" min={1} max={max} value={seats} onChange={(e) => setSeats(e.target.value)} className={`${field} w-32`} required />
         </label>
         <p id={totalId} className="text-lg font-semibold" aria-live="polite">
-          Total : {formatPrice(n * offer.unitPriceCents, offer.currency)} TTC pour 12 mois
+          {t.total(money(n * offer.unitPriceCents, offer.currency))}
         </p>
         <div>
-          <Button type="submit" disabled={pending}>{pending ? 'Ouverture du paiement…' : 'Payer avec Stripe'}</Button>
+          <Button type="submit" disabled={pending}>{pending ? t.opening : t.payStripe}</Button>
         </div>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <p className="text-xs text-muted-foreground">
-          Paiement par Stripe : SysMaster ne voit jamais votre numéro de carte. Facture au nom de l’organisation, avec votre numéro
-          de TVA si vous le saisissez. La licence s’ouvre dès que Stripe confirme le paiement.
+          {t.buyNote}
         </p>
       </form>
     </Card>
