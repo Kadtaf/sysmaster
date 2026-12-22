@@ -71,6 +71,7 @@ Les durées sont indicatives et supposent une équipe dédiée ; avec un dévelo
 - Orchestrateur de labs (Kubernetes + Kata/Firecracker), terminal web, injection de pannes, validateurs.
 - Labs Linux, Docker, Réseau, Cyber en premier ; Windows (pool de VM) ensuite ; macOS/iOS en simulation.
 - 🟡 Agent de collecte (Windows, Linux, macOS), en lecture seule : ✅ intégré à l'application de bureau, à la demande. ⏳ Agent permanent rattaché à un appareil, pour la collecte à distance.
+- ✅ Diagnostic Linux et Docker (22 décembre 2026) : 21 symptômes, 20 causes (configuration invalide, disque plein, OOM, port occupé, droits, SELinux, DNS, système de fichiers, mise à jour, pare-feu, processus emballé ; variable manquante, OOMKilled, port alloué, écoute sur localhost, registre, stockage Docker, dépendance pas prête, volume absent, commande introuvable), indices de journaux et 20 cas de référence rejoués en CI ; choix de la plateforme sur le site et l'application mobile.
 - Calibration du moteur de déduction à partir des retours utilisateurs.
 - Générateur de labs (agent 11) avec validation humaine.
 

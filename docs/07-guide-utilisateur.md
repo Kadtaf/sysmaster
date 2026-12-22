@@ -31,10 +31,11 @@ Quand une fiche a un quiz relu et publié, la section **Tester ma compréhension
 
 ### Faire un diagnostic
 
-1. Décrivez la panne avec vos mots, par exemple « mon PC redémarre seul, surtout en jeu, et il chauffe ». Vous pouvez aussi cocher des symptômes.
-2. Si vous avez un extrait de journal, collez-le. Un indice comme `Event ID 41 Kernel-Power` change le classement des causes. Pour un message d'erreur affiché à l'écran, choisissez plutôt « Lire une capture d'écran » : le texte de l'image est ajouté à l'extrait de journal (voir ci-dessous).
-3. Lisez les causes probables. Chacune donne sa **probabilité**, **pourquoi** vos symptômes y mènent, et un **plan d'action** ordonné avec le risque de chaque étape.
-4. Les **questions de clarification** sont celles qui départageraient le mieux les deux premières hypothèses.
+1. Choisissez sur quoi porte la panne : **poste Windows**, **serveur Linux** ou **conteneur Docker**. Les symptômes et les causes proposés changent avec ce choix.
+2. Décrivez la panne avec vos mots, par exemple « mon PC redémarre seul, surtout en jeu, et il chauffe » ou « nginx ne démarre plus depuis que j'ai modifié la configuration ». Vous pouvez aussi cocher des symptômes.
+3. Si vous avez un extrait de journal, collez-le (`journalctl -u <service> -n 30` sous Linux, `docker logs --tail 30 <conteneur>` pour Docker). Un indice comme `Event ID 41 Kernel-Power`, `No space left on device` ou `OOMKilled` change le classement des causes. Pour un message d'erreur affiché à l'écran, choisissez plutôt « Lire une capture d'écran » : le texte de l'image est ajouté à l'extrait de journal (voir ci-dessous).
+4. Lisez les causes probables. Chacune donne sa **probabilité**, **pourquoi** vos symptômes y mènent, et un **plan d'action** ordonné avec le risque de chaque étape.
+5. Les **questions de clarification** sont celles qui départageraient le mieux les deux premières hypothèses.
 
 5. **Après avoir essayé**, dites quelle piste a résolu le problème (ou qu'aucune ne l'a fait), sous les résultats ou plus tard depuis **Mes diagnostics** (`/diagnostic/historique`, connecté). Vous pouvez changer d'avis pendant 30 jours. Ces retours ne modifient rien tout seuls : les relecteurs les consultent pour ajuster le moteur, et chaque ajustement est relu et rejoué sur des cas de référence avant d'être publié. Le retour figure dans l'export de vos données et disparaît avec le diagnostic.
 

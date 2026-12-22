@@ -28,10 +28,18 @@ export class PgDiagnosticKnowledgeAdapter extends DiagnosticKnowledgePort {
         [platform],
       ),
       this.db.query<{ symptom_code: string; cause_code: string; likelihood: string; rationale: string }>(
-        `SELECT symptom_code, cause_code, likelihood, rationale FROM diagnostic.rules`,
+        `SELECT r.symptom_code, r.cause_code, r.likelihood, r.rationale FROM diagnostic.rules r
+           JOIN diagnostic.causes c ON c.code = r.cause_code
+          WHERE c.platform IN ($1::platform.os_platform, 'cross_platform')`,
+        [platform],
       ),
+      // Motifs de la plateforme seulement : « No space left on device » existe pour Linux et pour
+      // Docker, et un indice d'une autre plateforme ne doit pas apparaître dans les preuves trouvées.
       this.db.query<{ name: string; pattern: string; cause_code: string; boost: string }>(
-        `SELECT name, pattern, cause_code, boost FROM diagnostic.evidence_patterns`,
+        `SELECT p.name, p.pattern, p.cause_code, p.boost FROM diagnostic.evidence_patterns p
+           JOIN diagnostic.causes c ON c.code = p.cause_code
+          WHERE c.platform IN ($1::platform.os_platform, 'cross_platform')`,
+        [platform],
       ),
     ]);
     return {
