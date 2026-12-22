@@ -7,9 +7,11 @@ import type { InvitationDto } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
+import { useI18n } from '@/i18n/client';
 
 export function ClaimInvitation({ invitation, signedIn }: { invitation: InvitationDto; signedIn: boolean }) {
   const { data: session } = useSession();
+  const t = useI18n().t.referral;
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -17,9 +19,9 @@ export function ClaimInvitation({ invitation, signedIn }: { invitation: Invitati
   if (!invitation.valid) {
     return (
       <Card>
-        <CardTitle>Lien d’invitation non valable</CardTitle>
+        <CardTitle>{t.invalid}</CardTitle>
         <CardDescription>
-          Ce lien n’existe pas ou n’est plus actif. Vous pouvez tout de même <Link href="/tarifs" className="link">découvrir SysMaster</Link>.
+          {t.invalidLead} <Link href="/tarifs" className="link">{t.discover}</Link>.
         </CardDescription>
       </Card>
     );
@@ -32,33 +34,31 @@ export function ClaimInvitation({ invitation, signedIn }: { invitation: Invitati
         await apiRequest('POST', '/me/referral', session?.accessToken, { code: invitation.code });
         setDone(true);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Invitation impossible à accepter');
+        setError(e instanceof Error ? e.message : t.failed);
       }
     });
 
   return (
     <Card className="space-y-4">
       <div>
-        <CardTitle>{invitation.invitedBy} vous recommande SysMaster</CardTitle>
+        <CardTitle>{t.recommends(invitation.invitedBy ?? '')}</CardTitle>
         <CardDescription>
-          Académie, labs, assistant et diagnostic pour l’administration système. En acceptant, {invitation.invitedBy} touchera une commission
-          sur vos premiers mois d’abonnement si vous vous abonnez. Cela ne change rien à votre prix, et {invitation.invitedBy} ne verra jamais
-          votre nom ni votre activité.
+          {t.lead(invitation.invitedBy ?? '')}
         </CardDescription>
       </div>
       {done ? (
-        <p role="status" className="text-sm">Invitation acceptée. <Link href="/tarifs" className="link">Voir les offres</Link></p>
+        <p role="status" className="text-sm">{t.accepted} <Link href="/tarifs" className="link">{t.seePlans}</Link></p>
       ) : (
         <>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {signedIn ? (
-            <Button onClick={claim} disabled={pending}>Accepter l’invitation</Button>
+            <Button onClick={claim} disabled={pending}>{t.accept}</Button>
           ) : (
             <Button onClick={() => signIn('keycloak', { callbackUrl: `/invitation/${encodeURIComponent(invitation.code)}` })}>
-              Créer un compte ou se connecter
+              {t.signIn}
             </Button>
           )}
-          <p className="text-xs text-muted-foreground">Réservé aux nouveaux comptes qui ne se sont jamais abonnés.</p>
+          <p className="text-xs text-muted-foreground">{t.newOnly}</p>
         </>
       )}
     </Card>

@@ -3,10 +3,14 @@ import type { InvitationDto } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { serverAccessToken } from '@/lib/session';
+import { getI18n } from '@/i18n/server';
 import { ClaimInvitation } from './claim-invitation';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Invitation', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.referral.title, robots: { index: false } };
+}
 
 type Props = { params: Promise<{ code: string }> };
 
@@ -20,9 +24,10 @@ export default async function ReferralInvitationPage({ params }: Props) {
     throw e;
   }
   const signedIn = Boolean(await serverAccessToken());
+  const { t } = await getI18n();
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <h1 className="text-2xl font-bold">Invitation</h1>
+      <h1 className="text-2xl font-bold">{t.referral.title}</h1>
       <ClaimInvitation invitation={invitation ?? { code, valid: false, invitedBy: null }} signedIn={signedIn} />
     </div>
   );

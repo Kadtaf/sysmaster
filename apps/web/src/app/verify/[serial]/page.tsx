@@ -5,18 +5,18 @@ import type { CertificateDto, CertificateStatus } from '@sysmaster/contracts';
 import { BadgeCheck, FileDown, ShieldAlert } from 'lucide-react';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { apiGet, ApiUnavailableError, publicApiBase } from '@/lib/api';
-import { difficultyLabel } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { PrintButton } from './print-button';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ serial: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: `Vérification du certificat ${(await params).serial}`, robots: { index: false } };
+  const [{ serial }, { t }] = await Promise.all([params, getI18n()]);
+  return { title: t.verify.metaTitle(serial), robots: { index: false } };
 }
 
-const STATUS: Record<CertificateStatus, string> = { valid: 'Certificat valide', expired: 'Certificat expiré', revoked: 'Certificat révoqué' };
-const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** QR code (SVG) vers cette page de vérification : on scanne le papier, on lit la vérité ici. */
 function qrSvg(url: string): string {
@@ -43,6 +43,10 @@ export default async function VerifyPage({ params }: Props) {
   const site = (process.env.NEXTAUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '');
   const url = `${site}/verify/${c.serial}`;
   const trusted = c.status === 'valid' && c.signatureValid;
+  const { t: all, locale } = await getI18n();
+  const t = all.verify;
+  const STATUS: Record<CertificateStatus, string> = t.status;
+  const day = (iso: string) => new Date(iso).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'long', timeZone: 'UTC' });
 
   return (
     <div className="space-y-8">
@@ -52,35 +56,35 @@ export default async function VerifyPage({ params }: Props) {
       >
         {trusted ? <BadgeCheck className="mt-0.5 size-5 text-green-700" aria-hidden /> : <ShieldAlert className="mt-0.5 size-5 text-red-700" aria-hidden />}
         <div>
-          <p className="font-semibold">{c.signatureValid ? STATUS[c.status] : 'Signature invalide : ce certificat ne doit pas être considéré comme authentique'}</p>
+          <p className="font-semibold">{c.signatureValid ? STATUS[c.status] : t.badSignature}</p>
           <p className="text-sm text-muted-foreground">
-            {c.status === 'revoked' && `Révoqué le ${day(c.revokedAt!)} : ${c.revokeReason}. `}
-            {c.status === 'expired' && `Arrivé à échéance le ${day(c.expiresAt!)}. `}
-            Vérifié à l’instant auprès de SysMaster (numéro, titulaire, dates et signature numérique Ed25519).
+            {c.status === 'revoked' && t.revoked(day(c.revokedAt!), c.revokeReason ?? '')}
+            {c.status === 'expired' && t.expired(day(c.expiresAt!))}
+            {t.checked}
           </p>
         </div>
       </div>
 
       <section
-        aria-label="Certificat"
+        aria-label={t.certificate}
         className="mx-auto max-w-3xl rounded-xl border-4 border-double border-slate-300 bg-white p-10 text-center text-slate-900 shadow-sm print:border-slate-400 print:shadow-none"
       >
-        <p className="text-sm uppercase tracking-[0.3em] text-slate-500">SysMaster · Certificat</p>
+        <p className="text-sm uppercase tracking-[0.3em] text-slate-500">{t.header}</p>
         <h1 className="mt-6 text-3xl font-bold">{c.certification.title}</h1>
-        <p className="mt-1 text-sm text-slate-500">Niveau {difficultyLabel[c.certification.level].toLowerCase()} · {c.certification.code}</p>
-        <p className="mt-8 text-slate-600">décerné à</p>
+        <p className="mt-1 text-sm text-slate-500">{t.level(all.labels.difficulty[c.certification.level].toLowerCase(), c.certification.code)}</p>
+        <p className="mt-8 text-slate-600">{t.awardedTo}</p>
         <p className="mt-2 font-serif text-4xl">{c.holderName}</p>
         <p className="mx-auto mt-6 max-w-xl text-sm text-slate-600">
-          pour avoir réussi l’examen théorique de la certification et les labs pratiques exigés, sur des pannes réelles simulées.
+          {t.reason}
         </p>
         <div className="mt-10 flex flex-wrap items-end justify-between gap-6 text-left text-sm">
           <dl className="space-y-1">
-            <div><dt className="inline text-slate-500">Délivré le </dt><dd className="inline">{day(c.issuedAt)}</dd></div>
-            <div><dt className="inline text-slate-500">{c.expiresAt ? 'Valable jusqu’au ' : 'Validité '}</dt><dd className="inline">{c.expiresAt ? day(c.expiresAt) : 'sans limite'}</dd></div>
-            <div><dt className="inline text-slate-500">Numéro </dt><dd className="inline font-mono">{c.serial}</dd></div>
-            <div className="max-w-xs break-all text-xs text-slate-500">Vérification : {url}</div>
+            <div><dt className="inline text-slate-500">{t.issued}</dt><dd className="inline">{day(c.issuedAt)}</dd></div>
+            <div><dt className="inline text-slate-500">{c.expiresAt ? t.validUntil : t.validity}</dt><dd className="inline">{c.expiresAt ? day(c.expiresAt) : t.noLimit}</dd></div>
+            <div><dt className="inline text-slate-500">{t.number}</dt><dd className="inline font-mono">{c.serial}</dd></div>
+            <div className="max-w-xs break-all text-xs text-slate-500">{t.verification(url)}</div>
           </dl>
-          <div className="w-28" aria-label="QR code vers la page de vérification" dangerouslySetInnerHTML={{ __html: qrSvg(url) }} />
+          <div className="w-28" aria-label={t.qr} dangerouslySetInnerHTML={{ __html: qrSvg(url) }} />
         </div>
       </section>
 
@@ -91,7 +95,7 @@ export default async function VerifyPage({ params }: Props) {
             href={`${publicApiBase}/certificates/${encodeURIComponent(c.serial)}/pdf`}
             download
           >
-            <FileDown className="size-4" aria-hidden /> Télécharger le PDF
+            <FileDown className="size-4" aria-hidden /> {t.pdf}
           </a>
         )}
         <PrintButton />
@@ -102,7 +106,7 @@ export default async function VerifyPage({ params }: Props) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Ajouter à LinkedIn
+          {t.linkedin}
         </a>
         )}
       </div>
