@@ -69,7 +69,7 @@ test.describe('visiteur, interface en anglais', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
-  for (const url of ['/', '/tarifs', '/connexion']) test(url, async ({ page }) => auditPage(page, url));
+  for (const url of ['/', '/tarifs', '/connexion', '/diagnostic']) test(url, async ({ page }) => auditPage(page, url));
 
   test('la langue suit le cookie, puis le sélecteur', async ({ page }) => {
     await page.goto('/');

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useId, useState, useTransition } from 'react';
 import type { DiagnosticFeedbackDto } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 import { apiRequest } from '@/lib/client-api';
 
 type Choice = { kind: 'cause'; code: string } | { kind: 'other' } | { kind: 'no' };
@@ -24,6 +25,7 @@ export interface SessionFeedbackProps {
  */
 export function SessionFeedback({ sessionId, hypotheses, token, initial = null, open = true }: SessionFeedbackProps) {
   const id = useId();
+  const f = useI18n().t.diagnostic.feedback;
   const toChoice = (f: SessionFeedbackProps['initial']): Choice | null =>
     !f ? null : !f.resolved ? { kind: 'no' } : f.causeCode ? { kind: 'cause', code: f.causeCode } : { kind: 'other' };
   const [choice, setChoice] = useState<Choice | null>(toChoice(initial));
@@ -34,13 +36,13 @@ export function SessionFeedback({ sessionId, hypotheses, token, initial = null, 
   if (!token) {
     return (
       <p className="text-sm text-muted-foreground">
-        <Link href="/connexion?callbackUrl=/diagnostic/historique" className="link">Connectez-vous</Link> pour revenir dire quelle piste a
-        résolu le problème : ces retours aident à améliorer le moteur.
+        <Link href="/connexion?callbackUrl=/diagnostic/historique" className="link">{f.signIn}</Link>
+        {f.signInText}
       </p>
     );
   }
   if (!open) {
-    return <p className="text-sm text-muted-foreground">Le délai de 30 jours pour donner un retour est passé.</p>;
+    return <p className="text-sm text-muted-foreground">{f.closed}</p>;
   }
 
   const send = () =>
@@ -54,14 +56,14 @@ export function SessionFeedback({ sessionId, hypotheses, token, initial = null, 
         });
         setSaved(choice);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Envoi impossible');
+        setError(e instanceof Error ? e.message : f.failed);
       }
     });
 
   const options: { value: Choice; label: string }[] = [
-    ...hypotheses.map((h) => ({ value: { kind: 'cause', code: h.cause } as Choice, label: `Oui, c’était « ${h.label} »` })),
-    { value: { kind: 'other' }, label: 'Oui, mais la cause était autre' },
-    { value: { kind: 'no' }, label: 'Non, pas encore résolu' },
+    ...hypotheses.map((h) => ({ value: { kind: 'cause', code: h.cause } as Choice, label: f.yesCause(h.label) })),
+    { value: { kind: 'other' }, label: f.yesOther },
+    { value: { kind: 'no' }, label: f.no },
   ];
   const unchanged = saved !== null && choice !== null && encode(saved) === encode(choice);
 
@@ -74,7 +76,7 @@ export function SessionFeedback({ sessionId, hypotheses, token, initial = null, 
       className="space-y-3"
     >
       <fieldset>
-        <legend className="text-sm font-medium">Une de ces pistes a-t-elle résolu le problème ?</legend>
+        <legend className="text-sm font-medium">{f.question}</legend>
         <div className="mt-2 space-y-1">
           {options.map((o) => {
             const v = encode(o.value);
@@ -89,10 +91,10 @@ export function SessionFeedback({ sessionId, hypotheses, token, initial = null, 
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" disabled={pending || !choice || unchanged}>
-          {saved ? 'Modifier mon retour' : 'Envoyer mon retour'}
+          {saved ? f.update : f.send}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {pending ? 'Envoi…' : saved ? 'Merci, retour enregistré. Vous pouvez le modifier pendant 30 jours.' : ''}
+          {pending ? f.sending : saved ? f.saved : ''}
         </p>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

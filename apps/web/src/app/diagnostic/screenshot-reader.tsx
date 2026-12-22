@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { describeMasked, type ScreenshotReadingDto } from '@sysmaster/contracts';
 import { ImageUp, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 import { publicApiBase } from '@/lib/api';
 import { prepareForVision, readScreenshot, SCREENSHOT_MAX_BYTES, SCREENSHOT_TYPES } from '@/lib/ocr';
 
@@ -14,10 +15,6 @@ type State =
   | { kind: 'done'; message: string; warning?: string }
   | { kind: 'error'; message: string };
 
-const maskedNote = (counts: Record<string, number>) => {
-  const masked = describeMasked(counts);
-  return masked ? ` Masqué : ${masked}.` : '';
-};
 
 /**
  * « Lire une capture d'écran » : le texte du message d'erreur est lu dans le navigateur puis ajouté
@@ -27,6 +24,11 @@ const maskedNote = (counts: Record<string, number>) => {
  */
 export function ScreenshotReader({ onText, token, platform }: { onText: (text: string) => void; token?: string; platform: string }) {
   const inputId = useId();
+  const s = useI18n().t.diagnostic.screenshot;
+  const maskedNote = (counts: Record<string, number>) => {
+    const masked = describeMasked(counts);
+    return masked ? s.masked(masked) : '';
+  };
   const helpId = useId();
   const aiHelpId = useId();
   const [state, setState] = useState<State>({ kind: 'idle' });
@@ -35,11 +37,11 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
   async function read(picked: File) {
     setFile(null);
     if (!SCREENSHOT_TYPES.includes(picked.type)) {
-      setState({ kind: 'error', message: 'Format non pris en charge : choisissez une image PNG, JPEG, WebP ou BMP.' });
+      setState({ kind: 'error', message: s.badFormat });
       return;
     }
     if (picked.size > SCREENSHOT_MAX_BYTES) {
-      setState({ kind: 'error', message: 'Image trop lourde (10 Mo au plus) : recadrez la capture sur le message d’erreur.' });
+      setState({ kind: 'error', message: s.tooBig });
       return;
     }
     setFile(picked);
@@ -47,17 +49,17 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
     try {
       const r = await readScreenshot(picked, (ratio) => setState({ kind: 'reading', percent: Math.round(ratio * 100) }));
       if (!r.text) {
-        setState({ kind: 'error', message: 'Aucun texte lisible sur cette image. Recadrez sur le message, recopiez-le, ou faites lire la capture par l’IA.' });
+        setState({ kind: 'error', message: s.noText });
         return;
       }
-      onText(`--- Texte lu sur une capture d'écran ---\n${r.text}`);
+      onText(`${s.ocrHeader}\n${r.text}`);
       setState({
         kind: 'done',
-        message: `Texte ajouté à l’extrait de journal : relisez-le avant d’analyser.${maskedNote(r.counts)}`,
-        warning: r.confidence < 60 ? 'Lecture incertaine : corrigez les mots mal lus, surtout les codes d’erreur.' : undefined,
+        message: `${s.added}${maskedNote(r.counts)}`,
+        warning: r.confidence < 60 ? s.uncertain : undefined,
       });
     } catch {
-      setState({ kind: 'error', message: 'La lecture a échoué dans ce navigateur. Recopiez le message d’erreur à la main.' });
+      setState({ kind: 'error', message: s.failed });
     }
   }
 
@@ -77,17 +79,17 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
       const body = (await res.json()) as ScreenshotReadingDto & { message?: string | string[] };
       if (!res.ok) throw new Error(Array.isArray(body.message) ? body.message.join(' ') : body.message);
       if (!body.isScreenshot) {
-        setState({ kind: 'error', message: 'Selon l’IA, cette image n’est pas une capture d’écran : rien n’a été ajouté.' });
+        setState({ kind: 'error', message: s.notScreenshot });
         return;
       }
-      onText(['--- Capture lue par l’IA ---', body.description, body.visibleText].filter(Boolean).join('\n'));
+      onText([s.aiHeader, body.description, body.visibleText].filter(Boolean).join('\n'));
       setFile(null); // une seule lecture par l'IA pour une même image
       setState({
         kind: 'done',
-        message: `Lecture de l’IA ajoutée à l’extrait de journal : relisez-la avant d’analyser.${maskedNote(body.masked)} Il vous reste ${body.remainingToday} demande(s) à l’IA aujourd’hui.`,
+        message: `${s.aiAdded}${maskedNote(body.masked)}${s.remaining(body.remainingToday)}`,
       });
     } catch (e) {
-      setState({ kind: 'error', message: e instanceof Error && e.message ? e.message : 'La lecture par l’IA a échoué.' });
+      setState({ kind: 'error', message: e instanceof Error && e.message ? e.message : s.aiFailed });
     }
   }
 
@@ -99,7 +101,7 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
         className={`inline-flex items-center gap-2 text-sm font-medium ${busy ? 'opacity-60' : 'cursor-pointer underline-offset-4 hover:underline'}`}
       >
         {state.kind === 'reading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ImageUp className="size-4" aria-hidden />}
-        Lire une capture d&apos;écran
+        {s.read}
       </label>
       <input
         id={inputId}
@@ -115,37 +117,33 @@ export function ScreenshotReader({ onText, token, platform }: { onText: (text: s
         }}
       />
       <p id={helpId} className="mt-1 text-xs text-muted-foreground">
-        Le texte est lu dans votre navigateur : l&apos;image n&apos;est pas envoyée. Les e-mails, mots de passe et jetons
-        repérés sont masqués.
+        {s.help}
       </p>
 
       {file && state.kind !== 'reading' && (
         <div className="mt-3 border-t pt-3">
           <p className="text-xs">
-            Texte incomplet, ou message sans texte (écran bleu, icône d&apos;erreur) ? L&apos;IA peut lire et décrire la capture.
+            {s.aiOffer}
           </p>
           {token ? (
             <>
               <p id={aiHelpId} className="mt-1 text-xs text-muted-foreground">
-                L&apos;image sera envoyée au modèle d&apos;IA (Claude, d&apos;Anthropic), sans ses métadonnées. SysMaster ne la
-                conserve pas, et Anthropic ne s&apos;en sert pas pour entraîner ses modèles. Ce qui est visible à l&apos;écran (noms, adresses) ne
-                peut pas être masqué avant l&apos;envoi : recadrez sur le message d&apos;erreur. Compte dans votre quota
-                quotidien.
+                {s.aiWarning}
               </p>
               <Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy} aria-describedby={aiHelpId} onClick={() => void askAi()}>
                 {state.kind === 'sending' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
-                Faire lire la capture par l&apos;IA
+                {s.aiButton}
               </Button>
             </>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground">Connectez-vous pour faire lire la capture par l&apos;IA.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{s.aiSignIn}</p>
           )}
         </div>
       )}
 
       <div role="status" aria-live="polite" className="mt-1 text-xs">
-        {state.kind === 'reading' && `Lecture de la capture… ${state.percent} %`}
-        {state.kind === 'sending' && 'Lecture par l’IA en cours…'}
+        {state.kind === 'reading' && s.reading(state.percent)}
+        {state.kind === 'sending' && s.aiReading}
         {state.kind === 'done' && (
           <>
             {state.message}
