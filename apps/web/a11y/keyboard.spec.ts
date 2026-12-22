@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { stateFile } from './helpers';
+import { signedInAs } from './helpers';
 
 /**
  * Indicateur de focus visible : le contour ou l'anneau (box-shadow) de l'élément, ou d'un parent proche
@@ -62,7 +62,7 @@ for (const url of ['/', '/diagnostic', '/commandes', '/tarifs']) {
 }
 
 test.describe('connecté', () => {
-  test.use({ storageState: stateFile('alice') });
+  signedInAs('alice');
   for (const url of ['/tableau-de-bord', '/compte', '/notifications', '/communaute/nouveau']) {
     test(`focus visible au clavier : ${url}`, async ({ page }) => tabThrough(page, url));
   }
