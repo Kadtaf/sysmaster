@@ -27,7 +27,7 @@ describe('HttpAiGateway.askStream', () => {
     ];
     global.fetch = jest.fn().mockResolvedValue(sseResponse(stream));
     const seen: AiStreamEvent[] = [];
-    const res = await new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [] }, (e) => seen.push(e));
+    const res = await new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [], language: 'fr' }, (e) => seen.push(e));
     expect(seen.map((e) => e.event)).toEqual(['meta', 'delta']);
     expect(seen[1]).toEqual({ event: 'delta', data: { field: 'summary', text: 'Bonjour é' } });
     expect(res.answer.summary).toBe('Bonjour é');
@@ -35,8 +35,8 @@ describe('HttpAiGateway.askStream', () => {
 
   it('échoue sur un événement error ou un flux sans réponse', async () => {
     global.fetch = jest.fn().mockResolvedValue(sseResponse(['event: error\ndata: {"message":"RuntimeError"}\n\n']));
-    await expect(new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [] }, () => undefined)).rejects.toBeInstanceOf(AiUnavailableError);
+    await expect(new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [], language: 'fr' }, () => undefined)).rejects.toBeInstanceOf(AiUnavailableError);
     global.fetch = jest.fn().mockResolvedValue(sseResponse(['event: meta\ndata: {}\n\n']));
-    await expect(new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [] }, () => undefined)).rejects.toThrow('flux terminé sans réponse');
+    await expect(new HttpAiGateway().askStream({ question: 'q', level: 'beginner', history: [], language: 'fr' }, () => undefined)).rejects.toThrow('flux terminé sans réponse');
   });
 });

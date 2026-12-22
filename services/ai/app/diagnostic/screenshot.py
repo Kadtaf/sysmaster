@@ -24,7 +24,7 @@ Ta tâche :
 1. Recopie dans `visible_text` le texte lisible, mot pour mot, dans l'ordre de lecture, une ligne par
    ligne affichée. Les codes d'erreur (0x80070005, Event ID 41, 502 Bad Gateway…) doivent être exacts.
    Ignore l'heure, la barre des tâches et les menus sans rapport avec le problème.
-2. Décris dans `description`, en une à trois phrases en français, ce que montre la capture : quelle
+2. Décris dans `description`, en une à trois phrases dans la langue demandée, ce que montre la capture : quelle
    application ou fenêtre, quel type de message, et ce qui se voit sans être écrit (écran bleu, icône
    d'erreur, barre de progression bloquée).
 3. `is_screenshot` est faux si l'image n'est pas une capture ou une photo d'écran.
@@ -63,7 +63,8 @@ def check_image(image_base64: str, media_type: str) -> int:
 async def describe(req: ScreenshotRequest, llm: Llm) -> ScreenshotResponse:
     started = time.monotonic()
     check_image(req.image_base64, req.media_type)
-    user = f"Plateforme indiquée par la personne : {req.platform}. Recopie et décris cette capture."
+    language = "anglais" if req.language == "en" else "français"
+    user = f"Plateforme indiquée par la personne : {req.platform}. Langue de la description : {language}. Recopie et décris cette capture."
     result = await llm.describe_image(SYSTEM, user, req.image_base64, req.media_type)
     masked: dict[str, int] = {}
 

@@ -5,6 +5,8 @@ export interface AiAskRequest {
   platform?: string;
   level: 'beginner' | 'intermediate' | 'advanced';
   history: { question: string; summary: string }[];
+  /** Langue de la réponse : celle de l'interface de la personne. */
+  language: 'fr' | 'en';
 }
 
 export interface AiAskResponse {
@@ -24,6 +26,8 @@ export interface AiExtractRequest {
   description: string;
   evidence: string;
   catalogue: { code: string; label: string }[];
+  /** Langue des explications du journal (les citations restent telles quelles). */
+  language: 'fr' | 'en';
 }
 
 export interface AiExtractResponse {
@@ -40,6 +44,8 @@ export interface AiScreenshotRequest {
   platform: string;
   mediaType: 'image/png' | 'image/jpeg' | 'image/webp';
   imageBase64: string;
+  /** Langue de la description (le texte recopié reste tel quel). */
+  language: 'fr' | 'en';
 }
 
 export interface AiScreenshotResponse {

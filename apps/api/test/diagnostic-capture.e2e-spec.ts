@@ -89,7 +89,7 @@ describeDb('Lecture d’une capture par l’IA (e2e)', () => {
       masked: { email: 1 },
       remainingToday: 1,
     });
-    expect(ai.calls).toEqual([{ platform: 'linux', mediaType: 'image/png', imageBase64: PNG.toString('base64') }]);
+    expect(ai.calls).toEqual([{ platform: 'linux', mediaType: 'image/png', imageBase64: PNG.toString('base64'), language: 'fr' }]);
     const { rows } = await pool.query(
       `SELECT r.agent_code, r.outcome, r.tokens_in FROM ai.agent_runs r JOIN iam.users u ON u.id = r.user_id WHERE u.idp_subject = $1`,
       [identity.sub],

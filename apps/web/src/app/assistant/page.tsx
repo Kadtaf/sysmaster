@@ -30,7 +30,7 @@ export default async function AssistantPage() {
       <p className="mt-2 max-w-2xl text-muted-foreground">
         {t.lead}
       </p>
-      {t.answersInFrench && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t.answersInFrench}</p>}
+      {t.sourcesInFrench && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t.sourcesInFrench}</p>}
       <AssistantChat conversations={conversations} />
     </>
   );

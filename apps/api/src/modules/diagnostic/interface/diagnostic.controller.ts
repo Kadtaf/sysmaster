@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -8,6 +8,7 @@ import { CurrentUser, OptionalAuth, Public } from '../../iam/interface/auth.deco
 import { AnalyzeProblemCommand } from '../application/analyze-problem.command';
 import { ListSymptomsQuery } from '../application/list-symptoms.query';
 import { ReadScreenshotCommand, type UploadedImage } from '../application/read-screenshot.command';
+import { requestLocale } from '../../../shared/i18n/localize';
 import { LIMITS, RateLimit } from '../../../shared/security/rate-limit';
 
 @ApiTags('diagnostic')
@@ -31,13 +32,13 @@ export class DiagnosticController {
   @RateLimit(LIMITS.ai)
   @OptionalAuth()
   @ApiOperation({ summary: 'Analyse un problème et renvoie les causes probables expliquées' })
-  analyze(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser | null): Promise<AnalyzeResponse> {
+  analyze(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser | null, @Headers('accept-language') lang?: string): Promise<AnalyzeResponse> {
     const parsed = AnalyzeRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.issues.map((i) => i.message));
     }
     // Anonyme possible ; si l'utilisateur est connecté, la session est rattachée à son historique.
-    return this.commands.execute(new AnalyzeProblemCommand(parsed.data, user));
+    return this.commands.execute(new AnalyzeProblemCommand(parsed.data, user, requestLocale(lang)));
   }
 
   @Post('screenshot')
@@ -50,7 +51,8 @@ export class DiagnosticController {
     @UploadedFile() image: UploadedImage | undefined,
     @Body('platform') platform: string | undefined,
     @CurrentUser() user: AuthenticatedUser,
+    @Headers('accept-language') lang?: string,
   ): Promise<ScreenshotReadingDto> {
-    return this.commands.execute(new ReadScreenshotCommand(user, platform, image));
+    return this.commands.execute(new ReadScreenshotCommand(user, platform, image, requestLocale(lang)));
   }
 }

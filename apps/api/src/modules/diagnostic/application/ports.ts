@@ -38,7 +38,7 @@ export interface AssistedExtraction {
  */
 export abstract class AssistedSymptomExtractor {
   /** Lève SymptomExtractionUnavailableError si le service IA ne répond pas, SymptomExtractionLimitError si l'offre est épuisée ce mois-ci. */
-  abstract extract(user: AuthenticatedUser, platform: string, description: string, evidence: string, catalogue: Symptom[]): Promise<AssistedExtraction>;
+  abstract extract(user: AuthenticatedUser, platform: string, description: string, evidence: string, catalogue: Symptom[], language: 'fr' | 'en'): Promise<AssistedExtraction>;
 }
 
 export class SymptomExtractionUnavailableError extends Error {}

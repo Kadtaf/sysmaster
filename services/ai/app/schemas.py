@@ -7,6 +7,8 @@ from pydantic.alias_generators import to_camel
 
 RiskLevel = Literal["none", "low", "medium", "high", "critical"]
 RISK_ORDER: list[RiskLevel] = ["none", "low", "medium", "high", "critical"]
+# Langue de la personne : celle de ce que le modèle écrit pour elle. Les consignes restent en français.
+Language = Literal["fr", "en"]
 Platform = Literal[
     "windows",
     "linux",
@@ -63,7 +65,7 @@ class DraftSymptom(BaseModel):
 
 
 class DraftLogFinding(BaseModel):
-    summary: str = Field(description="Ce que la ligne de journal indique, en une phrase en français.")
+    summary: str = Field(description="Ce que la ligne de journal indique, en une phrase, dans la langue demandée.")
     quote: str = Field(description="La ligne (ou le fragment) recopiée mot pour mot depuis le journal.")
 
 
@@ -92,7 +94,7 @@ class DraftScreenshot(BaseModel):
         "Codes d'erreur exacts. Chaîne vide s'il n'y a aucun texte lisible."
     )
     description: str = Field(
-        description="Ce que montre la capture en une à trois phrases en français : application ou fenêtre, "
+        description="Ce que montre la capture en une à trois phrases, dans la langue demandée : application ou fenêtre, "
         "type de message (erreur, avertissement, écran bleu…), éléments visuels utiles (icône, barre de progression). "
         "Sans deviner la cause ni proposer de solution."
     )
@@ -147,6 +149,7 @@ class AskRequest(Camel):
     platform: Platform | None = None
     level: Literal["beginner", "intermediate", "advanced"] = "beginner"
     history: list[Turn] = Field(default_factory=list, max_length=6)
+    language: Language = "fr"
 
 
 class Usage(Camel):
@@ -177,6 +180,7 @@ class ExtractRequest(Camel):
     description: str = Field(default="", max_length=5000)
     evidence: str = Field(default="", max_length=100_000)
     catalogue: list[CatalogueSymptom] = Field(min_length=1, max_length=500)
+    language: Language = "fr"
 
 
 class ExtractedSymptom(Camel):
@@ -210,6 +214,7 @@ class ScreenshotRequest(Camel):
     platform: Platform
     media_type: ImageMediaType
     image_base64: str = Field(min_length=16, max_length=SCREENSHOT_MAX_BYTES * 4 // 3 + 4)
+    language: Language = "fr"
 
 
 class ScreenshotResponse(Camel):

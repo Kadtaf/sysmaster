@@ -87,7 +87,7 @@ export default function Assistant() {
   return (
     <Screen>
       <Title>{m.assistant.title}</Title>
-      {m.assistant.answersInFrench ? <Body muted>{m.assistant.answersInFrench}</Body> : null}
+      {m.assistant.sourcesInFrench ? <Body muted>{m.assistant.sourcesInFrench}</Body> : null}
       {turns.length > 0 && <Button title={m.assistant.newConversation} variant="secondary" onPress={newConversation} />}
       {loadingTurns && <Loading />}
       {loadError && <ErrorView error={loadError} onRetry={() => setReloadTick((n) => n + 1)} />}
