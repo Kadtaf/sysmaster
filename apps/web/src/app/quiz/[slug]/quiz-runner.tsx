@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/i18n/client';
 
 /** Répondre, faire corriger par le serveur, lire les explications, recommencer. */
 export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
   const { data: session } = useSession();
+  const t = useI18n().t.quiz;
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [result, setResult] = useState<QuizAttemptResultDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -46,7 +48,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
       setResult(await apiRequest<QuizAttemptResultDto>('POST', `/quizzes/${quiz.slug}/attempts`, session?.accessToken, { answers: given }));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Correction impossible');
+      setError(e instanceof Error ? e.message : t.failed);
     } finally {
       setLoading(false);
     }
@@ -57,13 +59,13 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
       {result && (
         <Card role="status" className={cn('space-y-1', result.passed ? 'border-emerald-300' : 'border-amber-300')}>
           <CardTitle>
-            {result.correctCount} / {result.total} bonnes réponses ({result.score} %) {result.passed ? '— réussi' : `— seuil ${quiz.passScore} %`}
+            {t.result(result.correctCount, result.total, result.score)} {result.passed ? t.passed : t.threshold(quiz.passScore)}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Lisez l’explication de chaque question, surtout celles que vous avez manquées.
+            {t.readExplanations}
             {quiz.questions.length < quiz.questionCount
-              ? ` Ceci n’était que l’aperçu : le pack complet compte ${quiz.questionCount} questions.`
-              : !result.recorded && ' Connectez-vous pour garder une trace de vos essais.'}
+              ? t.previewOnly(quiz.questionCount)
+              : !result.recorded && t.signInToKeep}
           </p>
         </Card>
       )}
@@ -74,12 +76,12 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
             <li key={q.id}>
               <Card className="space-y-3">
                 <p className="flex items-start gap-2 font-medium">
-                  {r && (r.correct ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-label="Juste" /> : <XCircle className="mt-0.5 size-5 shrink-0 text-red-600 dark:text-red-400" aria-label="Faux" />)}
+                  {r && (r.correct ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-label={t.right} /> : <XCircle className="mt-0.5 size-5 shrink-0 text-red-600 dark:text-red-400" aria-label={t.wrong} />)}
                   <span>{i + 1}. {q.promptMd}</span>
                 </p>
                 {q.type === 'ordering' && (
                   <>
-                    <p className="text-xs text-muted-foreground">Remettez les étapes dans l’ordre où vous les feriez, avec les flèches.</p>
+                    <p className="text-xs text-muted-foreground">{t.orderHelp}</p>
                     <ol className="space-y-1">
                       {orderOf(q).map((cid, j, order) => {
                         const c = q.choices.find((x) => x.id === cid);
@@ -90,10 +92,10 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                             <span className="flex-1">{c?.text}</span>
                             {!r && (
                               <>
-                                <button type="button" className="rounded p-1 hover:bg-muted disabled:opacity-40" aria-label={`Monter « ${c?.text} »`} disabled={j === 0} onClick={() => move(q, j, j - 1)}>
+                                <button type="button" className="rounded p-1 hover:bg-muted disabled:opacity-40" aria-label={t.up(c?.text ?? '')} disabled={j === 0} onClick={() => move(q, j, j - 1)}>
                                   <ArrowUp className="size-4" aria-hidden />
                                 </button>
-                                <button type="button" className="rounded p-1 hover:bg-muted disabled:opacity-40" aria-label={`Descendre « ${c?.text} »`} disabled={j === order.length - 1} onClick={() => move(q, j, j + 1)}>
+                                <button type="button" className="rounded p-1 hover:bg-muted disabled:opacity-40" aria-label={t.down(c?.text ?? '')} disabled={j === order.length - 1} onClick={() => move(q, j, j + 1)}>
                                   <ArrowDown className="size-4" aria-hidden />
                                 </button>
                               </>
@@ -104,7 +106,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                     </ol>
                     {r && !r.correct && (
                       <p className="text-sm">
-                        <span className="font-medium">Ordre attendu : </span>
+                        <span className="font-medium">{t.expectedOrder}</span>
                         {r.answer.map((cid) => q.choices.find((x) => x.id === cid)?.text).join(' → ')}
                       </p>
                     )}
@@ -113,7 +115,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                 {q.type === 'command' && (
                   <>
                     <label className="block text-sm">
-                      <span className="text-xs text-muted-foreground">Votre commande (elle n’est jamais exécutée)</span>
+                      <span className="text-xs text-muted-foreground">{t.yourCommand}</span>
                       <input
                         value={(answers[q.id] ?? [''])[0]} disabled={!!r} maxLength={QUIZ_COMMAND_MAX} autoComplete="off" autoCapitalize="off" spellCheck={false}
                         onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: [e.target.value] }))}
@@ -121,13 +123,13 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                       />
                     </label>
                     {r && !r.correct && (
-                      <p className="text-sm"><span className="font-medium">Réponse attendue : </span><code className="font-mono">{r.answer[0]}</code></p>
+                      <p className="text-sm"><span className="font-medium">{t.expectedAnswer}</span><code className="font-mono">{r.answer[0]}</code></p>
                     )}
                   </>
                 )}
                 {(q.type === 'single' || q.type === 'multiple') && (
                   <>
-                    {q.type === 'multiple' && <p className="text-xs text-muted-foreground">Plusieurs réponses possibles.</p>}
+                    {q.type === 'multiple' && <p className="text-xs text-muted-foreground">{t.multiple}</p>}
                     <ul className="space-y-1">
                       {q.choices.map((c) => {
                         const checked = (answers[q.id] ?? []).includes(c.id);
@@ -144,7 +146,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                     </ul>
                   </>
                 )}
-                {r && <p className="rounded-md bg-muted p-3 text-sm"><span className="font-medium">Pourquoi : </span>{r.explanation}</p>}
+                {r && <p className="rounded-md bg-muted p-3 text-sm"><span className="font-medium">{t.why}</span>{r.explanation}</p>}
               </Card>
             </li>
           );
@@ -152,10 +154,10 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
       </ol>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {result ? (
-        <Button variant="outline" onClick={() => { setResult(null); setAnswers({}); }}>Recommencer</Button>
+        <Button variant="outline" onClick={() => { setResult(null); setAnswers({}); }}>{t.retry}</Button>
       ) : (
         <Button onClick={() => void submit()} disabled={loading}>
-          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} Corriger
+          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />} {t.submit}
         </Button>
       )}
     </div>

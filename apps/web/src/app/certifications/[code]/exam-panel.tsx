@@ -11,8 +11,8 @@ import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiError, apiRequest } from '@/lib/client-api';
-
-const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+import { useI18n } from '@/i18n/client';
+import { INTL_LOCALE } from '@/i18n/config';
 
 function Countdown({ deadline, onExpire }: { deadline: string; onExpire: () => void }) {
   const [left, setLeft] = useState(() => Date.parse(deadline) - Date.now());
@@ -38,6 +38,10 @@ function Countdown({ deadline, onExpire }: { deadline: string; onExpire: () => v
 /** Examen : démarrage, questions, minuteur, remise. Les réponses ne sont corrigées que côté serveur. */
 export function ExamPanel({ certification: c }: { certification: CertificationDto }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.certs;
+  const intl = INTL_LOCALE[locale];
+  const when = (iso: string) => new Date(iso).toLocaleString(intl, { dateStyle: 'long', timeStyle: 'short' });
   const router = useRouter();
   const [exam, setExam] = useState<ExamSessionDto | null>(null);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
@@ -66,10 +70,11 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
     };
   }, [exam]);
 
-  const fail = (e: unknown) => {
+  const failedText = t.failed;
+  const fail = useCallback((e: unknown) => {
     const reasons = e instanceof ApiError && Array.isArray(e.body.reasons) ? (e.body.reasons as string[]) : [];
-    setError({ message: e instanceof Error ? e.message : 'Action impossible', reasons });
-  };
+    setError({ message: e instanceof Error ? e.message : failedText, reasons });
+  }, [failedText]);
 
   const start = () =>
     startTransition(async () => {
@@ -106,7 +111,7 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
         fail(e);
       }
     });
-  }, [exam, answers, session?.accessToken, router]);
+  }, [exam, answers, session?.accessToken, router, fail]);
 
   const toggle = (qid: string, choice: string, multiple: boolean) =>
     setAnswers((a) => {
@@ -118,20 +123,19 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
   if (result) {
     return (
       <Card className="space-y-3" role="status">
-        <CardTitle>{result.passed ? 'Examen réussi' : 'Examen non réussi'}</CardTitle>
+        <CardTitle>{result.passed ? t.passedExam : t.failedExam}</CardTitle>
         <p>
-          {result.correctCount} bonne(s) réponse(s) sur {result.total}, soit {result.score} % (seuil : {result.passScore} %).
-          {result.late && ' Remis après l’échéance : les réponses n’ont pas été prises en compte.'}
+          {t.score(result.correctCount, result.total, result.score, result.passScore)}
+          {result.late && t.late}
         </p>
         {result.certificate && (
           <p>
-            Votre certificat est émis : <Link href={`/verify/${result.certificate.serial}`} className="font-medium underline">{result.certificate.serial}</Link>.
+            {t.issued} <Link href={`/verify/${result.certificate.serial}`} className="font-medium underline">{result.certificate.serial}</Link>.
           </p>
         )}
         {result.nextAttemptAt && (
           <CardDescription>
-            Les bonnes réponses ne sont pas affichées : la banque de questions sert à tous les candidats. Révisez avec les quiz d’entraînement et
-            les labs ; nouvelle tentative possible à partir du {when(result.nextAttemptAt)}.
+            {t.nextAttempt(when(result.nextAttemptAt))}
           </CardDescription>
         )}
       </Card>
@@ -141,24 +145,23 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
   if (exam) {
     const answered = exam.questions.filter((q) => (answers[q.id] ?? []).length > 0).length;
     return (
-      <section className="space-y-6" aria-label="Examen en cours">
+      <section className="space-y-6" aria-label={t.inProgress}>
         <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
-          <span>Temps restant : <Countdown deadline={exam.deadlineAt} onExpire={submit} /></span>
-          <span>{answered} / {exam.questions.length} questions répondues</span>
-          <Button onClick={submit} disabled={pending}>Remettre l’examen</Button>
+          <span>{t.timeLeft} <Countdown deadline={exam.deadlineAt} onExpire={submit} /></span>
+          <span>{t.answered(answered, exam.questions.length)}</span>
+          <Button onClick={submit} disabled={pending}>{t.submit}</Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          Les changements d’onglet et les collages sont notés : ils ne vous éliminent pas, mais un examen litigieux peut être relu.
-          À l’échéance, l’examen est remis automatiquement.
+          {t.integrity}
         </p>
         <ol className="space-y-6">
           {exam.questions.map((q, i) => (
             <li key={q.id}>
               <Card className="space-y-3">
-                <div className="text-sm text-muted-foreground">Question {i + 1}{q.type === 'multiple' ? ' · plusieurs réponses possibles' : ''}</div>
+                <div className="text-sm text-muted-foreground">{t.question(i + 1, q.type === 'multiple')}</div>
                 <Markdown>{q.promptMd}</Markdown>
                 <fieldset className="space-y-2">
-                  <legend className="sr-only">Réponses</legend>
+                  <legend className="sr-only">{t.answers}</legend>
                   {q.choices.map((ch) => (
                     <label key={ch.id} className="flex items-start gap-2 text-sm">
                       <input
@@ -185,9 +188,9 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
   if (me.certificate?.status === 'valid') {
     return (
       <Card>
-        <CardTitle>Certification obtenue</CardTitle>
+        <CardTitle>{t.certObtained}</CardTitle>
         <p className="mt-2">
-          Certificat <Link href={`/verify/${me.certificate.serial}`} className="font-medium underline">{me.certificate.serial}</Link> : imprimable et vérifiable.
+          {t.certificate} <Link href={`/verify/${me.certificate.serial}`} className="font-medium underline">{me.certificate.serial}</Link>{t.printable}
         </p>
       </Card>
     );
@@ -195,34 +198,34 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
 
   return (
     <Card className="space-y-3">
-      <CardTitle>Examen</CardTitle>
+      <CardTitle>{t.exam}</CardTitle>
       {me.openSession ? (
-        <CardDescription>Un examen est en cours : il se termine le {when(me.openSession.deadlineAt)}. Reprenez-le là où vous en étiez.</CardDescription>
+        <CardDescription>{t.openSession(when(me.openSession.deadlineAt))}</CardDescription>
       ) : me.reasons.length > 0 ? (
         <ul className="list-disc space-y-1 pl-5 text-sm">{me.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
       ) : (
         <CardDescription>
-          Le minuteur démarre dès que vous commencez et ne s’arrête pas si vous fermez la page. Prévoyez {Math.round(c.exam.timeLimitS / 60)} minutes au calme.
+          {t.timerNote(Math.round(c.exam.timeLimitS / 60))}
         </CardDescription>
       )}
       {!me.openSession && c.payment.required && !me.paid ? (
         <>
           <Button onClick={pay} disabled={pending || !me.eligible}>
-            {pending ? 'Ouverture du paiement…'
-              : price === 0 ? 'Obtenir l’examen offert'
-              : `Payer l’examen (${formatPrice(price)})`}
+            {pending ? t.openingPayment
+              : price === 0 ? t.freeExam
+              : t.payExam(formatPrice(price, 'EUR', intl))}
           </Button>
           <CouponField use="exam" onChange={setCoupon} />
           <p className="text-xs text-muted-foreground">
-            Une tentative par paiement, à commencer quand vous voulez. Paiement par Stripe : SysMaster ne voit jamais votre carte.
+            {t.payNote}
           </p>
         </>
       ) : (
         <Button onClick={start} disabled={pending || (!me.eligible && !me.openSession)}>
-          {me.openSession ? 'Reprendre l’examen' : 'Commencer l’examen'}
+          {me.openSession ? t.resume : t.begin}
         </Button>
       )}
-      {!me.openSession && me.paid && <p className="text-xs text-muted-foreground">Tentative payée : elle sera utilisée quand vous commencerez.</p>}
+      {!me.openSession && me.paid && <p className="text-xs text-muted-foreground">{t.paidAttempt}</p>}
       {error && (
         <div role="alert" className="text-sm text-red-600 dark:text-red-400">
           <p>{error.message}</p>
