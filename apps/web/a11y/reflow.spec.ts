@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO_ORGANIZATION, expectNoViolations, stateFile } from './helpers';
+import { DEMO_ORGANIZATION, expectNoViolations, signedInAs } from './helpers';
 
 /** Redistribution (1.4.10) : à 320 px de large (zoom 400 % d'un écran de 1280 px), pas de défilement horizontal, et axe à cette largeur. */
 async function noHorizontalScroll(page: Page, url: string) {
@@ -19,18 +19,18 @@ async function noHorizontalScroll(page: Page, url: string) {
 
 test.use({ viewport: { width: 320, height: 640 } });
 
-for (const url of ['/', '/parcours', '/labs', '/commandes', '/certifications', '/communaute', '/diagnostic', '/tarifs', '/classement', '/confidentialite']) {
+for (const url of ['/', '/parcours', '/labs', '/commandes', '/certifications', '/communaute', '/diagnostic', '/tarifs', '/classement', '/confidentialite', '/connexion']) {
   test(`320 px : ${url}`, async ({ page }) => noHorizontalScroll(page, url));
 }
 
 test.describe('connecté', () => {
-  test.use({ storageState: stateFile('alice') });
+  signedInAs('alice');
   for (const url of ['/tableau-de-bord', '/compte', '/assistant', '/communaute/nouveau', '/notifications', '/positionnement', '/abonnement', '/organisation', '/organisation/acheter']) {
     test(`320 px : ${url}`, async ({ page }) => noHorizontalScroll(page, url));
   }
 });
 
 test.describe('gestionnaire', () => {
-  test.use({ storageState: stateFile('mentor') });
+  signedInAs('mentor');
   test('320 px : tableau de bord de l’organisation', async ({ page }) => noHorizontalScroll(page, `/organisation/${DEMO_ORGANIZATION}`));
 });

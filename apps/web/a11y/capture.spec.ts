@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoViolations, stateFile } from './helpers';
+import { expectNoViolations, signedInAs } from './helpers';
 
 /**
  * Lecture d'une capture d'écran dans le diagnostic (docs/03 §2.4) : le texte est lu dans le navigateur,
@@ -40,7 +40,7 @@ test('un fichier qui n’est pas une image est refusé avec une explication', as
 });
 
 test.describe('lecture par l’IA (connecté)', () => {
-  test.use({ storageState: stateFile('alice') });
+  signedInAs('alice');
 
   /**
    * Le service IA ne tourne pas dans cet audit : la réponse de l'API est simulée. On vérifie ce que le
