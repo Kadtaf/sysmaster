@@ -2,6 +2,8 @@
  * Dictionnaire de référence (français). Toute clé ajoutée ici doit l'être dans en.ts : le type
  * `Messages` l'impose à la compilation. Les fonctions servent aux textes avec des valeurs.
  */
+import { adminFr, editorialFr } from './staff-fr';
+
 export const fr = {
   meta: {
     title: 'SysMaster — apprendre, comprendre, diagnostiquer',
@@ -1250,6 +1252,8 @@ export const fr = {
       existing: { title: 'Comptes existants', text: 'E-mail, ou Google, Microsoft, GitHub et Apple quand l’administrateur les a activés.' },
     },
   },
+  editorial: editorialFr,
+  admin: adminFr,
 };
 
 /** Même forme que le français, valeurs libres : ce que chaque autre langue doit fournir. */

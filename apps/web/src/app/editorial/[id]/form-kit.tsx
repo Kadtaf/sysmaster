@@ -4,7 +4,7 @@ import { RISK_LEVELS, type RiskLevel } from '@sysmaster/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { riskMeta } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 
 export const inputClass = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-70';
@@ -31,11 +31,13 @@ export function Field({ label, hint, issue, children }: { label: string; hint?: 
 
 /** Liste éditable générique : chaque élément est un petit formulaire. */
 export function ListEditor<T>({
-  title, hint, items, disabled, issue, empty, render, onChange, addLabel = 'Ajouter', reorder = false,
+  title, hint, items, disabled, issue, empty, render, onChange, addLabel, reorder = false,
 }: {
   title: string; hint: string; items: T[]; disabled: boolean; issue?: boolean; empty: T; addLabel?: string; reorder?: boolean;
   render: (item: T, set: (v: T) => void, index: number) => React.ReactNode; onChange: (items: T[]) => void;
 }) {
+  const { t } = useI18n();
+  const f = t.editorial.form;
   const move = (i: number, d: number) => {
     const next = [...items];
     [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -51,12 +53,12 @@ export function ListEditor<T>({
           {!disabled && (
             <div className="flex flex-col gap-1">
               {reorder && i > 0 && (
-                <Button type="button" variant="ghost" size="sm" aria-label={`Monter l’élément ${i + 1}`} onClick={() => move(i, -1)}>↑</Button>
+                <Button type="button" variant="ghost" size="sm" aria-label={f.moveUp(i + 1)} onClick={() => move(i, -1)}>↑</Button>
               )}
               {reorder && i < items.length - 1 && (
-                <Button type="button" variant="ghost" size="sm" aria-label={`Descendre l’élément ${i + 1}`} onClick={() => move(i, 1)}>↓</Button>
+                <Button type="button" variant="ghost" size="sm" aria-label={f.moveDown(i + 1)} onClick={() => move(i, 1)}>↓</Button>
               )}
-              <Button type="button" variant="ghost" size="sm" aria-label={`Supprimer l’élément ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+              <Button type="button" variant="ghost" size="sm" aria-label={f.remove(i + 1)} onClick={() => onChange(items.filter((_, j) => j !== i))}>
                 <Trash2 className="size-4" aria-hidden />
               </Button>
             </div>
@@ -65,17 +67,18 @@ export function ListEditor<T>({
       ))}
       {!disabled && (
         <Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, structuredClone(empty)])}>
-          <Plus className="size-4" aria-hidden /> {addLabel}
+          <Plus className="size-4" aria-hidden /> {addLabel ?? f.add}
         </Button>
       )}
     </fieldset>
   );
 }
 
-export function RiskSelect({ value, onChange, disabled, label = 'Niveau de risque' }: { value: RiskLevel; onChange: (v: RiskLevel) => void; disabled: boolean; label?: string }) {
+export function RiskSelect({ value, onChange, disabled, label }: { value: RiskLevel; onChange: (v: RiskLevel) => void; disabled: boolean; label?: string }) {
+  const { t } = useI18n();
   return (
-    <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as RiskLevel)} className={inputClass}>
-      {RISK_LEVELS.map((r) => <option key={r} value={r}>{riskMeta[r].label}</option>)}
+    <select aria-label={label ?? t.editorial.form.riskLevel} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as RiskLevel)} className={inputClass}>
+      {RISK_LEVELS.map((r) => <option key={r} value={r}>{t.risk[r]}</option>)}
     </select>
   );
 }

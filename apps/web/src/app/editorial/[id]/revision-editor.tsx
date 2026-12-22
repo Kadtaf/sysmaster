@@ -8,7 +8,9 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiError, apiRequest } from '@/lib/client-api';
-import { contentKindMeta, revisionActionLabel, revisionStatusMeta } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { useI18n } from '@/i18n/client';
+import { contentKindMeta, revisionStatusClass } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { AgentProfileForm } from './agent-profile-form';
 import { CauseForm, SimulationPanel } from './cause-form';
@@ -21,10 +23,12 @@ import { QuizForm } from './quiz-form';
 
 export function RevisionEditor({ initial }: { initial: RevisionDto }) {
   const { data: session } = useSession();
+  const { t: all, locale } = useI18n();
+  const t = all.editorial;
   const [rev, setRev] = useState(initial);
   const [c, setC] = useState<Record<string, unknown>>(initial.content as unknown as Record<string, unknown>);
   const [dirty, setDirty] = useState(false);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string; issues?: ContentIssue[] } | null>(null);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string; issues?: ContentIssue[]; invalid?: boolean } | null>(null);
   const [comment, setComment] = useState('');
   const [pending, startTransition] = useTransition();
   const ro = !rev.can.edit;
@@ -52,27 +56,27 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
         setMessage({ kind: 'ok', text: ok });
       } catch (e) {
         const body = e instanceof ApiError ? e.body : {};
-        setMessage({ kind: 'error', text: e instanceof Error ? e.message : 'Échec', issues: body.issues as ContentIssue[] | undefined });
+        setMessage({ kind: 'error', text: e instanceof Error ? e.message : t.failed, issues: body.issues as ContentIssue[] | undefined, invalid: e instanceof ApiError && e.status === 400 });
       }
     });
 
   const token = session?.accessToken;
   const save = () => apiRequest<RevisionDto>('PUT', `/editorial/revisions/${rev.id}`, token, c);
-  const status = revisionStatusMeta[rev.status];
+  const kind = { ...contentKindMeta[rev.kind], ...t.kinds[rev.kind] };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold">{rev.title || `${contentKindMeta[rev.kind].newLabel}`}</h1>
-        <span className={cn('rounded px-2 py-0.5 text-xs font-medium', status?.className)}>{status?.label ?? rev.status}</span>
+        <h1 className="text-3xl font-bold">{rev.title || kind.newLabel}</h1>
+        <span className={cn('rounded px-2 py-0.5 text-xs font-medium', revisionStatusClass[rev.status])}>{t.status[rev.status] ?? rev.status}</span>
         <span className="text-sm text-muted-foreground">
-          {contentKindMeta[rev.kind].label} · {rev.isNew ? 'création' : <>modification de <Link className="link" href={contentKindMeta[rev.kind].href(rev.key)}>{contentKindMeta[rev.kind].href(rev.key)}</Link></>} · par {rev.author}
+          {kind.label} · {rev.isNew ? t.creation : <>{t.changeOf} <Link className="link" href={kind.href(rev.key)}>{kind.href(rev.key)}</Link></>} · {t.by(rev.author)}
         </span>
       </div>
 
       {rev.reviewComment && rev.status === 'changes_requested' && (
         <Card className="border-orange-300 dark:border-orange-800">
-          <CardTitle>Retour du relecteur{rev.reviewer ? ` (${rev.reviewer})` : ''}</CardTitle>
+          <CardTitle>{t.reviewerFeedback(rev.reviewer)}</CardTitle>
           <p className="mt-2 whitespace-pre-wrap text-sm">{rev.reviewComment}</p>
         </Card>
       )}
@@ -80,12 +84,12 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
       <Card className={cn(rev.issues.length ? 'border-orange-300 dark:border-orange-800' : 'border-emerald-300 dark:border-emerald-800')}>
         {rev.issues.length ? (
           <>
-            <CardTitle className="flex items-center gap-2"><AlertTriangle className="size-5 text-orange-600" aria-hidden /> Avant de soumettre ({rev.issues.length})</CardTitle>
-            <CardDescription>{contentKindMeta[rev.kind].rule} (calculé au dernier enregistrement).</CardDescription>
+            <CardTitle className="flex items-center gap-2"><AlertTriangle className="size-5 text-orange-600" aria-hidden /> {t.beforeSubmit(rev.issues.length)}</CardTitle>
+            <CardDescription>{kind.rule}{t.computed}</CardDescription>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{rev.issues.map((i, k) => <li key={k}>{i.message}</li>)}</ul>
           </>
         ) : (
-          <CardTitle className="flex items-center gap-2"><CheckCircle2 className="size-5 text-emerald-600" aria-hidden /> Contenu complet : il peut être soumis à la relecture.</CardTitle>
+          <CardTitle className="flex items-center gap-2"><CheckCircle2 className="size-5 text-emerald-600" aria-hidden /> {t.complete}</CardTitle>
         )}
       </Card>
 
@@ -108,7 +112,7 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
           {message.issues && (
             <ul className="mt-2 list-disc pl-5">{message.issues.map((i, k) => (
                 // Le champ technique n'est utile que pour une donnée mal formée (400) ; sinon le message suffit.
-                <li key={k}>{message.text === 'Données invalides' && i.field ? `${i.field} : ` : ''}{i.message}</li>
+                <li key={k}>{message.invalid && i.field ? `${i.field} : ` : ''}{i.message}</li>
               ))}</ul>
           )}
         </div>
@@ -117,7 +121,7 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
       {(rev.can.edit || rev.can.submit || rev.can.withdraw) && (
         <div className="sticky bottom-0 flex flex-wrap gap-2 border-t bg-background/90 py-3 backdrop-blur">
           {rev.can.edit && (
-            <Button disabled={pending || !dirty} onClick={() => run(save, 'Brouillon enregistré.')}>Enregistrer</Button>
+            <Button disabled={pending || !dirty} onClick={() => run(save, t.saved)}>{t.save}</Button>
           )}
           {rev.can.submit && (
             <Button
@@ -127,10 +131,10 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
                 run(async () => {
                   if (dirty) await save();
                   return apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/submit`, token);
-                }, 'Soumise à la relecture.')
+                }, t.submitted)
               }
             >
-              Soumettre à la relecture
+              {t.submit}
             </Button>
           )}
           {rev.can.withdraw && (
@@ -138,12 +142,12 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
               variant="ghost"
               disabled={pending}
               onClick={() => {
-                if (window.confirm('Retirer cette révision ? Elle ne pourra plus être modifiée ni publiée.')) {
-                  run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/withdraw`, token), 'Révision retirée.');
+                if (window.confirm(t.withdrawConfirm)) {
+                  run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/withdraw`, token), t.withdrawn);
                 }
               }}
             >
-              Retirer
+              {t.withdraw}
             </Button>
           )}
         </div>
@@ -151,24 +155,22 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
 
       {rev.can.review && (
         <Card className="space-y-3">
-          <CardTitle>Relecture</CardTitle>
-          <CardDescription>
-            Approuver publie immédiatement le contenu{rev.isNew ? '' : ' et remplace la version en ligne'}. Pour demander des changements, expliquez quoi et pourquoi.
-          </CardDescription>
-          <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} className={inputClass} aria-label="Commentaire de relecture" placeholder="Commentaire (obligatoire pour demander des changements)" />
+          <CardTitle>{t.review}</CardTitle>
+          <CardDescription>{t.reviewLead(rev.isNew)}</CardDescription>
+          <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} className={inputClass} aria-label={t.commentLabel} placeholder={t.commentPlaceholder} />
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={pending}
-              onClick={() => run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/review`, token, { decision: 'approve', comment }), 'Fiche publiée.')}
+              onClick={() => run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/review`, token, { decision: 'approve', comment }), t.approved)}
             >
-              Approuver et publier
+              {t.approve}
             </Button>
             <Button
               variant="outline"
               disabled={pending || !comment.trim()}
-              onClick={() => run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/review`, token, { decision: 'request_changes', comment }), 'Changements demandés à l’auteur.')}
+              onClick={() => run(() => apiRequest<RevisionDto>('POST', `/editorial/revisions/${rev.id}/review`, token, { decision: 'request_changes', comment }), t.changesRequested)}
             >
-              Demander des changements
+              {t.requestChanges}
             </Button>
           </div>
         </Card>
@@ -176,16 +178,16 @@ export function RevisionEditor({ initial }: { initial: RevisionDto }) {
 
       {rev.status === 'published' && (
         <p className="text-sm">
-          <Link href={contentKindMeta[rev.kind].href(rev.key)} className="link">Voir en ligne</Link>
+          <Link href={kind.href(rev.key)} className="link">{t.viewOnline}</Link>
         </p>
       )}
 
       <Card>
-        <CardTitle>Historique</CardTitle>
+        <CardTitle>{t.history}</CardTitle>
         <ol className="mt-3 space-y-2 text-sm">
           {rev.history.map((h, k) => (
             <li key={k}>
-              <span className="text-muted-foreground">{new Date(h.at).toLocaleString('fr-FR')}</span> · {h.actor} {revisionActionLabel[h.action] ?? h.action}
+              <span className="text-muted-foreground">{new Date(h.at).toLocaleString(INTL_LOCALE[locale])}</span> · {h.actor} {t.actions[h.action] ?? h.action}
               {h.comment && <p className="mt-1 whitespace-pre-wrap border-l-2 pl-3 text-muted-foreground">{h.comment}</p>}
             </li>
           ))}

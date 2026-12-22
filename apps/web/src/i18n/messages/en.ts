@@ -1,4 +1,5 @@
 import type { Messages } from './fr';
+import { adminEn, editorialEn } from './staff-en';
 
 export const en: Messages = {
   meta: {
@@ -1235,4 +1236,6 @@ export const en: Messages = {
       existing: { title: 'Existing accounts', text: 'Email, or Google, Microsoft, GitHub and Apple when the administrator has enabled them.' },
     },
   },
+  editorial: editorialEn,
+  admin: adminEn,
 };
