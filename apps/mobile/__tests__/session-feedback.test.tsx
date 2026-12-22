@@ -28,8 +28,8 @@ describe('SessionFeedback', () => {
     await fireEvent.press(screen.getByText('Oui, c’était « Alimentation »'));
     await fireEvent.press(screen.getByText('Envoyer mon retour'));
     await waitFor(() => expect(screen.getByText('Merci, retour enregistré.')).toBeTruthy());
-    expect(calls[0].url).toBe('https://api.test/api/v1/diagnostic/sessions/s1/feedback');
-    expect(JSON.parse(String(calls[0].init.body))).toEqual({ resolved: true, causeCode: 'psu_failure' });
+    expect(calls[0]!.url).toBe('https://api.test/api/v1/diagnostic/sessions/s1/feedback');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ resolved: true, causeCode: 'psu_failure' });
   });
 
   it('« pas encore résolu » n’envoie aucune piste', async () => {
@@ -38,7 +38,7 @@ describe('SessionFeedback', () => {
     await fireEvent.press(screen.getByText('Non, pas encore résolu'));
     await fireEvent.press(screen.getByText('Envoyer mon retour'));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(JSON.parse(String(calls[0].init.body))).toEqual({ resolved: false, causeCode: null });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ resolved: false, causeCode: null });
   });
 
   it('invite à se connecter sans compte', async () => {
