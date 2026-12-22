@@ -33,7 +33,7 @@ const EXPORT: [string, string][] = [
   ['objectifs', `SELECT title, target, due_date, source, status, created_at FROM learning.user_goals WHERE user_id = $1`],
   ['competences', `SELECT s.code, us.score, us.confidence, us.updated_at FROM skills.user_skill_scores us
                      JOIN skills.skills s ON s.id = us.skill_id WHERE us.user_id = $1`],
-  ['diagnostics', `SELECT s.id, s.platform, s.description, s.status, s.resolved, s.resolved_cause_code, s.created_at, s.completed_at,
+  ['diagnostics', `SELECT s.id, s.platform, s.description, s.status, s.resolved, s.resolved_cause_code, s.feedback_at, s.created_at, s.completed_at,
                           (SELECT coalesce(json_agg(x.symptom_code), '[]') FROM diagnostic.session_symptoms x WHERE x.session_id = s.id) AS symptoms,
                           (SELECT coalesce(json_agg(json_build_object('cause', h.cause_code, 'probability', h.probability) ORDER BY h.rank), '[]')
                              FROM diagnostic.hypotheses h WHERE h.session_id = s.id) AS hypotheses

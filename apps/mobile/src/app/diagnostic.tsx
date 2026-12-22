@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { DiagnosticResult } from '../components/diagnostic-result';
 import { ScreenshotAi } from '../components/screenshot-ai';
+import { SessionFeedback } from '../components/session-feedback';
 import { Body, Button, ErrorView, Field, Loading, Screen, Title } from '../components/ui';
 import { failureMessage } from '../lib/assistant';
 import { useAuth } from '../lib/auth/auth-context';
@@ -113,6 +114,15 @@ export default function Diagnostic() {
       <Button title="Analyser" onPress={() => void analyze()} busy={busy} disabled={!canAnalyze} />
       {error && <Body accessibilityRole="alert">{error}</Body>}
       {result && <DiagnosticResult result={result} busy={busy} onConfirm={(s) => void analyze([s])} />}
+      {result?.sessionId && result.hypotheses.length > 0 && (
+        <SessionFeedback
+          key={result.sessionId}
+          api={api}
+          signedIn={signedIn}
+          sessionId={result.sessionId}
+          hypotheses={result.hypotheses.slice(0, 3).map((h) => ({ cause: h.cause, label: h.label }))}
+        />
+      )}
     </Screen>
   );
 }

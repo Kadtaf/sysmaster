@@ -142,6 +142,77 @@ export interface AnalyzeResponse {
 
 export interface SymptomDto { code: string; label: string; platform: Platform }
 
+/**
+ * Retour sur une session (POST /diagnostic/sessions/:id/feedback, propriétaire connecté).
+ * `causeCode` : la piste qui a résolu, parmi celles proposées ; null si résolu autrement.
+ */
+export const DiagnosticFeedbackSchema = z
+  .object({
+    resolved: z.boolean(),
+    causeCode: z.string().trim().min(1).max(80).nullable().default(null),
+  })
+  .refine((v) => v.resolved || v.causeCode === null, {
+    message: 'Une piste ne se désigne que si le problème est résolu.',
+    path: ['causeCode'],
+  });
+export type DiagnosticFeedback = z.infer<typeof DiagnosticFeedbackSchema>;
+export interface DiagnosticFeedbackDto {
+  sessionId: string;
+  resolved: boolean;
+  causeCode: string | null;
+  recordedAt: string;
+}
+
+/** Mes diagnostics récents (GET /diagnostic/sessions), pour revenir dire si une piste a résolu. */
+export interface DiagnosticSessionSummaryDto {
+  id: string;
+  platform: Platform;
+  /** Début de la description, tronqué. */
+  description: string;
+  createdAt: string;
+  /** Les trois premières pistes proposées. */
+  hypotheses: { cause: string; label: string }[];
+  feedback: { resolved: boolean; causeCode: string | null; recordedAt: string } | null;
+  /** Faux au-delà du délai de retour. */
+  feedbackOpen: boolean;
+}
+
+/** Rapport de calibration (GET /diagnostic/calibration, relecteurs) : des propositions, jamais appliquées seules. */
+export interface CalibrationSuggestionDto {
+  kind: 'prior' | 'likelihood' | 'new_rule';
+  symptom: { code: string; label: string } | null;
+  current: number | null;
+  suggested: number;
+  sample: number;
+  reason: string;
+}
+export interface CalibrationCauseDto {
+  code: string;
+  label: string;
+  prior: number;
+  /** Retours où la cause était proposée en premier. */
+  proposedFirst: number;
+  /** Retours où cette cause a résolu, et parmi eux ceux où elle était en tête. */
+  confirmed: number;
+  confirmedFirst: number;
+  /** En tête, mais le problème n'a pas été résolu par elle. */
+  rejectedFirst: number;
+  suggestions: CalibrationSuggestionDto[];
+}
+export interface CalibrationReportDto {
+  platform: Platform;
+  days: number;
+  feedbackCount: number;
+  resolvedCount: number;
+  /** Part des résolutions par une piste proposée où elle était en tête / parmi les trois premières. */
+  top1Rate: number | null;
+  top3Rate: number | null;
+  /** Résolu, mais par aucune des pistes proposées : connaissance manquante. */
+  resolvedElsewhere: number;
+  minSample: number;
+  causes: CalibrationCauseDto[];
+}
+
 // ---------- Événements (CloudEvents data) ----------
 export interface DiagnosticSessionCompletedV1 {
   sessionId: string;

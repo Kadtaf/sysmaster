@@ -36,6 +36,8 @@ Quand une fiche a un quiz relu et publié, la section **Tester ma compréhension
 3. Lisez les causes probables. Chacune donne sa **probabilité**, **pourquoi** vos symptômes y mènent, et un **plan d'action** ordonné avec le risque de chaque étape.
 4. Les **questions de clarification** sont celles qui départageraient le mieux les deux premières hypothèses.
 
+5. **Après avoir essayé**, dites quelle piste a résolu le problème (ou qu'aucune ne l'a fait), sous les résultats ou plus tard depuis **Mes diagnostics** (`/diagnostic/historique`, connecté). Vous pouvez changer d'avis pendant 30 jours. Ces retours ne modifient rien tout seuls : les relecteurs les consultent pour ajuster le moteur, et chaque ajustement est relu et rejoué sur des cas de référence avant d'être publié. Le retour figure dans l'export de vos données et disparaît avec le diagnostic.
+
 Le moteur ne propose jamais une action destructive en première étape. Il n'utilise pas d'IA générative : chaque probabilité vient de règles relues, que l'explication détaille.
 
 ## 2. Avec un compte

@@ -113,7 +113,7 @@ erDiagram
 ## Points d'attention
 
 - **Vérification des certificats** : `assessment.certificates.serial` est public (encodé dans le QR code), `signature` (Ed25519) permet une vérification hors ligne. La page `/verify/<serial>` affiche titulaire, certification, date, statut (valide, expiré, révoqué).
-- **Moteur de déduction** : `diagnostic.rules.likelihood` = P(symptôme | cause), `diagnostic.causes.prior` = P(cause). Les règles sont versionnées et relues (`reviewed_by`). Le retour utilisateur (`sessions.resolved_cause_code`) servira à recalibrer les probabilités en Phase 4.
+- **Moteur de déduction** : `diagnostic.rules.likelihood` = P(symptôme | cause), `diagnostic.causes.prior` = P(cause). Les règles sont versionnées et relues (`reviewed_by`). Le retour utilisateur (`sessions.resolved`, `resolved_cause_code`, `feedback_at`, migration 038) alimente le rapport de calibration des relecteurs ; il ne modifie jamais les probabilités tout seul.
 - **Pièces jointes de diagnostic** : expiration par défaut à 30 jours (`expires_at`), hachage SHA-256 pour la déduplication, indicateur de masquage des données personnelles.
 - **Échelle** : au-delà de quelques dizaines de millions de lignes, `ai.messages` et `gamification.xp_ledger` passent en partitions mensuelles ; `community` et `kb` sont indexés dans Elasticsearch pour la recherche ; la base peut être shardée par `user_id` avec Citus.
 

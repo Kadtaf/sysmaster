@@ -74,6 +74,12 @@ export default async function EditorialPage() {
           <Link href="/editorial/competences" className="link">Graphe de compétences</Link> : ce qu’il vaut mieux connaître
           avant chaque compétence, d’où les prérequis affichés sur les cours.
         </p>
+        {isReviewer && (
+          <p className="mt-1 text-sm">
+            <Link href="/editorial/calibration" className="link">Calibration du diagnostic</Link> : ce que disent les retours des
+            utilisateurs sur chaque cause, et les ajustements qu’ils suggèrent.
+          </p>
+        )}
       </div>
 
       {canWrite && <NewRevision />}
