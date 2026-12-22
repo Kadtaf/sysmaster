@@ -3,11 +3,15 @@ import { redirect } from 'next/navigation';
 import type { CommunityCategoryDto, LabSummaryDto, ThreadKind } from '@sysmaster/contracts';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { NewThreadForm } from './new-thread-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Publier dans la communauté' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.community.newTitle };
+}
 const KIND_BY_TYPE: Record<string, ThreadKind> = { script: 'script_share', lab: 'lab_share', discussion: 'discussion' };
 
 export default async function NewThreadPage({ searchParams }: { searchParams: Promise<{ category?: string; type?: string }> }) {
@@ -21,13 +25,13 @@ export default async function NewThreadPage({ searchParams }: { searchParams: Pr
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
   }
+  const t = (await getI18n()).t.community;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Publier dans la communauté</h1>
+        <h1 className="text-3xl font-bold">{t.newTitle}</h1>
         <p className="mt-2 text-muted-foreground">
-          Une question bien posée obtient une réponse plus vite : le système, ce que vous avez essayé, le message d’erreur exact.
-          Masquez les mots de passe, adresses IP publiques et noms internes avant de coller un journal.
+          {t.newLead}
         </p>
       </div>
       <NewThreadForm

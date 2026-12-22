@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { publicApiBase } from '@/lib/api';
 import { ApiError, apiRequest } from '@/lib/client-api';
-import { riskMeta, scriptLanguageLabel, threadKindLabel } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm';
 
@@ -23,6 +23,8 @@ export function NewThreadForm({ categories, initialCategory, initialKind, labs }
   labs: { slug: string; title: string }[];
 }) {
   const { data: session } = useSession();
+  const { t: all } = useI18n();
+  const t = all.community;
   const router = useRouter();
   const [categorySlug, setCategory] = useState(categories.some((c) => c.slug === initialCategory) ? initialCategory! : categories[0]?.slug ?? '');
   const [kind, setKind] = useState<ThreadKind>(initialKind ?? 'question');
@@ -42,14 +44,14 @@ export function NewThreadForm({ categories, initialCategory, initialKind, labs }
   useEffect(() => {
     if (title.trim().length < 8) return setSimilar([]);
     const ctrl = new AbortController();
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetch(`${publicApiBase}/community/similar?q=${encodeURIComponent(title)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
         .then(setSimilar)
         .catch(() => undefined);
     }, 400);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       ctrl.abort();
     };
   }, [title]);
@@ -68,7 +70,7 @@ export function NewThreadForm({ categories, initialCategory, initialKind, labs }
         router.push(`/communaute/${id}`);
       } catch (err) {
         if (err instanceof ApiError && Array.isArray(err.body.issues)) setIssues(err.body.issues as { field: string; message: string }[]);
-        else setError(err instanceof Error ? err.message : 'Publication impossible');
+        else setError(err instanceof Error ? err.message : t.publishFailed);
       }
     });
   };
@@ -78,37 +80,37 @@ export function NewThreadForm({ categories, initialCategory, initialKind, labs }
     <form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium">
-          Catégorie
+          {t.category}
           <select value={categorySlug} onChange={(e) => setCategory(e.target.value)} className={field}>
             {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </label>
         <fieldset className="text-sm">
-          <legend className="font-medium">Type</legend>
+          <legend className="font-medium">{t.type}</legend>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {KINDS.map((k) => (
-              <label key={k} className="flex items-center gap-2"><input type="radio" checked={kind === k} onChange={() => setKind(k)} /> {threadKindLabel[k]}</label>
+              <label key={k} className="flex items-center gap-2"><input type="radio" checked={kind === k} onChange={() => setKind(k)} /> {t.kinds[k]}</label>
             ))}
           </div>
         </fieldset>
       </div>
 
       <label className="block text-sm font-medium">
-        Titre
+        {t.titleField}
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} className={field}
-          placeholder="Ex. : nginx refuse de démarrer après un changement de configuration" aria-invalid={!!issue('title')} />
+          placeholder={t.titlePlaceholder} aria-invalid={!!issue('title')} />
         {issue('title') && <span className="mt-1 block text-xs text-red-600 dark:text-red-400">{issue('title')}</span>}
       </label>
 
       {similar.length > 0 && (
         <Card className="space-y-2" aria-live="polite">
-          <CardTitle className="text-base">Ces sujets répondent peut-être déjà à votre question</CardTitle>
+          <CardTitle className="text-base">{t.similar}</CardTitle>
           <ul className="space-y-1 text-sm">
             {similar.map((s) => (
               <li key={s.id} className="flex items-center gap-2">
-                {s.answered && <CheckCircle2 className="size-4 text-emerald-600" aria-label="Résolu" />}
+                {s.answered && <CheckCircle2 className="size-4 text-emerald-600" aria-label={t.solvedIcon} />}
                 <Link href={`/communaute/${s.id}`} target="_blank" className="underline">{s.title}</Link>
-                <span className="text-muted-foreground">({s.postCount} réponse{s.postCount > 1 ? 's' : ''})</span>
+                <span className="text-muted-foreground">{t.similarCount(s.postCount)}</span>
               </li>
             ))}
           </ul>
@@ -117,66 +119,65 @@ export function NewThreadForm({ categories, initialCategory, initialKind, labs }
 
       {kind === 'lab_share' && (
         <label className="block text-sm font-medium">
-          Lab
+          {t.lab}
           <select value={labSlug} onChange={(e) => setLabSlug(e.target.value)} className={field}>
             {labs.map((l) => <option key={l.slug} value={l.slug}>{l.title}</option>)}
           </select>
           <span className="mt-1 block text-xs font-normal text-muted-foreground">
-            Vous ne pouvez partager que la démarche d’un lab que vous avez résolu. Elle ne sera visible que de ceux qui l’ont résolu aussi.
+            {t.labShareNote}
           </span>
           {issue('labSlug') && <span className="mt-1 block text-xs text-red-600 dark:text-red-400">{issue('labSlug')}</span>}
         </label>
       )}
 
       <label className="block text-sm font-medium">
-        {kind === 'script_share' ? 'Contexte' : kind === 'lab_share' ? 'Votre démarche' : 'Détails'}
+        {kind === 'script_share' ? t.context : kind === 'lab_share' ? t.approach : t.details}
         <textarea rows={10} value={bodyMd} onChange={(e) => setBody(e.target.value)} className={`${field} font-mono`} aria-invalid={!!issue('bodyMd')}
-          placeholder={'Système et version, ce qui se passe, ce que vous avez déjà essayé, le message d’erreur exact (dans un bloc ```).'} />
+          placeholder={t.detailsPlaceholder} />
         {issue('bodyMd') && <span className="mt-1 block text-xs text-red-600 dark:text-red-400">{issue('bodyMd')}</span>}
       </label>
 
       {kind === 'script_share' && (
         <fieldset className="space-y-4 rounded-lg border p-4">
-          <legend className="px-1 text-sm font-medium">Script</legend>
+          <legend className="px-1 text-sm font-medium">{t.script}</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
-              Langage
+              {t.language}
               <select value={script.language} onChange={(e) => setScript({ ...script, language: e.target.value as ScriptLanguage })} className={field}>
-                {SCRIPT_LANGUAGES.map((l) => <option key={l} value={l}>{scriptLanguageLabel[l]}</option>)}
+                {SCRIPT_LANGUAGES.map((l) => <option key={l} value={l}>{t.scriptLanguages[l]}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium">
-              Niveau de risque
+              {t.riskLevel}
               <select value={script.riskLevel} onChange={(e) => setScript({ ...script, riskLevel: e.target.value as RiskLevel })} className={field}>
-                {RISK_LEVELS.map((r) => <option key={r} value={r}>{riskMeta[r].label}</option>)}
+                {RISK_LEVELS.map((r) => <option key={r} value={r}>{all.risk[r]}</option>)}
               </select>
             </label>
           </div>
           <label className="block text-sm font-medium">
-            Code
+            {t.code}
             <textarea rows={12} value={script.code} onChange={(e) => setScript({ ...script, code: e.target.value })} spellCheck={false}
               className={`${field} font-mono`} aria-invalid={!!issue('script.code')} />
           </label>
           <label className="block text-sm font-medium">
-            Explication <span className="font-normal text-muted-foreground">(obligatoire : ce qu’il fait, quand l’utiliser, ses limites)</span>
+            {t.explanation} <span className="font-normal text-muted-foreground">{t.explanationHint}</span>
             <textarea rows={5} value={script.explanation} onChange={(e) => setScript({ ...script, explanation: e.target.value })}
               className={field} aria-invalid={!!issue('script.explanation')} />
             {issue('script.explanation') && <span className="mt-1 block text-xs text-red-600 dark:text-red-400">{issue('script.explanation')}</span>}
           </label>
           <p className="text-xs text-muted-foreground">
-            Si le code contient une commande plus risquée que le niveau choisi (suppression récursive, formatage, script téléchargé puis exécuté…),
-            le niveau est relevé automatiquement. Le script est mis en avant une fois relu.
+            {t.riskRaised}
           </p>
         </fieldset>
       )}
 
       <label className="block text-sm font-medium">
-        Étiquettes <span className="font-normal text-muted-foreground">(facultatif, séparées par des virgules, 5 au plus)</span>
+        {t.tags} <span className="font-normal text-muted-foreground">{t.tagsHint}</span>
         <input value={tags} onChange={(e) => setTags(e.target.value)} className={field} placeholder="nginx, systemd" />
       </label>
 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <Button type="submit" disabled={pending}>Publier</Button>
+      <Button type="submit" disabled={pending}>{t.publish}</Button>
     </form>
   );
 }

@@ -69,7 +69,7 @@ test.describe('visiteur, interface en anglais', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
-  for (const url of ['/', '/tarifs', '/connexion', '/diagnostic', '/parcours', '/commandes', '/classement', '/confidentialite', '/notifications/desabonnement?token=jeton-de-test', '/labs', '/certifications']) test(url, async ({ page }) => auditPage(page, url));
+  for (const url of ['/', '/tarifs', '/connexion', '/diagnostic', '/parcours', '/commandes', '/classement', '/confidentialite', '/notifications/desabonnement?token=jeton-de-test', '/labs', '/certifications', '/communaute', '/communaute/groupes', '/communaute/mentorat']) test(url, async ({ page }) => auditPage(page, url));
 
   test('la langue suit le cookie, puis le sélecteur', async ({ page }) => {
     await page.goto('/');
@@ -94,7 +94,7 @@ test.describe('apprenant connecté, interface en anglais', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
-  for (const url of ['/compte', '/abonnement', '/notifications', '/assistant', '/positionnement', '/labs/linux-identifiants-sauvegarde', '/quiz/exercices-bash-production']) test(url, async ({ page }) => auditPage(page, url));
+  for (const url of ['/compte', '/abonnement', '/notifications', '/assistant', '/positionnement', '/labs/linux-identifiants-sauvegarde', '/quiz/exercices-bash-production', '/communaute/nouveau']) test(url, async ({ page }) => auditPage(page, url));
 });
 
 test.describe('apprenant connecté', () => {
