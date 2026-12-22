@@ -7,11 +7,14 @@ import type { SkillNodeDto } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
-import { platformLabel } from '@/lib/labels';
+import { useI18n } from '@/i18n/client';
 
 /** Liste des compétences par domaine ; un relecteur coche ce qu'il faut connaître avant. */
 export function SkillGraphEditor({ skills: initial, canEdit }: { skills: SkillNodeDto[]; canEdit: boolean }) {
   const { data: session } = useSession();
+  const { t: all } = useI18n();
+  const t = all.editorial.skills;
+  const platformLabel = all.labels.platform as Record<string, string>;
   const [skills, setSkills] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
@@ -27,9 +30,9 @@ export function SkillGraphEditor({ skills: initial, canEdit }: { skills: SkillNo
       const updated = await apiRequest<SkillNodeDto>('PUT', `/learning/skills/${encodeURIComponent(code)}/prerequisites`, session?.accessToken, { requires: draft });
       setSkills((list) => list.map((s) => (s.code === code ? updated : s)));
       setEditing(null);
-      setMessage({ code, text: 'Prérequis enregistrés.', error: false });
+      setMessage({ code, text: t.saved, error: false });
     } catch (e) {
-      setMessage({ code, text: e instanceof Error ? e.message : 'Enregistrement impossible', error: true });
+      setMessage({ code, text: e instanceof Error ? e.message : t.saveFailed, error: true });
     } finally {
       setSaving(false);
     }
@@ -48,25 +51,25 @@ export function SkillGraphEditor({ skills: initial, canEdit }: { skills: SkillNo
                     <span className="font-medium">{s.name}</span>
                     <code className="font-mono text-xs text-muted-foreground">{s.code}</code>
                     <span className="text-xs text-muted-foreground">
-                      {s.lessonCount} leçon{s.lessonCount > 1 ? 's' : ''} publiée{s.lessonCount > 1 ? 's' : ''}
+                      {t.lessons(s.lessonCount)}
                     </span>
                     {canEdit && editing !== s.code && (
                       <Button
                         variant="outline"
                         className="ml-auto"
                         onClick={() => { setEditing(s.code); setDraft(s.requires); setMessage(null); }}
-                        aria-label={`Modifier les prérequis de ${s.name}`}
+                        aria-label={t.editLabel(s.name)}
                       >
-                        Modifier
+                        {t.edit}
                       </Button>
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {s.requires.length ? <>À connaître avant : {s.requires.map((r) => names.get(r) ?? r).join(', ')}</> : 'Aucun prérequis.'}
+                    {s.requires.length ? t.before(s.requires.map((r) => names.get(r) ?? r).join(', ')) : t.none}
                   </p>
                   {editing === s.code && (
                     <fieldset className="space-y-3 rounded-md border p-3">
-                      <legend className="px-1 text-sm font-medium">À connaître avant « {s.name} »</legend>
+                      <legend className="px-1 text-sm font-medium">{t.legend(s.name)}</legend>
                       <div className="grid gap-1 sm:grid-cols-2">
                         {skills.filter((o) => o.code !== s.code).map((o) => (
                           <label key={o.code} className="flex cursor-pointer items-center gap-2 text-sm">
@@ -81,9 +84,9 @@ export function SkillGraphEditor({ skills: initial, canEdit }: { skills: SkillNo
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Button onClick={() => void save(s.code)} disabled={saving}>
-                          {saving && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer
+                          {saving && <Loader2 className="size-4 animate-spin" aria-hidden />} {t.save}
                         </Button>
-                        <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
+                        <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>{t.cancel}</Button>
                       </div>
                     </fieldset>
                   )}

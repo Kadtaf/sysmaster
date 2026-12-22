@@ -8,7 +8,8 @@ import type { AdminOrganizationDto, OrganizationInvitationDto } from '@sysmaster
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
-import { licenceStateLabel, organizationKindLabel } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { useI18n } from '@/i18n/client';
 
 const field = 'mt-1 w-full rounded-md border bg-card p-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-ring';
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
@@ -16,6 +17,8 @@ const endOfDay = (d: string) => new Date(`${d}T23:59:59`).toISOString();
 const inOneYear = () => new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
 
 function EditRow({ org, onSave, pending }: { org: AdminOrganizationDto; onSave: (patch: { seats: number; licenceEndsAt: string }) => void; pending: boolean }) {
+  const { t: all } = useI18n();
+  const t = all.admin.orgs;
   const [seats, setSeats] = useState(String(org.seats));
   const [ends, setEnds] = useState(day(org.licence.endsAt));
   return (
@@ -27,14 +30,14 @@ function EditRow({ org, onSave, pending }: { org: AdminOrganizationDto; onSave: 
       }}
     >
       <label className="text-sm font-medium">
-        Sièges
+        {t.seats}
         <input type="number" min={Math.max(1, org.seatsUsed)} value={seats} onChange={(e) => setSeats(e.target.value)} className={`${field} w-28`} />
       </label>
       <label className="text-sm font-medium">
-        Fin de licence
+        {t.licenceEnd}
         <input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} className={field} required />
       </label>
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>Enregistrer</Button>
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>{all.admin.save}</Button>
     </form>
   );
 }
@@ -45,6 +48,8 @@ type SeatPlan = { code: string; name: string; priceCents: number | null };
 function SsoRow({ org, onSave, pending }: {
   org: AdminOrganizationDto; onSave: (patch: { ssoIdpAlias: string | null; ssoEnforced: boolean }) => void; pending: boolean;
 }) {
+  const { t: all } = useI18n();
+  const t = all.admin.orgs;
   const [alias, setAlias] = useState(org.sso.idpAlias ?? '');
   const [enforced, setEnforced] = useState(org.sso.enforced);
   return (
@@ -53,21 +58,21 @@ function SsoRow({ org, onSave, pending }: {
       onSubmit={(e) => {
         e.preventDefault();
         const a = alias.trim();
-        if (enforced && a && !confirm('Connexion SSO obligatoire : les adresses des domaines vérifiés ne pourront plus se connecter autrement. Continuer ?')) return;
+        if (enforced && a && !confirm(t.ssoConfirm)) return;
         onSave({ ssoIdpAlias: a || null, ssoEnforced: a ? enforced : false });
       }}
     >
       <label className="text-sm font-medium">
-        Fournisseur d’identité (alias Keycloak)
-        <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="ex. lycee-hugo-entra" pattern="[a-z0-9][a-z0-9_\-]{1,62}" className={field} />
+        {t.idp}
+        <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder={t.idpPlaceholder} pattern="[a-z0-9][a-z0-9_\-]{1,62}" className={field} />
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={enforced} onChange={(e) => setEnforced(e.target.checked)} disabled={!alias.trim()} />
-        SSO obligatoire
+        {t.ssoEnforced}
       </label>
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>Enregistrer le SSO</Button>
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>{t.saveSso}</Button>
       <p className="w-full text-xs text-muted-foreground">
-        Domaines vérifiés : {org.domains.join(', ') || 'aucun (le gestionnaire les déclare sur la page de l’organisation)'}.
+        {t.domains(org.domains.join(', '))}
       </p>
     </form>
   );
@@ -76,14 +81,17 @@ function SsoRow({ org, onSave, pending }: {
 function SeatPrices({ plans, enabled, onSave, pending }: {
   plans: SeatPlan[]; enabled: boolean; onSave: (code: string, priceCents: number | null) => void; pending: boolean;
 }) {
+  const { t: all } = useI18n();
+  const t = all.admin.orgs;
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries(plans.map((p) => [p.code, p.priceCents === null ? '' : (p.priceCents / 100).toFixed(2)])),
   );
   return (
     <Card>
-      <CardTitle>Achat en ligne des sièges</CardTitle>
+      <CardTitle>{t.seatPrices}</CardTitle>
       <CardDescription>
-        Prix TTC d’un siège pour 12 mois. Vide : ce type de licence reste sur devis. {enabled ? '' : 'Le paiement Stripe n’est pas encore configuré : rien n’est achetable tant que les clés manquent.'}
+        {t.seatPricesHelp}
+        {enabled ? '' : t.seatPricesClosed}
       </CardDescription>
       <ul className="mt-4 space-y-3">
         {plans.map((p) => (
@@ -97,11 +105,11 @@ function SeatPrices({ plans, enabled, onSave, pending }: {
               }}
             >
               <label className="text-sm font-medium">
-                {p.name} (€ par siège et par an)
+                {t.seatPrice(p.name)}
                 <input inputMode="decimal" value={values[p.code] ?? ''} onChange={(e) => setValues({ ...values, [p.code]: e.target.value })}
-                  className={`${field} w-32`} placeholder="sur devis" pattern="[0-9]+([.,][0-9]{1,2})?" />
+                  className={`${field} w-32`} placeholder={t.onQuote} pattern="[0-9]+([.,][0-9]{1,2})?" />
               </label>
-              <Button type="submit" variant="outline" size="sm" disabled={pending}>Enregistrer</Button>
+              <Button type="submit" variant="outline" size="sm" disabled={pending}>{all.admin.save}</Button>
             </form>
           </li>
         ))}
@@ -116,6 +124,8 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
   const { data: session } = useSession();
   const token = session?.accessToken;
   const router = useRouter();
+  const { t: all, locale } = useI18n();
+  const t = all.admin.orgs;
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<OrganizationInvitationDto | null>(null);
   const [pending, startTransition] = useTransition();
@@ -129,7 +139,7 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
         await fn();
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Opération impossible');
+        setError(e instanceof Error ? e.message : t.failed);
       }
     });
 
@@ -147,8 +157,8 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Licences des organisations</h1>
-        <p className="mt-2 text-muted-foreground">Ouvrir une licence après devis, ajuster les sièges ou la date de fin. Chaque action est journalisée.</p>
+        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <p className="mt-2 text-muted-foreground">{t.lead}</p>
       </div>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -160,32 +170,32 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
       />
 
       <Card>
-        <CardTitle>Nouvelle licence</CardTitle>
+        <CardTitle>{t.newLicence}</CardTitle>
         <form onSubmit={create} className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium">Nom<input value={form.name} onChange={set('name')} className={field} required minLength={2} /></label>
+          <label className="text-sm font-medium">{t.name}<input value={form.name} onChange={set('name')} className={field} required minLength={2} /></label>
           <label className="text-sm font-medium">
-            Identifiant (minuscules, chiffres, tirets)
+            {t.slug}
             <input value={form.slug} onChange={set('slug')} className={field} required pattern="[a-z0-9](?:[a-z0-9\-]{0,58}[a-z0-9])?" />
           </label>
           <label className="text-sm font-medium">
-            Type
+            {t.kind}
             <select value={form.kind} onChange={set('kind')} className={field}>
-              {ORGANIZATION_KINDS.map((k) => <option key={k} value={k}>{organizationKindLabel[k]}</option>)}
+              {ORGANIZATION_KINDS.map((k) => <option key={k} value={k}>{all.org.kinds[k]}</option>)}
             </select>
           </label>
-          <label className="text-sm font-medium">Sièges<input type="number" min={1} value={form.seats} onChange={set('seats')} className={field} required /></label>
-          <label className="text-sm font-medium">Fin de licence<input type="date" value={form.ends} onChange={set('ends')} className={field} required /></label>
+          <label className="text-sm font-medium">{t.seats}<input type="number" min={1} value={form.seats} onChange={set('seats')} className={field} required /></label>
+          <label className="text-sm font-medium">{t.licenceEnd}<input type="date" value={form.ends} onChange={set('ends')} className={field} required /></label>
           <label className="text-sm font-medium">
-            E-mail du propriétaire (gestionnaire principal)
+            {t.ownerEmail}
             <input type="email" value={form.ownerEmail} onChange={set('ownerEmail')} className={field} required autoComplete="off" />
           </label>
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={pending}>Ouvrir la licence</Button>
+            <Button type="submit" disabled={pending}>{t.open}</Button>
           </div>
         </form>
         {created && (
           <div role="status" className="mt-4 space-y-1 rounded-md border p-3 text-sm">
-            <p className="font-medium">Licence ouverte. Invitation du propriétaire ({created.email}) {created.emailed ? 'envoyée par e-mail' : 'à transmettre'}.</p>
+            <p className="font-medium">{t.opened(created.email, Boolean(created.emailed))}</p>
             {!created.emailed && created.link && <p className="break-all font-mono text-xs">{created.link}</p>}
           </div>
         )}
@@ -197,9 +207,9 @@ export function AdminOrganisations({ organizations, seatPlans, paymentEnabled }:
             <Card>
               <CardTitle>{o.name}</CardTitle>
               <CardDescription>
-                {organizationKindLabel[o.kind]} · {o.slug} · {o.seatsUsed} / {o.seats} sièges · {licenceStateLabel[o.licence.state]}
-                {o.licence.endsAt && ` (fin le ${new Date(o.licence.endsAt).toLocaleDateString('fr-FR', { dateStyle: 'long' })})`}
-                {' · '}propriétaire : {o.owners.join(', ') || 'invitation en attente'}
+                {all.org.kinds[o.kind]} · {o.slug} · {t.seatsUsed(o.seatsUsed, o.seats)} · {all.org.licenceStates[o.licence.state]}
+                {o.licence.endsAt && t.endsOn(new Date(o.licence.endsAt).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'long' }))}
+                {' · '}{t.owner(o.owners.join(', '))}
               </CardDescription>
               <EditRow org={o} pending={pending} onSave={(patch) => run(() => apiRequest('PATCH', `/admin/organizations/${o.id}`, token, patch))} />
               <SsoRow org={o} pending={pending} onSave={(patch) => run(() => apiRequest('PATCH', `/admin/organizations/${o.id}`, token, patch))} />

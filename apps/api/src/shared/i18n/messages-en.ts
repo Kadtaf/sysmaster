@@ -7,6 +7,8 @@
  * de traduction : en ajoutant un message, ajoutez sa ligne ici.
  */
 
+import { EDITORIAL_EXACT_EN, EDITORIAL_PATTERNS_EN } from './messages-en-editorial';
+
 /** Messages fixes, à l'identique. */
 export const EXACT_EN: Readonly<Record<string, string>> = {
   // Génériques, accès et validation
@@ -263,6 +265,7 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'Une demande de suppression est déjà en cours.': 'A deletion request is already in progress.',
   'Aucune demande de suppression annulable.': 'No deletion request that can be cancelled.',
   'Ce compte est déjà supprimé.': 'This account has already been deleted.',
+  ...EDITORIAL_EXACT_EN,
 };
 
 type Pattern = readonly [RegExp, (...groups: string[]) => string];
@@ -338,4 +341,5 @@ export const PATTERNS_EN: readonly Pattern[] = [
     (n) => `You already have ${n} pending requests: wait for a reply before sending more.`,
   ],
   [/^Pour confirmer, saisissez « (.+) »\.$/, (s) => `To confirm, type “${s}”.`],
+  ...EDITORIAL_PATTERNS_EN,
 ];

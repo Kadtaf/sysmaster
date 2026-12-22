@@ -7,24 +7,29 @@ import { ApiUnavailable } from '@/components/api-unavailable';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { authOptions } from '@/lib/auth';
-import { contentKindMeta, EDITORIAL_ROLES, revisionStatusMeta } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
+import { EDITORIAL_ROLES, revisionStatusClass } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { NewRevision } from './new-revision';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Rédaction' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.editorial.title };
+}
 
 export default async function EditorialPage() {
   const session = await getServerSession(authOptions);
   if (!session?.accessToken) redirect('/connexion?callbackUrl=/editorial');
+  const { t: all, locale } = await getI18n();
+  const t = all.editorial;
   const roles = session.user?.roles ?? [];
   if (!roles.some((r) => EDITORIAL_ROLES.includes(r))) {
     return (
       <Card>
-        <CardTitle>Espace de rédaction</CardTitle>
-        <CardDescription>
-          Réservé aux auteurs, relecteurs et administrateurs. Pour contribuer aux fiches, demandez le rôle « author » à un administrateur.
-        </CardDescription>
+        <CardTitle>{t.restrictedTitle}</CardTitle>
+        <CardDescription>{t.restricted}</CardDescription>
       </Card>
     );
   }
@@ -45,16 +50,16 @@ export default async function EditorialPage() {
   const Row = ({ r }: { r: RevisionSummaryDto }) => (
     <li>
       <Link href={`/editorial/${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 hover:bg-muted">
-        <span className={cn('rounded px-2 py-0.5 text-xs font-medium', revisionStatusMeta[r.status]?.className)}>
-          {revisionStatusMeta[r.status]?.label ?? r.status}
+        <span className={cn('rounded px-2 py-0.5 text-xs font-medium', revisionStatusClass[r.status])}>
+          {t.status[r.status] ?? r.status}
         </span>
-        <span className="font-medium">{r.title || 'Sans titre'}</span>
+        <span className="font-medium">{r.title || t.untitled}</span>
         <code className="font-mono text-xs text-muted-foreground">{r.key || '—'}</code>
         <span className="text-xs text-muted-foreground">
-          {contentKindMeta[r.kind]?.label ?? r.kind} · {r.isNew ? 'création' : 'modification'}
+          {t.kinds[r.kind]?.label ?? r.kind} · {r.isNew ? t.creation : t.modification}
         </span>
         <span className="ml-auto text-xs text-muted-foreground">
-          {r.author} · {new Date(r.updatedAt).toLocaleDateString('fr-FR')}
+          {r.author} · {new Date(r.updatedAt).toLocaleDateString(INTL_LOCALE[locale])}
         </span>
       </Link>
     </li>
@@ -63,21 +68,14 @@ export default async function EditorialPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Rédaction</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
-          Fiches commandes, cours, parcours et causes de diagnostic suivent les mêmes étapes : brouillon, relecture par une autre
-          personne, publication. La version en ligne ne change qu&apos;à l&apos;approbation, et chaque type a ses règles de
-          publication (par exemple : une fiche explique pourquoi, quand, les risques et les alternatives ; une modification de
-          règle de diagnostic est rejouée sur des cas de référence).
-        </p>
+        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <p className="mt-2 max-w-2xl text-muted-foreground">{t.lead}</p>
         <p className="mt-2 text-sm">
-          <Link href="/editorial/competences" className="link">Graphe de compétences</Link> : ce qu’il vaut mieux connaître
-          avant chaque compétence, d’où les prérequis affichés sur les cours.
+          <Link href="/editorial/competences" className="link">{t.skillGraphLink}</Link>{t.skillGraphText}
         </p>
         {isReviewer && (
           <p className="mt-1 text-sm">
-            <Link href="/editorial/calibration" className="link">Calibration du diagnostic</Link> : ce que disent les retours des
-            utilisateurs sur chaque cause, et les ajustements qu’ils suggèrent.
+            <Link href="/editorial/calibration" className="link">{t.calibrationLink}</Link>{t.calibrationText}
           </p>
         )}
       </div>
@@ -86,21 +84,21 @@ export default async function EditorialPage() {
 
       {isReviewer && (
         <Card>
-          <CardTitle>À relire ({toReview.length})</CardTitle>
+          <CardTitle>{t.toReview(toReview.length)}</CardTitle>
           {toReview.length ? (
             <ul className="mt-3 space-y-1">{toReview.map((r) => <Row key={r.id} r={r} />)}</ul>
           ) : (
-            <CardDescription>Aucune révision en attente de relecture.</CardDescription>
+            <CardDescription>{t.noneToReview}</CardDescription>
           )}
         </Card>
       )}
 
       <Card>
-        <CardTitle>{isReviewer ? 'Toutes les révisions' : 'Mes révisions'}</CardTitle>
+        <CardTitle>{isReviewer ? t.allRevisions : t.myRevisions}</CardTitle>
         {others.length ? (
           <ul className="mt-3 space-y-1">{others.map((r) => <Row key={r.id} r={r} />)}</ul>
         ) : (
-          <CardDescription>Aucune révision pour l&apos;instant.</CardDescription>
+          <CardDescription>{t.noRevisions}</CardDescription>
         )}
       </Card>
     </div>

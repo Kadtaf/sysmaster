@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext } from '@playwright/test';
 import { apiGet, auditPage, DEMO_ORGANIZATION, expectNoViolations, signedInAs } from './helpers';
 
 type Slug = { slug: string };
@@ -197,4 +197,34 @@ test.describe('administrateur', () => {
   test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
   test('/admin/affiliation', async ({ page }) => auditPage(page, '/admin/affiliation'));
   test('/admin/marketplace', async ({ page }) => auditPage(page, '/admin/marketplace'));
+});
+
+test.describe('équipe, interface en anglais', () => {
+  const english = async (context: BrowserContext, baseURL: string | undefined) =>
+    context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
+
+  test.describe('rédaction', () => {
+    signedInAs('mentor');
+    test.beforeEach(async ({ context, baseURL }) => english(context, baseURL));
+    for (const [url, title] of [['/editorial', 'Editorial'], ['/editorial/competences', 'Skill graph'], ['/editorial/calibration', 'Diagnostic calibration']]) {
+      test(url, async ({ page }) => {
+        await auditPage(page, url);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      });
+    }
+  });
+
+  test.describe('administration', () => {
+    signedInAs('admin');
+    test.beforeEach(async ({ context, baseURL }) => english(context, baseURL));
+    for (const [url, title] of [
+      ['/admin/organisations', 'Organisation licences'], ['/admin/codes-promo', 'Promo codes'], ['/admin/offres', 'Plan limits'],
+      ['/admin/affiliation', 'Affiliation'], ['/admin/marketplace', 'Marketplace'],
+    ]) {
+      test(url, async ({ page }) => {
+        await auditPage(page, url);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      });
+    }
+  });
 });

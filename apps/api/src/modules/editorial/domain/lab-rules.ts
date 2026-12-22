@@ -56,7 +56,8 @@ export function labIssues(c: LabContent): ContentIssue[] {
     });
     const failing = evaluate(state, c.validators).filter((v) => !v.passed);
     if (failing.length) {
-      push('walkthrough', `La démarche de référence ne répare pas la machine : ${failing.map((f) => `« ${f.description} »`).join(', ')} échoue encore.`);
+      const list = failing.map((f) => `« ${f.description} »`).join(', ');
+      push('walkthrough', `La démarche de référence ne répare pas la machine : ${list} échoue encore.`);
     }
   }
   return issues;
@@ -106,10 +107,8 @@ export function rehearsalIssues(r: RehearsalReport): ContentIssue[] {
   if (failing.length) {
     const failed = r.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.exitCode !== 0 && s.exitCode !== 127);
     const detail = failed.length ? ` Étapes en erreur : ${failed.map(({ s, i }) => `${i + 1} (code ${s.exitCode} : ${excerpt(s.output)})`).join(' ; ')}.` : '';
-    issues.push({
-      field: 'walkthrough',
-      message: `Sur une vraie machine, la démarche de référence ne répare pas tout : ${failing.map((f) => `« ${f.description} »`).join(', ')} échoue encore.${detail}`,
-    });
+    const list = failing.map((f) => `« ${f.description} »`).join(', ');
+    issues.push({ field: 'walkthrough', message: `Sur une vraie machine, la démarche de référence ne répare pas tout : ${list} échoue encore.${detail}` });
   }
   return issues;
 }

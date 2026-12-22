@@ -7,11 +7,10 @@ const SRC = resolve(__dirname, '../..');
 const CONTRACTS = resolve(__dirname, '../../../../../packages/contracts/src');
 
 /**
- * Hors périmètre pour l'instant : l'atelier éditorial (réservé à l'équipe, écrans encore en français),
- * la calibration du diagnostic (relecteurs) et la sortie des terminaux simulés des labs, qui imite
- * de vrais outils.
+ * Hors périmètre : la sortie des terminaux simulés des labs, qui imite de vrais outils, et les textes
+ * envoyés au modèle (consignes de l'IA), qui ne partent jamais dans une réponse.
  */
-const EXCLUDED = ['modules/editorial/', 'modules/diagnostic/domain/calibration.ts', 'modules/labs/domain/', 'ai-deduction'];
+const EXCLUDED = ['modules/labs/domain/', 'ai-deduction'];
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -22,11 +21,15 @@ function files(dir: string): string[] {
 }
 
 const STR = String.raw`(['\`])((?:\\.|(?!\1).)*)\1`;
-const SOURCES: { re: RegExp; frenchOnly: boolean; domainOnly?: boolean }[] = [
+const SOURCES: { re: RegExp; frenchOnly: boolean; domainOnly?: boolean; prefix?: string }[] = [
   { re: new RegExp(String.raw`new \w+Exception\(\s*` + STR, 'gs'), frenchOnly: false },
   { re: new RegExp(String.raw`\b(?:message|error|blocker|reason):\s*` + STR, 'g'), frenchOnly: true },
   { re: new RegExp(String.raw`reasons\.push\(\s*` + STR, 'g'), frenchOnly: true },
   { re: new RegExp(String.raw`return\s+` + STR + ';', 'g'), frenchOnly: true, domainOnly: true },
+  // Règles de publication de l'atelier éditorial : need('champ', valeur, '…'), push('champ', '…'), add('…') d'une question de quiz.
+  { re: new RegExp(String.raw`\bneed\('\w+',\s*[^,]+,\s*` + STR, 'g'), frenchOnly: true, domainOnly: true },
+  { re: new RegExp(String.raw`\bpush\('\w+',\s*` + STR, 'g'), frenchOnly: true, domainOnly: true },
+  { re: new RegExp(String.raw`\badd\(\s*` + STR, 'g'), frenchOnly: true, domainOnly: true, prefix: 'Question 7 : ' },
 ];
 const FRENCH = /[éèàùâêîôûçœ’«]|\b(le|la|les|un|une|des|du|est|pas|vous|votre)\b/i;
 
@@ -42,7 +45,7 @@ function apiMessages(): { message: string; file: string }[] {
       for (const m of text.matchAll(s.re)) {
         const raw = m[2];
         if (raw.length < 4 || (s.frenchOnly && !FRENCH.test(raw))) continue;
-        out.push({ message: raw.replace(/\\'/g, "'").replace(/\$\{[^}]*\}/g, '7'), file: rel });
+        out.push({ message: (s.prefix ?? '') + raw.replace(/\\'/g, "'").replace(/\$\{[^}]*\}/g, '7'), file: rel });
       }
     }
   }
@@ -109,6 +112,21 @@ describe('translateMessage', () => {
     expect(
       translateMessage('Vous avez fait 30 demandes à l’IA en 24 heures, le maximum de votre offre. Réessayez plus tard ou passez à une offre supérieure.', 'en'),
     ).toBe('You have made 30 AI requests in 24 hours, the maximum for your plan. Try again later or upgrade your plan.');
+  });
+
+  it('traduit les règles de publication de l’atelier éditorial et la calibration', () => {
+    expect(translateMessage('Question 2 : aucune bonne réponse cochée.', 'en')).toBe('Question 2: no right answer ticked.');
+    expect(translateMessage('Le niveau de la fiche (faible) est inférieur à son risque le plus grave (élevé).', 'en')).toBe(
+      'The sheet’s level (low) is lower than its most serious risk (high).',
+    );
+    expect(translateMessage('« leçon 3 du module 2 » n’a pas de contenu.', 'en')).toBe('“lesson 3 of module 2” has no content.');
+    expect(translateMessage('Aucun(e) cause de diagnostic publié(e) « psu ».', 'en')).toBe('No published diagnostic cause “psu”.');
+    expect(translateMessage('Résout 42 % des problèmes confirmés, pour 20 % attendus d’après son a priori.', 'en')).toBe(
+      'Solves 42% of confirmed problems, against 20% expected from its prior.',
+    );
+    expect(
+      translateMessage('Sur une vraie machine, la démarche de référence ne répare pas tout : « nginx démarré » échoue encore. Étapes en erreur : 2 (code 1 : boom).', 'en'),
+    ).toBe('On a real machine, the reference walkthrough does not repair everything: “nginx démarré” still fails. Failing steps: 2 (code 1: boom).');
   });
 });
 

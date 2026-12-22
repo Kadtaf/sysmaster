@@ -43,53 +43,26 @@ export const rarityLabel: Record<string, string> = {
   common: 'Courant', rare: 'Rare', epic: 'Épique', legendary: 'Légendaire',
 };
 
-export const revisionStatusMeta: Record<string, { label: string; className: string }> = {
-  draft: { label: 'Brouillon', className: 'bg-muted text-foreground' },
-  in_review: { label: 'En relecture', className: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' },
-  changes_requested: { label: 'Changements demandés', className: 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-100' },
-  published: { label: 'Publiée', className: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100' },
-  withdrawn: { label: 'Retirée', className: 'bg-muted text-muted-foreground' },
-};
-
-export const revisionActionLabel: Record<string, string> = {
-  created: 'a créé la révision',
-  submitted: 'a soumis à la relecture',
-  changes_requested: 'a demandé des changements',
-  approved: 'a approuvé et publié',
-  withdrawn: 'a retiré la révision',
+/** Couleur du badge de statut d'une révision ; le libellé est dans t.editorial.status. */
+export const revisionStatusClass: Record<string, string> = {
+  draft: 'bg-muted text-foreground',
+  in_review: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100',
+  changes_requested: 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-100',
+  published: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100',
+  withdrawn: 'bg-muted text-muted-foreground',
 };
 
 export const EDITORIAL_ROLES = ['author', 'reviewer', 'admin', 'super_admin'];
 
-export const contentKindMeta: Record<string, { label: string; newLabel: string; placeholder: string; href: (key: string) => string; rule: string }> = {
-  command: {
-    label: 'Fiche commande', newLabel: 'Nouvelle fiche', placeholder: 'linux-systemctl', href: (k) => `/commandes/${k}`,
-    rule: 'Une fiche n’est publiable que si le lecteur peut comprendre avant d’exécuter',
-  },
-  course: {
-    label: 'Cours', newLabel: 'Nouveau cours', placeholder: 'linux-systemd', href: (k) => `/cours/${k}`,
-    rule: 'Un cours n’est publiable que si chaque leçon a des objectifs et un contenu, sans effacer la progression des apprenants',
-  },
-  path: {
-    label: 'Parcours', newLabel: 'Nouveau parcours', placeholder: 'administrateur-linux', href: (k) => `/parcours/${k}`,
-    rule: 'Un parcours n’est publiable que s’il présente son objectif et enchaîne des cours publiés',
-  },
-  diagnostic_cause: {
-    label: 'Cause de diagnostic', newLabel: 'Nouvelle cause', placeholder: 'psu_failure', href: () => '/diagnostic',
-    rule: 'Une cause n’est publiable que si chaque probabilité est justifiée et que le plan d’action commence sans danger',
-  },
-  quiz: {
-    label: 'Quiz', newLabel: 'Nouveau quiz', placeholder: 'quiz-linux-df', href: (k) => `/quiz/${k}`,
-    rule: 'Un quiz n’est publiable que si chaque question a une bonne réponse parmi ses choix et explique pourquoi',
-  },
-  lab: {
-    label: 'Lab simulé', newLabel: 'Nouveau lab', placeholder: 'linux-disque-plein-nginx', href: (k) => `/labs/${k}`,
-    rule: 'Un lab n’est publiable que s’il part d’une vraie panne et que sa démarche de référence répare la machine',
-  },
-  agent_profile: {
-    label: 'Profil d’agent IA', newLabel: 'Nouveau profil', placeholder: 'network_expert', href: () => '/assistant',
-    rule: 'Réservé aux administrateurs, relu par un second administrateur ; les règles de sécurité de l’assistant restent dans le code',
-  },
+/** Exemple d'identifiant et adresse publique de chaque type de contenu ; les libellés sont dans t.editorial.kinds. */
+export const contentKindMeta: Record<string, { placeholder: string; href: (key: string) => string }> = {
+  command: { placeholder: 'linux-systemctl', href: (k) => `/commandes/${k}` },
+  course: { placeholder: 'linux-systemd', href: (k) => `/cours/${k}` },
+  path: { placeholder: 'administrateur-linux', href: (k) => `/parcours/${k}` },
+  diagnostic_cause: { placeholder: 'psu_failure', href: () => '/diagnostic' },
+  quiz: { placeholder: 'quiz-linux-df', href: (k) => `/quiz/${k}` },
+  lab: { placeholder: 'linux-disque-plein-nginx', href: (k) => `/labs/${k}` },
+  agent_profile: { placeholder: 'network_expert', href: () => '/assistant' },
 };
 
 export const MODERATOR_ROLES = ['moderator', 'admin', 'super_admin'];
