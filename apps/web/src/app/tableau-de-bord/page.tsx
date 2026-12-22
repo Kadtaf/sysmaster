@@ -9,20 +9,24 @@ import { ProgressBar } from '@/components/progress-bar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
-import { rarityLabel, xpReasonLabel } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Tableau de bord' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.dashboard.title };
+}
 
-function SkillList({ skills, empty }: { skills: SkillProgressDto[]; empty: string }) {
+function SkillList({ skills, empty, label }: { skills: SkillProgressDto[]; empty: string; label: (name: string, done: number, total: number) => string }) {
   if (skills.length === 0) return <CardDescription>{empty}</CardDescription>;
   return (
     <ul className="mt-3 space-y-3">
       {skills.map((s) => (
         <li key={s.code}>
-          <ProgressBar value={s.pct} label={`${s.name} (${s.completedLessons}/${s.totalLessons} leçons)`} />
+          <ProgressBar value={s.pct} label={label(s.name, s.completedLessons, s.totalLessons)} />
         </li>
       ))}
     </ul>
@@ -32,6 +36,9 @@ function SkillList({ skills, empty }: { skills: SkillProgressDto[]; empty: strin
 export default async function DashboardPage() {
   const token = await serverAccessToken();
   if (!token) redirect('/connexion?callbackUrl=/tableau-de-bord');
+  const { locale, t: all } = await getI18n();
+  const t = all.dashboard;
+  const intl = INTL_LOCALE[locale];
 
   let data: DashboardDto | null;
   try {
@@ -51,36 +58,35 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Tableau de bord</h1>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2">
           <div className="flex items-baseline justify-between gap-4">
-            <CardTitle>Niveau {g.level} : {g.levelTitle}</CardTitle>
+            <CardTitle>{t.level(g.level, g.levelTitle)}</CardTitle>
             <span className="font-mono text-sm">{g.totalXp} XP</span>
           </div>
           <div className="mt-4">
             <ProgressBar
               value={levelPct}
-              label={g.nextLevel ? `Vers « ${g.nextLevel.title} » (${g.nextLevel.minXp} XP)` : 'Niveau maximal atteint'}
+              label={g.nextLevel ? t.towards(g.nextLevel.title, g.nextLevel.minXp) : t.maxLevel}
             />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            {g.lessonsCompleted} leçon(s) validée(s) · {g.diagnosticsCompleted} diagnostic(s) mené(s) à terme ·{' '}
-            {g.pathsCompleted} parcours terminé(s)
+            {t.counts(g.lessonsCompleted, g.diagnosticsCompleted, g.pathsCompleted)}
           </p>
         </Card>
         <Card>
-          <CardTitle className="flex items-center gap-2"><Flame className="size-5 text-orange-500" aria-hidden /> Série</CardTitle>
-          <p className="mt-2 text-3xl font-bold">{g.streakDays} jour{g.streakDays > 1 ? 's' : ''}</p>
+          <CardTitle className="flex items-center gap-2"><Flame className="size-5 text-orange-500" aria-hidden /> {t.streak}</CardTitle>
+          <p className="mt-2 text-3xl font-bold">{t.days(g.streakDays)}</p>
           <CardDescription>
-            Record : {g.longestStreak} jour{g.longestStreak > 1 ? 's' : ''}. Une leçon ou un diagnostic par jour suffit à la prolonger.
+            {t.record(t.days(g.longestStreak))}
           </CardDescription>
         </Card>
       </div>
 
       <Card>
-        <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" aria-hidden /> Que faire ensuite ?</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" aria-hidden /> {t.next}</CardTitle>
         <ul className="mt-3 space-y-2">
           {data.recommendations.map((r) => (
             <li key={r.href}>
@@ -90,19 +96,19 @@ export default async function DashboardPage() {
             </li>
           ))}
           {data.recommendations.length === 0 && (
-            <CardDescription>Tous vos parcours sont terminés. Bravo ! <Link href="/parcours" className="link">En choisir un autre</Link></CardDescription>
+            <CardDescription>{t.allDone} <Link href="/parcours" className="link">{t.pickAnother}</Link></CardDescription>
           )}
         </ul>
       </Card>
 
       {data.enrollments.length > 0 && (
         <Card>
-          <CardTitle>Mes parcours</CardTitle>
+          <CardTitle>{t.myPaths}</CardTitle>
           <ul className="mt-4 space-y-4">
             {data.enrollments.map((e) => (
               <li key={e.pathSlug}>
                 <Link href={`/parcours/${e.pathSlug}`} className="font-medium hover:underline">{e.pathTitle}</Link>
-                <div className="mt-1"><ProgressBar value={e.progressPct} label={e.completedAt ? 'Terminé' : 'Progression'} /></div>
+                <div className="mt-1"><ProgressBar value={e.progressPct} label={e.completedAt ? t.done : t.progress} /></div>
               </li>
             ))}
           </ul>
@@ -111,27 +117,27 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <CardTitle>Points forts</CardTitle>
-          <CardDescription>Compétences dont vous avez validé au moins 60 % des leçons.</CardDescription>
-          <SkillList skills={data.strengths} empty="Pas encore : validez quelques leçons pour les voir apparaître." />
+          <CardTitle>{t.strengths}</CardTitle>
+          <CardDescription>{t.strengthsText}</CardDescription>
+          <SkillList skills={data.strengths} empty={t.strengthsEmpty} label={t.skillLessons} />
         </Card>
         <Card>
-          <CardTitle>À renforcer</CardTitle>
-          <CardDescription>Compétences commencées ou liées à vos parcours, encore à moins de 50 %.</CardDescription>
-          <SkillList skills={data.weaknesses} empty="Rien à signaler pour l’instant." />
+          <CardTitle>{t.weaknesses}</CardTitle>
+          <CardDescription>{t.weaknessesText}</CardDescription>
+          <SkillList skills={data.weaknesses} empty={t.weaknessesEmpty} label={t.skillLessons} />
         </Card>
       </div>
 
       {started.length > 0 && (
         <Card>
-          <CardTitle>Carte des compétences</CardTitle>
-          <SkillList skills={data.skills} empty="" />
+          <CardTitle>{t.skillsMap}</CardTitle>
+          <SkillList skills={data.skills} empty="" label={t.skillLessons} />
         </Card>
       )}
 
       <Card>
         <div className="flex items-baseline justify-between">
-          <CardTitle>Badges</CardTitle>
+          <CardTitle>{t.badges}</CardTitle>
           <span className="text-sm text-muted-foreground">{earned.length} / {g.badges.length}</span>
         </div>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -140,13 +146,13 @@ export default async function DashboardPage() {
               <BadgeIcon name={b.icon} className={cn('size-8 shrink-0', b.earnedAt ? 'text-primary' : 'text-muted-foreground')} />
               <div>
                 <p className="font-medium">
-                  {b.name} <Badge className="ml-1 align-middle">{rarityLabel[b.rarity] ?? b.rarity}</Badge>
+                  {b.name} <Badge className="ml-1 align-middle">{(all.labels.rarity as Record<string, string>)[b.rarity] ?? b.rarity}</Badge>
                 </p>
                 <p className="text-xs text-muted-foreground">{b.description}</p>
                 <p className="mt-1 text-xs">
                   {b.earnedAt
-                    ? `Obtenu le ${new Date(b.earnedAt).toLocaleDateString('fr-FR', { dateStyle: 'long' })}`
-                    : 'Pas encore obtenu'}
+                    ? t.earnedOn(new Date(b.earnedAt).toLocaleDateString(intl, { dateStyle: 'long' }))
+                    : t.notEarned}
                 </p>
               </div>
             </li>
@@ -156,16 +162,16 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <CardTitle>XP récente</CardTitle>
+          <CardTitle>{t.recentXp}</CardTitle>
           {g.recentXp.length === 0 ? (
-            <CardDescription>Aucune XP pour l&apos;instant.</CardDescription>
+            <CardDescription>{t.noXp}</CardDescription>
           ) : (
             <ul className="mt-3 space-y-1 text-sm">
               {g.recentXp.map((x, i) => (
                 <li key={i} className="flex justify-between gap-3">
-                  <span>{xpReasonLabel[x.reason] ?? x.reason}</span>
+                  <span>{(all.labels.xpReason as Record<string, string>)[x.reason] ?? x.reason}</span>
                   <span className="font-mono text-muted-foreground">
-                    +{x.amount} · {new Date(x.at).toLocaleDateString('fr-FR')}
+                    +{x.amount} · {new Date(x.at).toLocaleDateString(intl)}
                   </span>
                 </li>
               ))}
@@ -173,14 +179,11 @@ export default async function DashboardPage() {
           )}
         </Card>
         <Card>
-          <CardTitle className="flex items-center gap-2"><Trophy className="size-5 text-primary" aria-hidden /> Comment gagner de l&apos;XP</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Trophy className="size-5 text-primary" aria-hidden /> {t.howXp}</CardTitle>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            <li>Leçon validée : 10 XP + 1 par minute estimée (50 au plus).</li>
-            <li>Diagnostic mené à terme : 15 XP.</li>
-            <li>Parcours terminé : 200 XP.</li>
-            <li>La vitesse ne rapporte rien : comprendre avant d&apos;exécuter.</li>
+            {t.xpRules.map((r) => <li key={r}>{r}</li>)}
           </ul>
-          <Link href="/classement" className="mt-3 inline-block text-sm link">Voir le classement</Link>
+          <Link href="/classement" className="mt-3 inline-block text-sm link">{t.seeLeaderboard}</Link>
         </Card>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { Check, Copy, Eye, ShieldAlert } from 'lucide-react';
 import type { RiskItem, RiskLevel } from '@sysmaster/contracts';
 import { RiskBadge } from '@/components/risk-badge';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 
 /**
  * Bloc « commande » appliquant la règle P-2 :
@@ -19,6 +20,7 @@ export function CommandReveal(props: {
   copyAllowed: boolean;
 }) {
   const [risksRead, setRisksRead] = useState(!props.masked);
+  const t = useI18n().t.commands;
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -36,7 +38,7 @@ export function CommandReveal(props: {
           onToggle={(e) => e.currentTarget.open && setRisksRead(true)}
         >
           <summary className="flex cursor-pointer items-center gap-2 font-medium">
-            <ShieldAlert className="size-4" aria-hidden /> Risques à connaître <RiskBadge level={props.riskLevel} />
+            <ShieldAlert className="size-4" aria-hidden /> {t.risks} <RiskBadge level={props.riskLevel} />
           </summary>
           <ul className="mt-3 list-disc space-y-1 pl-6 text-sm">
             {props.risks.map((r, i) => (
@@ -52,7 +54,7 @@ export function CommandReveal(props: {
         ) : (
           <div className="flex flex-wrap items-center gap-3 text-slate-300">
             <Eye className="size-4" aria-hidden />
-            Lisez les risques ci-dessus pour afficher la commande.
+            {t.readRisks}
           </div>
         )}
         {risksRead && props.copyAllowed && (
@@ -61,7 +63,7 @@ export function CommandReveal(props: {
             size="sm"
             onClick={copy}
             className="absolute right-2 top-2 text-slate-300 hover:bg-slate-800"
-            aria-label="Copier la syntaxe"
+            aria-label={t.copy}
           >
             {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           </Button>
@@ -69,7 +71,7 @@ export function CommandReveal(props: {
       </div>
       {risksRead && !props.copyAllowed && (
         <p className="text-xs text-muted-foreground">
-          Copie désactivée : pour une commande critique, tapez-la vous-même en vérifiant chaque argument.
+          {t.noCopy}
         </p>
       )}
     </div>

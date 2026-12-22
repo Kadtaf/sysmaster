@@ -8,6 +8,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 import type { CompleteLessonResult, LessonStatus } from '@sysmaster/contracts';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useI18n } from '@/i18n/client';
 import { ApiError, apiPost } from '@/lib/client-api';
 
 type Ref = { slug: string; title: string } | null;
@@ -22,20 +23,22 @@ export function CompleteLesson(props: {
 }) {
   const { data: session } = useSession();
   const router = useRouter();
+  const { locale, t: all } = useI18n();
+  const t = all.lesson;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<{ message: string; blockedBy?: Ref } | null>(null);
   const nextLink = (ref: Ref) =>
     ref && (
       <Link href={`/cours/${props.courseSlug}/${ref.slug}`} className={buttonVariants({ variant: 'outline' })}>
-        Leçon suivante : {ref.title}
+        {t.next(ref.title)}
       </Link>
     );
 
   if (!props.signedIn) {
     return (
       <Card className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Connectez-vous pour valider cette leçon et suivre votre progression.</p>
-        <Button variant="outline" onClick={() => signIn('keycloak')}>Se connecter</Button>
+        <p className="text-sm text-muted-foreground">{t.signInToComplete}</p>
+        <Button variant="outline" onClick={() => signIn('keycloak', undefined, { ui_locales: locale })}>{t.signIn}</Button>
       </Card>
     );
   }
@@ -44,7 +47,7 @@ export function CompleteLesson(props: {
     return (
       <Card className="flex flex-wrap items-center justify-between gap-4 border-emerald-300 dark:border-emerald-800">
         <p className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="size-5" aria-hidden /> Leçon validée
+          <CheckCircle2 className="size-5" aria-hidden /> {t.completed}
         </p>
         {nextLink(props.next)}
       </Card>
@@ -57,10 +60,10 @@ export function CompleteLesson(props: {
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <p className="flex items-center gap-2 text-sm">
           <Lock className="size-4" aria-hidden />
-          Pour valider cette leçon, validez d&apos;abord « {blockedBy.title} » : celle-ci s&apos;appuie dessus.
+          {t.blocked(blockedBy.title)}
         </p>
         <Link href={`/cours/${props.courseSlug}/${blockedBy.slug}`} className={buttonVariants({ variant: 'outline' })}>
-          Aller à « {blockedBy.title} »
+          {t.goTo(blockedBy.title)}
         </Link>
       </Card>
     );
@@ -69,7 +72,7 @@ export function CompleteLesson(props: {
   return (
     <Card className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Avant de valider : pourriez-vous expliquer à quelqu&apos;un <strong>pourquoi</strong> on procède ainsi, et quel est le principal risque ?
+        {t.beforeCompleting} <strong>{t.why}</strong> {t.beforeCompletingEnd}
       </p>
       <Button
         disabled={pending}
@@ -82,13 +85,13 @@ export function CompleteLesson(props: {
               if (e instanceof ApiError && e.status === 409) {
                 setError({ message: e.message, blockedBy: e.body.blockedBy as Ref });
               } else {
-                setError({ message: e instanceof Error ? e.message : 'Validation impossible' });
+                setError({ message: e instanceof Error ? e.message : t.failed });
               }
             }
           })
         }
       >
-        <CheckCircle2 className="size-4" aria-hidden /> J&apos;ai compris, valider la leçon
+        <CheckCircle2 className="size-4" aria-hidden /> {t.complete}
       </Button>
       {error && !error.blockedBy && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error.message}</p>}
     </Card>

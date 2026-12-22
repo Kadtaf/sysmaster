@@ -8,7 +8,7 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
-import { difficultyLabel } from '@/lib/labels';
+import { getI18n } from '@/i18n/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +30,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default async function CommandPage({ params }: Props) {
   const { slug } = await params;
+  const { t: all } = await getI18n();
+  const t = all.commands;
   let cmd: CommandDetail | null;
   try {
     cmd = await apiGet<CommandDetail>(`/kb/commands/${encodeURIComponent(slug)}`);
@@ -44,25 +46,25 @@ export default async function CommandPage({ params }: Props) {
   return (
     <article className="space-y-8">
       <header>
-        <Link href="/commandes" className="text-sm text-muted-foreground hover:text-foreground">← Base de connaissances</Link>
+        <Link href="/commandes" className="text-sm text-muted-foreground hover:text-foreground">{t.back}</Link>
         <h1 className="mt-2 font-mono text-3xl font-bold">{cmd.name}</h1>
         <p className="mt-2 max-w-3xl text-lg text-muted-foreground">{cmd.summary}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{cmd.platform}{cmd.shell ? ` · ${cmd.shell}` : ''}</Badge>
-          <Badge>{difficultyLabel[cmd.difficulty]}</Badge>
+          <Badge>{all.labels.difficulty[cmd.difficulty]}</Badge>
           <RiskBadge level={cmd.riskLevel} />
-          {cmd.requiresAdmin && <Badge>Droits administrateur</Badge>}
+          {cmd.requiresAdmin && <Badge>{t.admin}</Badge>}
         </div>
       </header>
 
       {/* Ordre voulu : comprendre (pourquoi, quand, contexte) AVANT de voir la commande. */}
       <div className="grid gap-6 md:grid-cols-3">
-        <Card><Section title="Pourquoi">{cmd.why}</Section></Card>
-        <Card><Section title="Quand">{cmd.whenToUse}</Section></Card>
-        <Card><Section title="Dans quel contexte">{cmd.context ?? '—'}</Section></Card>
+        <Card><Section title={t.why}>{cmd.why}</Section></Card>
+        <Card><Section title={t.when}>{cmd.whenToUse}</Section></Card>
+        <Card><Section title={t.context}>{cmd.context ?? '—'}</Section></Card>
       </div>
 
-      <Section title="Comment : syntaxe">
+      <Section title={t.syntax}>
         <CommandReveal
           syntax={cmd.syntax}
           riskLevel={cmd.riskLevel}
@@ -73,7 +75,7 @@ export default async function CommandPage({ params }: Props) {
       </Section>
 
       {cmd.parameters.length > 0 && (
-        <Section title="Paramètres">
+        <Section title={t.parameters}>
           <ul className="divide-y rounded-lg border">
             {cmd.parameters.map((p) => (
               <li key={p.flag} className="flex flex-wrap items-center gap-3 p-3">
@@ -87,12 +89,12 @@ export default async function CommandPage({ params }: Props) {
       )}
 
       {cmd.examples.length > 0 && (
-        <Section title="Exemples et cas réels">
+        <Section title={t.examples}>
           <div className="space-y-4">
             {cmd.examples.map((ex) => (
               <div key={ex.title} className="rounded-lg border p-4">
                 <p className="font-medium">
-                  {ex.title} {ex.isRealCase && <Badge className="ml-2">Cas réel</Badge>}
+                  {ex.title} {ex.isRealCase && <Badge className="ml-2">{t.realCase}</Badge>}
                 </p>
                 <p className="mt-1 text-muted-foreground">{ex.explanation}</p>
                 <pre className="mt-3 overflow-x-auto rounded-md bg-slate-950 p-3 font-mono text-slate-100">{ex.code}</pre>
@@ -102,17 +104,17 @@ export default async function CommandPage({ params }: Props) {
         </Section>
       )}
 
-      {cmd.internals && <Section title="Fonctionnement interne">{cmd.internals}</Section>}
-      {cmd.history && <Section title="Historique">{cmd.history}</Section>}
+      {cmd.internals && <Section title={t.internals}>{cmd.internals}</Section>}
+      {cmd.history && <Section title={t.history}>{cmd.history}</Section>}
 
       {cmd.commonErrors.length > 0 && (
-        <Section title="Erreurs fréquentes">
+        <Section title={t.commonErrors}>
           <ul className="space-y-3">
             {cmd.commonErrors.map((e) => (
               <li key={e.error} className="rounded-lg border p-3">
                 <code className="block font-mono text-xs">{e.error}</code>
-                <p className="mt-2"><strong>Cause :</strong> {e.cause}</p>
-                <p><strong>Correction :</strong> {e.fix}</p>
+                <p className="mt-2"><strong>{t.cause}</strong> {e.cause}</p>
+                <p><strong>{t.fix}</strong> {e.fix}</p>
               </li>
             ))}
           </ul>
@@ -120,18 +122,18 @@ export default async function CommandPage({ params }: Props) {
       )}
 
       {cmd.bestPractices.length > 0 && (
-        <Section title="Bonnes pratiques">
+        <Section title={t.bestPractices}>
           <ul className="list-disc space-y-1 pl-6">{cmd.bestPractices.map((b) => <li key={b}>{b}</li>)}</ul>
         </Section>
       )}
 
       {quizzes && quizzes.length > 0 && (
-        <Section title="Tester ma compréhension">
+        <Section title={t.test}>
           <ul className="space-y-2">
             {quizzes.map((q) => (
               <li key={q.slug}>
                 <Link href={`/quiz/${q.slug}`} className="font-semibold link">{q.title}</Link>
-                <span className="text-muted-foreground"> · {q.questionCount} question{q.questionCount > 1 ? 's' : ''}</span>
+                <span className="text-muted-foreground"> · {t.questions(q.questionCount)}</span>
               </li>
             ))}
           </ul>
@@ -139,7 +141,7 @@ export default async function CommandPage({ params }: Props) {
       )}
 
       {cmd.alternatives.length > 0 && (
-        <Section title="Alternatives">
+        <Section title={t.alternatives}>
           <ul className="space-y-2">
             {cmd.alternatives.map((a) => (
               <li key={a.slug}>
@@ -152,7 +154,7 @@ export default async function CommandPage({ params }: Props) {
       )}
 
       {cmd.sources.length > 0 && (
-        <Section title="Sources">
+        <Section title={t.sources}>
           <ul className="list-disc pl-6">
             {cmd.sources.map((s) => (
               <li key={s.url}>

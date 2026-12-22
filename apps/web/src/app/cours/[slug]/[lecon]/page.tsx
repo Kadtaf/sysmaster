@@ -10,7 +10,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError, PaymentRequiredError } from '@/lib/api';
 import { formatPrice } from '@/lib/billing';
-import { lessonTypeLabel } from '@/lib/labels';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { CompleteLesson } from './complete-lesson';
 
@@ -24,23 +25,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LessonPage({ params }: Props) {
   const { slug, lecon } = await params;
   const token = await serverAccessToken();
+  const { locale, t } = await getI18n();
   let lesson: LessonDetail | null;
   try {
     lesson = await apiGet<LessonDetail>(`/learning/courses/${encodeURIComponent(slug)}/lessons/${encodeURIComponent(lecon)}`, token);
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     if (e instanceof PaymentRequiredError) {
-      const price = typeof e.body.priceCents === 'number' ? ` pour ${formatPrice(e.body.priceCents)}` : '';
+      const price = typeof e.body.priceCents === 'number' ? formatPrice(e.body.priceCents, 'EUR', INTL_LOCALE[locale]) : '';
       return (
         <div className="mx-auto max-w-xl space-y-4">
-          <h1 className="text-2xl font-bold">Leçon réservée</h1>
+          <h1 className="text-2xl font-bold">{t.lesson.reservedTitle}</h1>
           <Card className="space-y-3">
-            <CardTitle className="flex items-center gap-2"><Lock className="size-5" aria-hidden /> Cours vendu sur la marketplace</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Lock className="size-5" aria-hidden /> {t.lesson.soldTitle}</CardTitle>
             <CardDescription>
-              La première leçon est en accès libre ; les suivantes s’ouvrent une fois le cours acheté{price}. L’achat est définitif et
-              donne accès au cours sans limite de durée.
+              {t.lesson.soldText(price)}
             </CardDescription>
-            <Link href={`/cours/${encodeURIComponent(slug)}#achat`} className={buttonVariants()}>Voir le cours et l’acheter</Link>
+            <Link href={`/cours/${encodeURIComponent(slug)}#achat`} className={buttonVariants()}>{t.lesson.seeCourse}</Link>
           </Card>
         </div>
       );
@@ -57,14 +58,14 @@ export default async function LessonPage({ params }: Props) {
         </Link>
         <h1 className="mt-2 text-3xl font-bold">{lesson.title}</h1>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{lessonTypeLabel[lesson.type] ?? lesson.type}</Badge>
-          {lesson.estMinutes && <Badge>{lesson.estMinutes} min</Badge>}
+          <Badge>{(t.labels.lessonType as Record<string, string>)[lesson.type] ?? lesson.type}</Badge>
+          {lesson.estMinutes && <Badge>{t.labels.minutes(lesson.estMinutes)}</Badge>}
         </div>
       </header>
 
       {lesson.objectives.length > 0 && (
         <Card className="bg-muted/40">
-          <p className="flex items-center gap-2 font-medium"><Target className="size-4 text-primary" aria-hidden /> À la fin de cette leçon, vous saurez :</p>
+          <p className="flex items-center gap-2 font-medium"><Target className="size-4 text-primary" aria-hidden /> {t.lesson.objectives}</p>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">
             {lesson.objectives.map((o) => <li key={o}>{o}</li>)}
           </ul>
@@ -82,7 +83,7 @@ export default async function LessonPage({ params }: Props) {
         signedIn={Boolean(token)}
       />
 
-      <nav className="flex justify-between gap-4 border-t pt-6 text-sm" aria-label="Leçons voisines">
+      <nav className="flex justify-between gap-4 border-t pt-6 text-sm" aria-label={t.lesson.neighbours}>
         {lesson.previous ? (
           <Link href={`/cours/${lesson.courseSlug}/${lesson.previous.slug}`} className="hover:underline">← {lesson.previous.title}</Link>
         ) : <span />}
