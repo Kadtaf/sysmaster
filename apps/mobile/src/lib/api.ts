@@ -25,6 +25,8 @@ export interface ApiClientOptions {
   cache: ContentCache;
   http?: Fetch;
   timeoutMs?: number;
+  /** Langue de l'application, envoyée dans Accept-Language : l'API répond avec ses messages dans cette langue. */
+  acceptLanguage?: () => string;
 }
 
 export class ApiClient {
@@ -83,6 +85,7 @@ export class ApiClient {
         signal: controller.signal,
         headers: {
           Accept: 'application/json',
+          ...(this.options.acceptLanguage ? { 'Accept-Language': this.options.acceptLanguage() } : {}),
           ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },

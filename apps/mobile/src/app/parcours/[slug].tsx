@@ -3,13 +3,14 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Badge, Body, Button, Card, ErrorView, Loading, OfflineBanner, ProgressBar, Row, Screen, Title } from '../../components/ui';
 import { useAuth } from '../../lib/auth/auth-context';
-import { difficultyLabel } from '../../lib/labels';
+import { useI18n } from '../../i18n';
 import { useApi } from '../../lib/use-api';
 
 export default function PathScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { api, status, signIn } = useAuth();
+  const { t } = useI18n();
   const q = useApi<LearningPathDetail>(`/learning/paths/${encodeURIComponent(slug)}`);
   const [busy, setBusy] = useState(false);
   const [enrollment, setEnrollment] = useState<EnrollmentDto | null>(null);
@@ -39,29 +40,29 @@ export default function PathScreen() {
       <Title>{path.title}</Title>
       <Body>{path.summary}</Body>
       <Row>
-        <Badge>{difficultyLabel[path.difficulty]}</Badge>
-        {path.estHours ? <Badge>{path.estHours} h</Badge> : null}
+        <Badge>{t.labels.difficulty[path.difficulty]}</Badge>
+        {path.estHours ? <Badge>{t.common.hours(path.estHours)}</Badge> : null}
         {path.career ? <Badge>{path.career}</Badge> : null}
       </Row>
       <Card>
         {current ? (
-          <ProgressBar value={current.progressPct} label={current.completedAt ? 'Parcours terminé' : 'Votre progression'} />
+          <ProgressBar value={current.progressPct} label={current.completedAt ? t.home.pathDone : t.path.yourProgress} />
         ) : status === 'signedIn' ? (
-          <Button title="Suivre ce parcours" onPress={() => void enroll()} busy={busy} />
+          <Button title={t.path.follow} onPress={() => void enroll()} busy={busy} />
         ) : (
           <>
-            <Body muted>Connectez-vous pour suivre votre progression. Les leçons restent lisibles sans compte.</Body>
-            <Button title="Se connecter" variant="secondary" onPress={() => void signIn()} />
+            <Body muted>{t.path.signInText}</Body>
+            <Button title={t.common.signIn} variant="secondary" onPress={() => void signIn()} />
           </>
         )}
-        {failed && <Body accessibilityRole="alert">L’inscription n’a pas abouti. Réessayez.</Body>}
+        {failed && <Body accessibilityRole="alert">{t.path.enrollFailed}</Body>}
       </Card>
-      <Title level={2}>Cours, dans l’ordre conseillé</Title>
+      <Title level={2}>{t.path.courses}</Title>
       {path.courses.map((c, i) => (
         <Card key={c.slug} onPress={() => router.navigate(`/cours/${c.slug}`)} label={`${i + 1}. ${c.title}`} hint={c.summary}>
           <Body style={{ fontWeight: '700' }}>{i + 1}. {c.title}</Body>
           <Body muted numberOfLines={3}>{c.summary}</Body>
-          {c.isPremium && <Badge>Premium</Badge>}
+          {c.isPremium && <Badge>{t.common.premium}</Badge>}
         </Card>
       ))}
     </Screen>

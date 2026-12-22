@@ -85,9 +85,22 @@ export function maskPersonalData(input: string): MaskedText {
   return { text, counts };
 }
 
-/** « 2 e-mails, 1 mot de passe » : pour dire à l'utilisateur ce qui a été retiré. */
-export function describeMasked(counts: MaskedText['counts']): string {
-  const names: Record<PersonalDataKind, [string, string]> = {
+const NAMES_EN: Record<PersonalDataKind, [string, string]> = {
+  private_key: ['private key', 'private keys'],
+  auth_header: ['token', 'tokens'],
+  jwt: ['token', 'tokens'],
+  api_key: ['API key', 'API keys'],
+  url_password: ['password', 'passwords'],
+  assignment: ['secret', 'secrets'],
+  email: ['email address', 'email addresses'],
+  iban: ['IBAN', 'IBANs'],
+  card: ['card number', 'card numbers'],
+  phone: ['phone number', 'phone numbers'],
+};
+
+/** « 2 e-mails, 1 mot de passe » : pour dire à l'utilisateur ce qui a été retiré (en français par défaut). */
+export function describeMasked(counts: MaskedText['counts'], locale: 'fr' | 'en' = 'fr'): string {
+  const names: Record<PersonalDataKind, [string, string]> = locale === 'en' ? NAMES_EN : {
     private_key: ['clé privée', 'clés privées'],
     auth_header: ['jeton', 'jetons'],
     jwt: ['jeton', 'jetons'],

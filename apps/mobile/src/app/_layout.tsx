@@ -5,7 +5,9 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { appRouteFor } from '../lib/api';
+import { I18nProvider, useI18n } from '../i18n';
 import { AuthProvider } from '../lib/auth/auth-context';
+import { secureStore } from '../lib/auth/secure-store';
 import { config } from '../lib/config';
 import { hrefOf, showNotificationsInForeground } from '../lib/push-native';
 import { useTheme } from '../lib/theme';
@@ -28,6 +30,7 @@ function useOpenTappedNotifications() {
 
 function Navigator() {
   const t = useTheme();
+  const { t: m } = useI18n();
   useOpenTappedNotifications();
   return (
     <Stack
@@ -39,14 +42,14 @@ function Navigator() {
         headerBackButtonDisplayMode: 'minimal',
       }}
     >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Accueil' }} />
-      <Stack.Screen name="parcours/[slug]" options={{ title: 'Parcours' }} />
-      <Stack.Screen name="cours/[slug]/index" options={{ title: 'Cours' }} />
-      <Stack.Screen name="cours/[slug]/[lecon]" options={{ title: 'Leçon' }} />
-      <Stack.Screen name="commandes/[slug]" options={{ title: 'Fiche commande' }} />
-      <Stack.Screen name="assistant" options={{ title: 'Assistant' }} />
-      <Stack.Screen name="diagnostic" options={{ title: 'Diagnostic' }} />
-      <Stack.Screen name="positionnement" options={{ title: 'Test de positionnement' }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: m.nav.home }} />
+      <Stack.Screen name="parcours/[slug]" options={{ title: m.nav.path }} />
+      <Stack.Screen name="cours/[slug]/index" options={{ title: m.nav.course }} />
+      <Stack.Screen name="cours/[slug]/[lecon]" options={{ title: m.nav.lesson }} />
+      <Stack.Screen name="commandes/[slug]" options={{ title: m.nav.command }} />
+      <Stack.Screen name="assistant" options={{ title: m.nav.assistant }} />
+      <Stack.Screen name="diagnostic" options={{ title: m.nav.diagnostic }} />
+      <Stack.Screen name="positionnement" options={{ title: m.nav.placement }} />
     </Stack>
   );
 }
@@ -54,10 +57,12 @@ function Navigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="auto" />
-        <Navigator />
-      </AuthProvider>
+      <I18nProvider store={secureStore}>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <Navigator />
+        </AuthProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }

@@ -24,9 +24,10 @@ type State =
  */
 export function ScreenshotReader({ onText, token, platform }: { onText: (text: string) => void; token?: string; platform: string }) {
   const inputId = useId();
-  const s = useI18n().t.diagnostic.screenshot;
+  const { t, locale } = useI18n();
+  const s = t.diagnostic.screenshot;
   const maskedNote = (counts: Record<string, number>) => {
-    const masked = describeMasked(counts);
+    const masked = describeMasked(counts, locale);
     return masked ? s.masked(masked) : '';
   };
   const helpId = useId();

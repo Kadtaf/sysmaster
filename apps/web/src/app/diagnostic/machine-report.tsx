@@ -5,6 +5,7 @@ import { describeMasked } from '@sysmaster/contracts';
 import { Loader2, MonitorCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/client';
+import type { Locale } from '@/i18n/config';
 import type { Messages } from '@/i18n/messages';
 import { collectMachineReport, inDesktopApp, maskSections, reportText, type MachineReport, type MachineSection } from '@/lib/desktop';
 
@@ -15,12 +16,12 @@ type State =
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string };
 
-function maskedNote(m: Messages['diagnostic']['machine'], report: MachineReport, counts: Parameters<typeof describeMasked>[0]): string {
+function maskedNote(m: Messages['diagnostic']['machine'], report: MachineReport, counts: Parameters<typeof describeMasked>[0], locale: Locale): string {
   const parts = [
     report.masked.user && m.account,
     report.masked.host && m.host,
     report.masked.mac && m.mac(report.masked.mac),
-    describeMasked(counts),
+    describeMasked(counts, locale),
   ].filter(Boolean);
   return parts.length ? m.masked(parts.join(', ')) : m.nothingMasked;
 }
@@ -35,7 +36,8 @@ export function MachineReportReader({ onText }: { onText: (text: string) => void
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [kept, setKept] = useState<Set<string>>(new Set());
   const helpId = useId();
-  const m = useI18n().t.diagnostic.machine;
+  const { t, locale } = useI18n();
+  const m = t.diagnostic.machine;
 
   // Détecté après le premier rendu : le serveur ne sait pas que la page s'ouvre dans l'application.
   useEffect(() => setAvailable(inDesktopApp()), []);
@@ -51,7 +53,7 @@ export function MachineReportReader({ onText }: { onText: (text: string) => void
       }
       const { sections, counts } = maskSections(report);
       setKept(new Set(sections.filter((s) => s.ok).map((s) => s.id)));
-      setState({ kind: 'review', platform: report.platform, sections, note: maskedNote(m, report, counts) });
+      setState({ kind: 'review', platform: report.platform, sections, note: maskedNote(m, report, counts, locale) });
     } catch (e) {
       setState({ kind: 'error', message: e instanceof Error && e.message ? e.message : m.failed });
     }

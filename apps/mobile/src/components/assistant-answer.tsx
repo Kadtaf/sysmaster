@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { agentLabel, sourceTarget } from '../lib/assistant';
-import { riskLabel } from '../lib/labels';
+import { useI18n } from '../i18n';
 import { useTheme } from '../lib/theme';
 import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
 
@@ -14,26 +14,28 @@ import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
  */
 function StepCommand({ step }: { step: AssistantStep }) {
   const [shown, setShown] = useState(!step.maskedUntilRisksRead);
+  const { t } = useI18n();
   if (!step.command) return null;
   if (!shown) {
     return (
       <View style={{ gap: 8 }}>
-        <Body>Cette commande peut endommager le système : {step.riskNote || riskLabel[step.risk].toLowerCase()}.</Body>
-        <Button title="J’ai lu les risques, afficher la commande" variant="secondary" onPress={() => setShown(true)} />
+        <Body>{t.answer.dangerous(step.riskNote || t.labels.risk[step.risk].toLowerCase())}</Body>
+        <Button title={t.answer.showCommand} variant="secondary" onPress={() => setShown(true)} />
       </View>
     );
   }
   return (
     <View style={{ gap: 6 }}>
       <Code selectable={step.copyAllowed}>{step.command}</Code>
-      {step.riskNote ? <Body muted>Risque : {step.riskNote}</Body> : null}
-      {step.flaggedBy.length > 0 && <Body muted>Signalée par les garde-fous : {step.flaggedBy.join(', ')}.</Body>}
+      {step.riskNote ? <Body muted>{t.answer.risk(step.riskNote)}</Body> : null}
+      {step.flaggedBy.length > 0 && <Body muted>{t.answer.flagged(step.flaggedBy.join(', '))}</Body>}
     </View>
   );
 }
 
 function Labelled({ label, children }: { label: string; children: string }) {
-  return <Body><Body style={{ fontWeight: '700' }}>{label} : </Body>{children}</Body>;
+  const { t } = useI18n();
+  return <Body><Body style={{ fontWeight: '700' }}>{label}{t.common.colon}</Body>{children}</Body>;
 }
 
 export function AnswerView({ answer, agent, onRate }: {
@@ -44,9 +46,10 @@ export function AnswerView({ answer, agent, onRate }: {
 }) {
   const t = useTheme();
   const router = useRouter();
+  const { t: m } = useI18n();
   const [rated, setRated] = useState<1 | -1 | null>(null);
   const [rateError, setRateError] = useState(false);
-  const role = agentLabel(agent);
+  const role = agentLabel(agent, m.assistant);
 
   const rate = (r: 1 | -1) => {
     if (!onRate) return;
@@ -59,40 +62,38 @@ export function AnswerView({ answer, agent, onRate }: {
       <Title level={3}>{answer.summary}</Title>
       <Row>
         {role && <Badge>{role}</Badge>}
-        {!answer.verified && <Badge>Non vérifiée</Badge>}
+        {!answer.verified && <Badge>{m.answer.unverified}</Badge>}
       </Row>
       <Body>{answer.explanation}</Body>
       {!answer.verified && (
         <View style={{ backgroundColor: t.warningBg, borderRadius: 8, padding: 10 }}>
-          <Body style={{ color: t.warningText }}>
-            Cette réponse ne s’appuie sur aucune fiche de la base : vérifiez-la dans la documentation officielle avant d’agir.
-          </Body>
+          <Body style={{ color: t.warningText }}>{m.answer.unverifiedText}</Body>
         </View>
       )}
 
       {answer.steps.map((s, i) => (
         <View key={`${i}-${s.title}`} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingTop: 10, marginTop: 4, gap: 4 }}>
           <Body style={{ fontWeight: '700' }}>{i + 1}. {s.title}</Body>
-          <Badge>{riskLabel[s.risk]}</Badge>
-          <Labelled label="Pourquoi">{s.why}</Labelled>
-          <Labelled label="Comment">{s.how}</Labelled>
-          <Labelled label="Quand">{s.when}</Labelled>
-          {s.alternatives.length > 0 && <Labelled label="Alternatives">{s.alternatives.join(' ; ')}</Labelled>}
+          <Badge>{m.labels.risk[s.risk]}</Badge>
+          <Labelled label={m.answer.why}>{s.why}</Labelled>
+          <Labelled label={m.answer.how}>{s.how}</Labelled>
+          <Labelled label={m.answer.when}>{s.when}</Labelled>
+          {s.alternatives.length > 0 && <Labelled label={m.answer.alternatives}>{s.alternatives.join(' ; ')}</Labelled>}
           <StepCommand step={s} />
         </View>
       ))}
 
       {answer.checkQuestions.length > 0 && (
         <>
-          <Body style={{ fontWeight: '700', marginTop: 6 }}>Pour vérifier que vous avez compris</Body>
+          <Body style={{ fontWeight: '700', marginTop: 6 }}>{m.answer.check}</Body>
           {answer.checkQuestions.map((q) => <Body key={q} muted>• {q}</Body>)}
         </>
       )}
 
-      {answer.sources.length > 0 && <Body style={{ fontWeight: '700', marginTop: 6 }}>Sources</Body>}
+      {answer.sources.length > 0 && <Body style={{ fontWeight: '700', marginTop: 6 }}>{m.answer.sources}</Body>}
       {answer.sources.map((s) => {
         const target = sourceTarget(s);
-        const kind = s.kind === 'official_doc' ? 'Doc officielle' : 'Fiche SysMaster';
+        const kind = s.kind === 'official_doc' ? m.answer.officialDoc : m.answer.kbCommand;
         const open = target?.kind === 'app'
           ? () => router.navigate(target.route)
           : target?.kind === 'web' ? () => void WebBrowser.openBrowserAsync(target.url) : undefined;
@@ -103,7 +104,7 @@ export function AnswerView({ answer, agent, onRate }: {
               onPress={open}
               style={open ? { color: t.primary, textDecorationLine: 'underline' } : undefined}
             >
-              [{s.ref}] {kind} : {s.title}
+              [{s.ref}] {kind}{m.common.colon}{s.title}
             </Body>
             {s.attribution ? <Body muted style={{ fontSize: 14 }}>{s.attribution}</Body> : null}
           </View>
@@ -113,12 +114,12 @@ export function AnswerView({ answer, agent, onRate }: {
 
       {onRate && (
         <View style={{ gap: 6, marginTop: 6 }}>
-          <Body muted>Cette réponse vous a-t-elle aidé ?</Body>
+          <Body muted>{m.answer.helpful}</Body>
           <Row>
-            <Button title="Utile" selected={rated === 1} variant={rated === 1 ? 'primary' : 'secondary'} onPress={() => rate(1)} />
-            <Button title="Pas utile" selected={rated === -1} variant={rated === -1 ? 'primary' : 'secondary'} onPress={() => rate(-1)} />
+            <Button title={m.answer.useful} selected={rated === 1} variant={rated === 1 ? 'primary' : 'secondary'} onPress={() => rate(1)} />
+            <Button title={m.answer.notUseful} selected={rated === -1} variant={rated === -1 ? 'primary' : 'secondary'} onPress={() => rate(-1)} />
           </Row>
-          {rateError && <Body accessibilityRole="alert">Avis non enregistré. Réessayez.</Body>}
+          {rateError && <Body accessibilityRole="alert">{m.answer.rateFailed}</Body>}
         </View>
       )}
     </Card>

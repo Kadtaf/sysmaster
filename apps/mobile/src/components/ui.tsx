@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NotFoundError, OfflineError, SignInRequiredError } from '../lib/api';
+import { INTL_LOCALE, useI18n } from '../i18n';
 import { useTheme } from '../lib/theme';
 
 /** Écran défilant ; la taille du texte suit le réglage du téléphone (Dynamic Type, police Android). */
@@ -186,8 +187,9 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
 
 export function Loading() {
   const t = useTheme();
+  const { t: m } = useI18n();
   return (
-    <View style={{ padding: 32, alignItems: 'center' }} accessible accessibilityLabel="Chargement en cours">
+    <View style={{ padding: 32, alignItems: 'center' }} accessible accessibilityLabel={m.common.loading}>
       <ActivityIndicator size="large" color={t.primary} />
     </View>
   );
@@ -195,28 +197,30 @@ export function Loading() {
 
 /** Message d'erreur annoncé par le lecteur d'écran, avec une action pour réessayer. */
 export function ErrorView({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+  const { t } = useI18n();
   const message = error instanceof OfflineError
-    ? 'Pas de connexion, et ce contenu n’a pas encore été consulté sur ce téléphone.'
+    ? t.errors.offline
     : error instanceof NotFoundError
-      ? 'Ce contenu n’existe pas ou n’est plus publié.'
+      ? t.errors.notFound
       : error instanceof SignInRequiredError
-        ? 'Connectez-vous depuis l’onglet Compte pour voir ce contenu.'
-        : 'Une erreur est survenue. Réessayez dans un instant.';
+        ? t.errors.signIn
+        : t.errors.generic;
   return (
     <View style={{ gap: 12 }} accessibilityLiveRegion="polite">
       <Body accessibilityRole="alert">{message}</Body>
-      {onRetry && !(error instanceof NotFoundError) && <Button title="Réessayer" variant="secondary" onPress={onRetry} />}
+      {onRetry && !(error instanceof NotFoundError) && <Button title={t.common.retry} variant="secondary" onPress={onRetry} />}
     </View>
   );
 }
 
 export function OfflineBanner({ since }: { since: string | null }) {
   const t = useTheme();
+  const { t: m, locale } = useI18n();
   if (!since) return null;
-  const date = new Date(since).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  const date = new Date(since).toLocaleString(INTL_LOCALE[locale], { dateStyle: 'short', timeStyle: 'short' });
   return (
     <View style={{ backgroundColor: t.warningBg, borderRadius: 8, padding: 12 }} accessibilityLiveRegion="polite">
-      <Text style={{ color: t.warningText, fontSize: 15 }}>Hors connexion : version enregistrée le {date}.</Text>
+      <Text style={{ color: t.warningText, fontSize: 15 }}>{m.errors.offlineSince(date)}</Text>
     </View>
   );
 }
