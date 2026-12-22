@@ -69,7 +69,7 @@ test.describe('visiteur, interface en anglais', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
   });
-  for (const url of ['/', '/tarifs', '/connexion', '/diagnostic', '/parcours', '/commandes', '/classement']) test(url, async ({ page }) => auditPage(page, url));
+  for (const url of ['/', '/tarifs', '/connexion', '/diagnostic', '/parcours', '/commandes', '/classement', '/confidentialite', '/notifications/desabonnement?token=jeton-de-test']) test(url, async ({ page }) => auditPage(page, url));
 
   test('la langue suit le cookie, puis le sélecteur', async ({ page }) => {
     await page.goto('/');
@@ -87,6 +87,14 @@ test('sans cookie, la langue du navigateur est suivie', async ({ browser, baseUR
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await context.close();
+});
+
+test.describe('apprenant connecté, interface en anglais', () => {
+  test.use({ storageState: stateFile('alice') });
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: 'sysmaster_locale', value: 'en', url: baseURL! }]);
+  });
+  for (const url of ['/compte', '/abonnement', '/notifications']) test(url, async ({ page }) => auditPage(page, url));
 });
 
 test.describe('apprenant connecté', () => {

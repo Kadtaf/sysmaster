@@ -11,10 +11,15 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiUnavailableError, apiGet } from '@/lib/api';
 import { accountSecurityUrl, authOptions } from '@/lib/auth';
+import { INTL_LOCALE } from '@/i18n/config';
+import { getI18n } from '@/i18n/server';
 import { PrivacyPanel } from './privacy-panel';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Mon compte' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.account.title };
+}
 
 interface Me {
   id: string;
@@ -25,11 +30,6 @@ interface Me {
   roles: string[];
   entitlements: { feature: string; value: unknown; source: string }[];
 }
-
-const roleLabels: Record<string, string> = {
-  learner: 'Apprenant', mentor: 'Mentor', author: 'Auteur', reviewer: 'Relecteur',
-  moderator: 'Modérateur', support: 'Support', admin: 'Administrateur', super_admin: 'Super administrateur',
-};
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
@@ -49,106 +49,107 @@ export default async function AccountPage() {
     throw e;
   }
   if (!me) redirect('/connexion?callbackUrl=/compte');
+  const { t: all, locale } = await getI18n();
+  const t = all.account;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Mon compte</h1>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
       <Card>
         <CardTitle>{me.displayName}</CardTitle>
         <CardDescription>{me.email}</CardDescription>
         <div className="mt-4 flex flex-wrap gap-2">
-          {me.roles.map((r) => <Badge key={r}>{roleLabels[r] ?? r}</Badge>)}
+          {me.roles.map((r) => <Badge key={r}>{t.roles[r] ?? r}</Badge>)}
         </div>
         <p className="mt-4 text-xs text-muted-foreground">
-          Membre depuis le {new Date(me.createdAt).toLocaleDateString('fr-FR', { dateStyle: 'long' })}
+          {t.memberSince(new Date(me.createdAt).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'long' }))}
         </p>
       </Card>
 
       <Card>
-        <CardTitle>Mes parcours</CardTitle>
+        <CardTitle>{t.myPaths}</CardTitle>
         {enrollments?.length ? (
           <ul className="mt-4 space-y-4">
             {enrollments.map((e) => (
               <li key={e.pathSlug}>
                 <Link href={`/parcours/${e.pathSlug}`} className="font-medium hover:underline">{e.pathTitle}</Link>
-                <div className="mt-1"><ProgressBar value={e.progressPct} label={e.completedAt ? 'Terminé' : 'Progression'} /></div>
+                <div className="mt-1"><ProgressBar value={e.progressPct} label={e.completedAt ? t.completed : t.progress} /></div>
               </li>
             ))}
           </ul>
         ) : (
           <CardDescription>
-            Aucun parcours pour l&apos;instant. <Link href="/parcours" className="link">Choisir un parcours</Link>
+            {t.noPath} <Link href="/parcours" className="link">{t.choosePath}</Link>
           </CardDescription>
         )}
       </Card>
 
       <Card>
-        <CardTitle>Mes organisations</CardTitle>
+        <CardTitle>{t.orgs}</CardTitle>
         <CardDescription>
-          Licences d’entreprise ou d’école dont vous êtes membre, et ce qu’elles voient de votre progression.{' '}
-          <Link href="/organisation" className="link">Voir mes organisations</Link>
+          {t.orgsLead}{' '}
+          <Link href="/organisation" className="link">{t.seeOrgs}</Link>
           {me.roles.includes('admin') && (
             <>
               {' · '}
-              <Link href="/admin/organisations" className="link">Administration des licences</Link>
+              <Link href="/admin/organisations" className="link">{t.adminLicences}</Link>
               {' · '}
-              <Link href="/admin/codes-promo" className="link">Codes promo</Link>
+              <Link href="/admin/codes-promo" className="link">{t.adminCoupons}</Link>
               {' · '}
-              <Link href="/admin/offres" className="link">Plafonds des offres</Link>
+              <Link href="/admin/offres" className="link">{t.adminPlans}</Link>
               {' · '}
-              <Link href="/admin/affiliation" className="link">Affiliation</Link>
+              <Link href="/admin/affiliation" className="link">{t.adminAffiliation}</Link>
               {' · '}
-              <Link href="/admin/marketplace" className="link">Marketplace</Link>
+              <Link href="/admin/marketplace" className="link">{t.adminMarketplace}</Link>
             </>
           )}
         </CardDescription>
       </Card>
 
       <Card>
-        <CardTitle>Affiliation</CardTitle>
+        <CardTitle>{t.affiliation}</CardTitle>
         <CardDescription>
-          Recommandez SysMaster avec votre lien d’invitation et touchez une commission sur les abonnements de vos filleuls.{' '}
-          <Link href="/affiliation" className="link">Mon affiliation</Link>
+          {t.affiliationLead}{' '}
+          <Link href="/affiliation" className="link">{t.myAffiliation}</Link>
         </CardDescription>
       </Card>
 
       {(me.roles.includes('author') || me.roles.includes('admin')) && (
         <Card>
-          <CardTitle>Vendre mes contenus</CardTitle>
+          <CardTitle>{t.sell}</CardTitle>
           <CardDescription>
-            Proposez les cours, labs et exercices que vous avez écrits sur la marketplace et touchez une part de chaque vente.{' '}
-            <Link href="/vendre" className="link">Mon espace vendeur</Link>
+            {t.sellLead}{' '}
+            <Link href="/vendre" className="link">{t.sellerSpace}</Link>
           </CardDescription>
         </Card>
       )}
 
       <Card>
-        <CardTitle>Sécurité</CardTitle>
+        <CardTitle>{t.security}</CardTitle>
         <CardDescription>
-          Mot de passe, double authentification (TOTP) et passkeys se gèrent dans l&apos;espace sécurité. Une passkey
-          remplace le mot de passe : elle ne peut pas être hameçonnée, car elle ne fonctionne que sur le vrai site.
+          {t.securityLead}
         </CardDescription>
         <a href={accountSecurityUrl} className={`${buttonVariants({ variant: 'outline' })} mt-4`} target="_blank" rel="noopener noreferrer">
-          Gérer la sécurité du compte <ExternalLink className="size-4" aria-hidden />
+          {t.manageSecurity} <ExternalLink className="size-4" aria-hidden />
         </a>
       </Card>
 
       {privacy && (
         <Card>
-          <CardTitle>Mes données personnelles</CardTitle>
+          <CardTitle>{t.data}</CardTitle>
           <CardDescription>
-            Vos droits RGPD : accès, portabilité et effacement. Les détails sont dans la{' '}
-            <Link href="/confidentialite" className="link">politique de confidentialité</Link>.
+            {t.dataLead}{' '}
+            <Link href="/confidentialite" className="link">{t.privacyPolicy}</Link>.
           </CardDescription>
           <PrivacyPanel status={privacy} />
         </Card>
       )}
 
       <Card>
-        <CardTitle>Droits de l&apos;offre</CardTitle>
+        <CardTitle>{t.entitlements}</CardTitle>
         {me.entitlements.length === 0 ? (
           <CardDescription>
-            Offre, factures et résiliation : <Link href="/abonnement" className="link">Mon abonnement</Link>.
+            {t.entitlementsLead} <Link href="/abonnement" className="link">{t.mySubscription}</Link>.
           </CardDescription>
         ) : (
           <ul className="mt-3 space-y-1 text-sm">
