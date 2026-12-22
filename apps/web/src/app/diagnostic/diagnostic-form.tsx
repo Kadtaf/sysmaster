@@ -12,10 +12,33 @@ import { publicApiBase } from '@/lib/api';
 import { MachineReportReader } from './machine-report';
 import { ScreenshotReader } from './screenshot-reader';
 
-const EXAMPLE = 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.';
+/** Plateformes que le moteur de diagnostic connaît, avec un exemple réel pour chacune. */
+const PLATFORMS = [
+  {
+    value: 'windows', label: 'Poste Windows', short: 'Windows',
+    example: 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.',
+    exampleName: 'Mon PC redémarre seul',
+    evidence: 'ex. Event ID 41, Kernel-Power, critique',
+  },
+  {
+    value: 'linux', label: 'Serveur Linux', short: 'Linux',
+    example: 'nginx ne démarre plus depuis que j’ai modifié la configuration.',
+    exampleName: 'nginx ne démarre plus',
+    evidence: 'ex. sortie de journalctl -u nginx -n 30',
+  },
+  {
+    value: 'docker', label: 'Conteneur Docker', short: 'Docker',
+    example: 'Depuis la nouvelle version de l’image, le conteneur redémarre en boucle.',
+    exampleName: 'Le conteneur redémarre en boucle',
+    evidence: 'ex. sortie de docker logs --tail 30 <conteneur>',
+  },
+] as const;
+type Platform = (typeof PLATFORMS)[number]['value'];
 
 export function DiagnosticForm() {
   const { data: session } = useSession();
+  const [platform, setPlatform] = useState<Platform>('windows');
+  const current = PLATFORMS.find((p) => p.value === platform)!;
   const [description, setDescription] = useState('');
   const [evidence, setEvidence] = useState('');
   const [symptoms, setSymptoms] = useState<SymptomDto[]>([]);
@@ -27,11 +50,15 @@ export function DiagnosticForm() {
   const signedIn = Boolean(session?.accessToken);
 
   useEffect(() => {
-    fetch(`${publicApiBase}/diagnostic/symptoms?platform=windows`)
+    // Changer de plateforme repart de zéro : les symptômes et les causes ne sont pas les mêmes.
+    setSymptoms([]);
+    setSelected([]);
+    setResult(null);
+    fetch(`${publicApiBase}/diagnostic/symptoms?platform=${platform}`)
       .then((r) => (r.ok ? r.json() : []))
       .then(setSymptoms)
       .catch(() => setError('API injoignable : démarrez la pile (docker compose up).'));
-  }, []);
+  }, [platform]);
 
   async function analyze(extraSymptoms: string[] = []) {
     setLoading(true);
@@ -47,7 +74,7 @@ export function DiagnosticForm() {
           ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
         },
         body: JSON.stringify({
-          platform: 'windows', description, symptoms: allSelected, evidence: evidence || undefined, useAi: useAi && signedIn,
+          platform, description, symptoms: allSelected, evidence: evidence || undefined, useAi: useAi && signedIn,
         }),
       });
       const body = await res.json();
@@ -72,6 +99,28 @@ export function DiagnosticForm() {
           void analyze();
         }}
       >
+        <fieldset>
+          <legend className="text-sm font-medium">Sur quoi porte la panne ?</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {PLATFORMS.map((p) => (
+              <label
+                key={p.value}
+                className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${platform === p.value ? 'border-primary bg-primary text-primary-foreground' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="platform"
+                  value={p.value}
+                  className="sr-only"
+                  checked={platform === p.value}
+                  onChange={() => setPlatform(p.value)}
+                />
+                {p.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <div>
           <label htmlFor="desc" className="text-sm font-medium">Que se passe-t-il ?</label>
           <textarea
@@ -79,17 +128,17 @@ export function DiagnosticForm() {
             rows={4}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={EXAMPLE}
+            placeholder={current.example}
             className="mt-1 w-full rounded-md border bg-card p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
-          <button type="button" className="mt-1 text-xs link" onClick={() => setDescription(EXAMPLE)}>
-            Utiliser l&apos;exemple « Mon PC redémarre seul »
+          <button type="button" className="mt-1 text-xs link" onClick={() => setDescription(current.example)}>
+            Utiliser l&apos;exemple « {current.exampleName} »
           </button>
         </div>
 
         {symptoms.length > 0 && (
           <fieldset>
-            <legend className="text-sm font-medium">Symptômes constatés (Windows)</legend>
+            <legend className="text-sm font-medium">Symptômes constatés ({current.short})</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {symptoms.map((s) => (
                 <label
@@ -111,14 +160,14 @@ export function DiagnosticForm() {
             rows={3}
             value={evidence}
             onChange={(e) => setEvidence(e.target.value)}
-            placeholder="ex. Event ID 41, Kernel-Power, critique"
+            placeholder={current.evidence}
             className="mt-1 w-full rounded-md border bg-card p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <p className="mt-1 text-xs text-muted-foreground">Ne collez pas de mots de passe ni de données personnelles.</p>
         </div>
 
         <ScreenshotReader
-          platform="windows"
+          platform={platform}
           token={session?.accessToken}
           onText={(text) => setEvidence((e) => [e.trim(), text].filter(Boolean).join('\n\n'))}
         />

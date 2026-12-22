@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Post, Query, UploadedFile, 
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AnalyzeRequestSchema, SCREENSHOT_UPLOAD_MAX_BYTES, type AnalyzeResponse, type ScreenshotReadingDto, type SymptomDto } from '@sysmaster/contracts';
+import { AnalyzeRequestSchema, PLATFORMS, SCREENSHOT_UPLOAD_MAX_BYTES, type AnalyzeResponse, type ScreenshotReadingDto, type SymptomDto } from '@sysmaster/contracts';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, OptionalAuth, Public } from '../../iam/interface/auth.decorators';
 import { AnalyzeProblemCommand } from '../application/analyze-problem.command';
@@ -22,6 +22,8 @@ export class DiagnosticController {
   @Public()
   @ApiOperation({ summary: 'Symptômes connus pour une plateforme' })
   symptoms(@Query('platform') platform = 'windows'): Promise<SymptomDto[]> {
+    // Une plateforme inconnue ferait échouer la conversion en type Postgres (500) : on répond 400.
+    if (!(PLATFORMS as readonly string[]).includes(platform)) throw new BadRequestException('Plateforme inconnue.');
     return this.queries.execute(new ListSymptomsQuery(platform));
   }
 
