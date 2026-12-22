@@ -15,7 +15,7 @@ import { RiskBadge } from '@/components/risk-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { publicApiBase } from '@/lib/api';
+import { publicApiBase } from '@/lib/api-base';
 import { ApiError, apiPut, apiStream } from '@/lib/client-api';
 import { useI18n } from '@/i18n/client';
 

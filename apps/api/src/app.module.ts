@@ -19,8 +19,9 @@ import { PrivacyModule } from './modules/privacy/privacy.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { OrganizationModule } from './modules/organization/organization.module';
+import { I18nModule } from './shared/i18n/i18n.module';
 
 @Module({
-  imports: [DatabaseModule, EventsModule, ObservabilityModule, IamModule, SecurityModule, HealthModule, LearningModule, KnowledgeModule, DiagnosticModule, GamificationModule, DashboardModule, EditorialModule, AssistantModule, AssessmentModule, LabsModule, CommunityModule, PrivacyModule, BillingModule, NotificationModule, OrganizationModule],
+  imports: [DatabaseModule, I18nModule, EventsModule, ObservabilityModule, IamModule, SecurityModule, HealthModule, LearningModule, KnowledgeModule, DiagnosticModule, GamificationModule, DashboardModule, EditorialModule, AssistantModule, AssessmentModule, LabsModule, CommunityModule, PrivacyModule, BillingModule, NotificationModule, OrganizationModule],
 })
 export class AppModule {}

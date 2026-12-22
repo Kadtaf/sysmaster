@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useState, useTransition } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { publicApiBase } from '@/lib/api';
+import { publicApiBase } from '@/lib/api-base';
 import { apiRequest } from '@/lib/client-api';
 import { useI18n } from '@/i18n/client';
 import { INTL_LOCALE } from '@/i18n/config';
