@@ -158,8 +158,8 @@ export default function PrivacyPage() {
       <Card>
         <CardTitle>Cookies</CardTitle>
         <p className="mt-2 text-sm">
-          SysMaster n’utilise que les cookies strictement nécessaires à la connexion (session et protection contre la
-          falsification de requêtes). Aucun cookie de mesure d’audience ni de publicité : aucun consentement n’est donc
+          SysMaster n’utilise que les cookies strictement nécessaires : la connexion (session et protection contre la
+          falsification de requêtes) et, si vous changez la langue de l’interface, ce choix (un an). Aucun cookie de mesure d’audience ni de publicité : aucun consentement n’est donc
           demandé.
         </p>
       </Card>

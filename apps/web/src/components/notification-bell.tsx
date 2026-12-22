@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 import { apiRequest } from '@/lib/client-api';
 
 const REFRESH_MS = 60_000;
@@ -15,6 +16,7 @@ export function NotificationBell() {
   const { data: session } = useSession();
   const token = session?.error ? undefined : session?.accessToken;
   const pathname = usePathname();
+  const { t } = useI18n();
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function NotificationBell() {
   }, [token, pathname]);
 
   if (!token) return null;
-  const label = unread ? `Notifications (${unread} non lue${unread > 1 ? 's' : ''})` : 'Notifications';
+  const label = unread ? t.notifications.unread(unread) : t.notifications.label;
   return (
     <Link href="/notifications" className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'relative' })} aria-label={label} title={label}>
       <Bell className="size-4" aria-hidden />

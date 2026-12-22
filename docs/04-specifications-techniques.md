@@ -215,6 +215,15 @@ Règles dans `apps/api/src/modules/gamification/domain/rules.ts`, testées unita
 - **Classement** : vue `gamification.leaderboard`, nom abrégé (« Alice M. »), retrait possible sans perte d'XP.
 - La vitesse ne rapporte rien : aucune règle ne dépend du temps passé ou de la rapidité.
 
+## 4 ter. Langues de l'interface (site web)
+
+- Le français est la langue de référence : `apps/web/src/i18n/messages/fr.ts`. Chaque autre langue (`en.ts`) a le type `Messages`, déduit du français : une clé manquante ou en trop bloque la compilation. Les textes avec des valeurs sont des fonctions (`t.pricing.trial(14)`).
+- Composant serveur : `const { t, locale } = await getI18n()` (`@/i18n/server`). Composant client : `const { t, locale } = useI18n()` (`@/i18n/client`).
+- Langue : cookie `sysmaster_locale` (posé par le sélecteur de l'en-tête, un an, sans suivi : cookie nécessaire au service), sinon `Accept-Language`, sinon le français. Pas de préfixe d'URL : les adresses restent les mêmes dans toutes les langues.
+- Dates et prix : `INTL_LOCALE[locale]` pour `Intl`. Keycloak reçoit `ui_locales` pour afficher la connexion dans la même langue.
+- Pour ajouter une langue : l'ajouter à `LOCALES` et `LOCALE_NAMES` (`i18n/config.ts`), créer son dictionnaire, l'inscrire dans `i18n/messages.ts`.
+- Les contenus pédagogiques (fiches, cours, causes) restent en français tant qu'ils n'ont pas de traduction relue ; le pied de page le signale.
+
 ## 5. Sécurité applicative
 
 | Sujet | Mesure |

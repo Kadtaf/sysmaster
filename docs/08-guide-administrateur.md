@@ -482,7 +482,7 @@ Le workflow refuse de démarrer si le secret ou l'une des variables manque, et l
 - **Registre** : `iam.erasure_log` prouve qu'une demande a été traitée (date, nombre de lignes par table), sans aucune donnée personnelle.
 - **Conservation** : la même tâche purge chaque heure les données échues (assistant : 1 an sans message ; diagnostic : 2 ans ; journal d'audit : 1 an ; notifications lues : 6 mois ; trace des e-mails de notification : 90 jours ; invitations d'organisation closes : 90 jours ; signaux d'intégrité des examens et commandes des labs : 1 an ; factures, achats d'examens, commissions et versements d'affiliation, ventes et versements de la marketplace : 10 ans ; commandes de cours jamais payées : 90 jours). Les durées sont dans `packages/contracts` (`RETENTION_DAYS`) et s'affichent telles quelles sur `/confidentialite`.
 - **Politique de confidentialité** : `/confidentialite`. Renseignez `LEGAL_NAME` (raison sociale et adresse) et `PRIVACY_CONTACT` (adresse de contact) au déploiement (Helm : `site.legalName`, `site.privacyContact`), sans reconstruire l'image : sans eux, la page affiche un texte à compléter.
-- **Cookies** : uniquement ceux de la connexion (session NextAuth, CSRF). Ajouter une mesure d'audience imposerait un bandeau de consentement.
+- **Cookies** : uniquement ceux de la connexion (session NextAuth, CSRF) et le choix de la langue (`sysmaster_locale`, un an), tous nécessaires au service. Ajouter une mesure d'audience imposerait un bandeau de consentement.
 
 ## 9. Pas encore livré
 

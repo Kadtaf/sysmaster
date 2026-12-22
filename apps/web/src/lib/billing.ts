@@ -1,6 +1,6 @@
 /** Affichage des prix et des états d'abonnement (français). */
-export function formatPrice(cents: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(cents / 100);
+export function formatPrice(cents: number, currency = 'EUR', intlLocale = 'fr-FR'): string {
+  return new Intl.NumberFormat(intlLocale, { style: 'currency', currency }).format(cents / 100);
 }
 
 export const subscriptionStatusLabels: Record<string, string> = {
