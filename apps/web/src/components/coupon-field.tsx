@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { CouponCheckDto, CouponUse } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 import { apiRequest } from '@/lib/client-api';
 
 /**
@@ -12,6 +13,7 @@ import { apiRequest } from '@/lib/client-api';
  */
 export function CouponField({ use, onChange }: { use: CouponUse; onChange: (coupon: CouponCheckDto | null) => void }) {
   const { data: session } = useSession();
+  const { t } = useI18n();
   const id = useId();
   const [code, setCode] = useState('');
   const [applied, setApplied] = useState<CouponCheckDto | null>(null);
@@ -27,7 +29,7 @@ export function CouponField({ use, onChange }: { use: CouponUse; onChange: (coup
       setApplied(c);
       onChange(c);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Code impossible à vérifier pour le moment.');
+      setError(e instanceof Error ? e.message : t.coupon.cannotCheck);
     } finally {
       setChecking(false);
     }
@@ -42,19 +44,19 @@ export function CouponField({ use, onChange }: { use: CouponUse; onChange: (coup
     return (
       <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
         <span>
-          Code <strong>{applied.code}</strong> : −{applied.percentOff} %
-          {use === 'subscription' && ` pendant ${applied.subscriptionMonths} mois`}.
+          {t.coupon.applied(applied.code, applied.percentOff)}
+          {use === 'subscription' && t.coupon.forMonths(applied.subscriptionMonths)}.
         </span>
-        <button type="button" onClick={remove} className="link text-sm">Retirer</button>
+        <button type="button" onClick={remove} className="link text-sm">{t.coupon.remove}</button>
       </p>
     );
   }
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground">J’ai un code promo</summary>
+      <summary className="cursor-pointer text-muted-foreground">{t.coupon.have}</summary>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
-          <label htmlFor={id} className="text-xs font-medium">Code promo</label>
+          <label htmlFor={id} className="text-xs font-medium">{t.coupon.label}</label>
           <input
             id={id}
             value={code}
@@ -66,7 +68,7 @@ export function CouponField({ use, onChange }: { use: CouponUse; onChange: (coup
           />
         </div>
         <Button type="button" variant="outline" onClick={() => void apply()} disabled={checking || !code.trim()}>
-          {checking ? 'Vérification…' : 'Appliquer'}
+          {checking ? t.coupon.checking : t.coupon.apply}
         </Button>
       </div>
       {error && <p role="alert" className="mt-1 text-red-600 dark:text-red-400">{error}</p>}

@@ -4,6 +4,7 @@ import { signIn } from 'next-auth/react';
 import { useState } from 'react';
 import type { SsoDiscoverDto } from '@sysmaster/contracts';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n/client';
 import { apiPost } from '@/lib/client-api';
 
 /**
@@ -12,6 +13,7 @@ import { apiPost } from '@/lib/client-api';
  */
 export function SsoSignIn({ callbackUrl, initialEmail = '' }: { callbackUrl: string; initialEmail?: string }) {
   const [email, setEmail] = useState(initialEmail);
+  const { locale, t } = useI18n();
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -22,13 +24,13 @@ export function SsoSignIn({ callbackUrl, initialEmail = '' }: { callbackUrl: str
     try {
       const found = await apiPost<SsoDiscoverDto>('/auth/sso/discover', undefined, { email });
       if (!found.idpHint) {
-        setMessage('Aucune connexion d’établissement n’est configurée pour cette adresse : utilisez la connexion habituelle ci-dessus.');
+        setMessage(t.signIn.ssoNone);
         return;
       }
       // Après la connexion, la page des organisations propose de rejoindre celle de l'établissement.
-      await signIn('keycloak', { callbackUrl }, { kc_idp_hint: found.idpHint, login_hint: email });
+      await signIn('keycloak', { callbackUrl }, { kc_idp_hint: found.idpHint, login_hint: email, ui_locales: locale });
     } catch {
-      setMessage('Vérification impossible pour l’instant. Réessayez dans un moment.');
+      setMessage(t.signIn.ssoError);
     } finally {
       setPending(false);
     }
@@ -37,13 +39,13 @@ export function SsoSignIn({ callbackUrl, initialEmail = '' }: { callbackUrl: str
   return (
     <form onSubmit={submit} className="space-y-3">
       <label className="block text-sm font-medium">
-        Adresse e-mail professionnelle ou scolaire
+        {t.signIn.ssoEmail}
         <input
           type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email"
           className="mt-1 w-full rounded-md border bg-card p-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
-      <Button type="submit" variant="outline" disabled={pending}>Continuer avec mon établissement</Button>
+      <Button type="submit" variant="outline" disabled={pending}>{t.signIn.ssoContinue}</Button>
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     </form>
   );
