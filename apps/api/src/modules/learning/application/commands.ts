@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import type { CompleteLessonResult, EnrollmentDto, SkillNodeDto } from '@sysmaster/contracts';
+import type { CompleteLessonResult, ContentLocale, EnrollmentDto, SkillNodeDto } from '@sysmaster/contracts';
 import { lessonLocked } from '../../billing/domain/marketplace';
 import { findCycle } from '../domain/prerequisites';
 import { assertCanComplete, LessonLockedError } from '../domain/progression';
@@ -8,31 +8,31 @@ import { AcademyRepository, flattenLessons } from './ports';
 import { paywall } from './queries';
 
 export class EnrollCommand {
-  constructor(readonly pathSlug: string, readonly userId: string) {}
+  constructor(readonly pathSlug: string, readonly userId: string, readonly locale: ContentLocale = 'fr') {}
 }
 
 @CommandHandler(EnrollCommand)
 export class EnrollHandler implements ICommandHandler<EnrollCommand, EnrollmentDto> {
   constructor(private readonly repo: AcademyRepository) {}
 
-  async execute({ pathSlug, userId }: EnrollCommand): Promise<EnrollmentDto> {
+  async execute({ pathSlug, userId, locale }: EnrollCommand): Promise<EnrollmentDto> {
     const path = await this.repo.findPath(pathSlug);
     if (!path) throw new NotFoundException(`Parcours « ${pathSlug} » introuvable`);
     await this.repo.enroll(userId, path.id);
-    return (await this.repo.enrollmentsOf(userId)).find((e) => e.pathSlug === pathSlug)!;
+    return (await this.repo.enrollmentsOf(userId, locale)).find((e) => e.pathSlug === pathSlug)!;
   }
 }
 
 export class CompleteLessonCommand {
-  constructor(readonly lessonId: string, readonly userId: string, readonly staff = false) {}
+  constructor(readonly lessonId: string, readonly userId: string, readonly staff = false, readonly locale: ContentLocale = 'fr') {}
 }
 
 @CommandHandler(CompleteLessonCommand)
 export class CompleteLessonHandler implements ICommandHandler<CompleteLessonCommand, CompleteLessonResult> {
   constructor(private readonly repo: AcademyRepository) {}
 
-  async execute({ lessonId, userId, staff }: CompleteLessonCommand): Promise<CompleteLessonResult> {
-    const outline = await this.repo.findCourseOutline({ lessonId });
+  async execute({ lessonId, userId, staff, locale }: CompleteLessonCommand): Promise<CompleteLessonResult> {
+    const outline = await this.repo.findCourseOutline({ lessonId }, locale);
     if (!outline) throw new NotFoundException('Leçon introuvable');
     const lessons = flattenLessons(outline);
     const sale = await this.repo.courseSale(outline.id, { id: userId, staff });
@@ -54,7 +54,7 @@ export class CompleteLessonHandler implements ICommandHandler<CompleteLessonComm
       lessonId,
       alreadyCompleted,
       next: next ? { slug: next.slug, title: next.title } : null,
-      enrollments: await this.repo.enrollmentsOf(userId),
+      enrollments: await this.repo.enrollmentsOf(userId, locale),
     };
   }
 }

@@ -11,6 +11,7 @@ import { apiGet, ApiUnavailableError } from '@/lib/api';
 import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
 import { MarketplacePurchase } from '@/components/marketplace-purchase';
+import { contentTranslation } from '@/lib/content-translation';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ achat?: string }> };
@@ -23,7 +24,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { achat } = await searchParams;
   const token = await serverAccessToken();
-  const { t } = await getI18n();
+  const { locale, t } = await getI18n();
   const lessonType = t.labels.lessonType as Record<string, string>;
   let course: CourseDetail | null;
   try {
@@ -33,12 +34,14 @@ export default async function CoursePage({ params, searchParams }: Props) {
     throw e;
   }
   if (!course) notFound();
+  const { lang, notice } = contentTranslation(locale, course.contentLocale, course.translation, t.labels.contentTranslation);
 
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold">{course.title}</h1>
-        <p className="mt-2 max-w-3xl text-lg text-muted-foreground">{course.summary}</p>
+        <h1 className="text-3xl font-bold" lang={lang}>{course.title}</h1>
+        <p className="mt-2 max-w-3xl text-lg text-muted-foreground" lang={lang}>{course.summary}</p>
+        {notice && <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{notice}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{t.labels.platform[course.platform]}</Badge>
           <Badge>{t.labels.difficulty[course.difficulty]}</Badge>
@@ -75,7 +78,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
 
       {course.modules.map((m, mi) => (
         <section key={m.title} aria-labelledby={`module-${mi}`}>
-          <h2 id={`module-${mi}`} className="text-xl font-semibold">{t.course.module(mi + 1, m.title)}</h2>
+          <h2 id={`module-${mi}`} className="text-xl font-semibold">{t.course.module(mi + 1, '')}<span lang={lang}>{m.title}</span></h2>
           <Card className="mt-3 p-0">
             <ol className="divide-y">
               {m.lessons.map((l) => (
@@ -83,7 +86,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
                   <Link href={`/cours/${course.slug}/${l.slug}`} className="flex items-center gap-3 p-4 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {l.paywalled ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : <LessonStatusIcon status={l.status} labels={t.labels.lessonStatus} />}
                     <span className={`flex-1 ${l.status === 'locked' || l.paywalled ? 'text-muted-foreground' : ''}`}>
-                      {l.title}
+                      <span lang={lang}>{l.title}</span>
                       {l.paywalled && <span className="sr-only">{t.course.reservedSr}</span>}
                     </span>
                     {l.paywalled && <Badge>{t.course.reserved}</Badge>}

@@ -47,6 +47,8 @@ export const fr = {
   },
   labels: {
     difficulty: { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé', expert: 'Expert' } as Record<Difficulty, string>,
+    /** Avertissement des cours et parcours traduits : vide en français, la version française fait foi. */
+    contentTranslation: { translatedUnreviewed: '', translationOutdated: '', notTranslated: '' },
     /** Le risque est toujours écrit en toutes lettres, jamais seulement signalé par une couleur. */
     risk: { none: 'Aucun risque', low: 'Risque faible', medium: 'Risque moyen', high: 'Risque élevé', critical: 'Risque critique' } as Record<RiskLevel, string>,
     lessonType: { reading: 'Lecture', video: 'Vidéo', interactive: 'Interactif', lab: 'Pratique', quiz: 'Quiz', case_study: 'Étude de cas' } as Record<string, string>,

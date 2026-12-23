@@ -2,22 +2,25 @@ import type { CourseDetail } from '@sysmaster/contracts';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Badge, Body, Card, ErrorView, Loading, OfflineBanner, Row, Screen, Title } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
+import { translationNotice } from '../../../lib/content-translation';
 import { useApi } from '../../../lib/use-api';
 
 export default function CourseScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const q = useApi<CourseDetail>(`/learning/courses/${encodeURIComponent(slug)}`);
   if (q.loading && !q.data) return <Screen><Loading /></Screen>;
   if (q.error || !q.data) return <Screen><ErrorView error={q.error ?? new Error()} onRetry={q.reload} /></Screen>;
   const course = q.data;
+  const notice = translationNotice(locale, course.translation, t.labels.contentTranslation);
   return (
     <Screen onRefresh={q.reload} refreshing={q.loading}>
       <Stack.Screen options={{ title: course.title }} />
       <OfflineBanner since={q.offlineSince} />
       <Title>{course.title}</Title>
       <Body>{course.summary}</Body>
+      {notice ? <Body muted>{notice}</Body> : null}
       <Row>
         <Badge>{t.labels.platform[course.platform] ?? course.platform}</Badge>
         <Badge>{t.labels.difficulty[course.difficulty]}</Badge>

@@ -249,6 +249,11 @@ export const en: Messages = {
       kubernetes: 'Kubernetes', postgresql: 'PostgreSQL', mysql: 'MySQL', software: 'Software', cross_platform: 'Cross-platform',
     },
     lessonStatus: { completed: 'Completed', available: 'Available', locked: 'Locked: complete the previous lesson first' },
+    contentTranslation: {
+      translatedUnreviewed: 'Translated from French, not yet reviewed by an expert. The French version remains the reference.',
+      translationOutdated: 'The French version has changed since this translation: some parts may be out of date until the translation is updated.',
+      notTranslated: 'This content has not been translated yet: it is shown in French.',
+    },
     hours: (n: number) => `${n} h`,
     minutes: (n: number) => `${n} min`,
     ago: { now: 'just now', minutes: (n: number) => `${n} min ago`, hours: (n: number) => `${n} h ago`, days: (n: number) => `${n} d ago` },

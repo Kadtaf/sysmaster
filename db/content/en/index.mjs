@@ -45,3 +45,26 @@ export const commandTranslations = {
   ...windows05,
   ...windows06,
 };
+
+// Cours, leçons et parcours traduits, chargés par le seed 020. Le cours français fait foi.
+// Une entrée par cours (clé : identifiant d'URL) : title, summary, modules (titres, dans l'ordre
+// et en même nombre qu'en français) et lessons (clé : identifiant de la leçon ; title, objectives
+// en même nombre, contentMd). Slugs, ordre, type, durée, compétences, labs et quiz restent ceux
+// du cours français. Les blocs de code gardent leurs commandes ; seuls les commentaires sont
+// traduits. apps/api/test/cours-anglais.e2e-spec.ts vérifie cet alignement.
+import coursesLinux from './courses-linux.mjs';
+import coursesWindows from './courses-windows.mjs';
+import coursesWindowsServer from './courses-windows-server.mjs';
+import coursesNetwork from './courses-network.mjs';
+import coursesDevops from './courses-devops.mjs';
+import paths from './paths.mjs';
+
+export const courseTranslations = {
+  ...coursesLinux,
+  ...coursesWindows,
+  ...coursesWindowsServer,
+  ...coursesNetwork,
+  ...coursesDevops,
+};
+
+export const pathTranslations = paths;
