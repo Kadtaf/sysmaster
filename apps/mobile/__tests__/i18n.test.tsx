@@ -16,6 +16,7 @@ const command: CommandDetail = {
   shell: 'bash', history: null, internals: null, syntax: 'rm [options] fichier', why: 'Libérer de la place.', whenToUse: 'Fichier inutile.',
   context: null, bestPractices: [], commonErrors: [], risks: [{ level: 'critical', text: 'Suppression définitive.' }],
   requiresAdmin: true, maskedUntilRisksRead: true, copyAllowed: false, parameters: [], examples: [], alternatives: [], sources: [],
+  contentLocale: 'fr', translation: null,
 };
 
 function memoryStore(initial: Record<string, string> = {}): LocaleStore & { map: Map<string, string> } {
@@ -47,8 +48,17 @@ describe('langue de l’application', () => {
     expect(screen.getAllByText('Critical risk').length).toBeGreaterThan(0);
     expect(screen.getByText('Administrator rights')).toBeOnTheScreen();
     expect(screen.getByText('Suppression définitive.')).toBeOnTheScreen();
+    expect(screen.getByText('This sheet has not been translated yet: it is shown in French.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'I have read the risks, show the command' }));
     expect(screen.getByText('rm [options] fichier')).toBeOnTheScreen();
+  });
+
+  it('signale une fiche traduite et pas encore relue', async () => {
+    const translated = { ...command, summary: 'Deletes files.', contentLocale: 'en' as const, translation: { locale: 'en' as const, reviewed: false, outdated: false } };
+    await render(<I18nProvider initial="en"><CommandView command={translated} /></I18nProvider>);
+    expect(screen.getByText('Translated from French, not yet reviewed by an expert.')).toBeOnTheScreen();
+    await render(<I18nProvider initial="en"><CommandView command={{ ...translated, translation: { ...translated.translation, reviewed: true } }} /></I18nProvider>);
+    expect(screen.queryByText('Translated from French, not yet reviewed by an expert.')).toBeNull();
   });
 
   it('garde le choix fait dans Compte, qui l’emporte ensuite sur la langue du téléphone', async () => {

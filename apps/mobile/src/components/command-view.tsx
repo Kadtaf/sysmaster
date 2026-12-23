@@ -10,7 +10,9 @@ import { Badge, Body, Button, Card, Code, Row, Title } from './ui';
  */
 export function CommandView({ command }: { command: CommandDetail }) {
   const [risksRead, setRisksRead] = useState(!command.maskedUntilRisksRead);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const notice =
+    locale === 'fr' ? '' : !command.translation ? t.command.notTranslated : command.translation.outdated ? t.command.translationOutdated : command.translation.reviewed ? '' : t.command.translatedUnreviewed;
   return (
     <View style={{ gap: 14 }}>
       <Title>{command.name}</Title>
@@ -21,6 +23,7 @@ export function CommandView({ command }: { command: CommandDetail }) {
         {command.requiresAdmin && <Badge>{t.command.admin}</Badge>}
       </Row>
       <Body>{command.summary}</Body>
+      {notice ? <Body muted>{notice}</Body> : null}
 
       <Title level={2}>{t.command.why}</Title>
       <Body>{command.why}</Body>

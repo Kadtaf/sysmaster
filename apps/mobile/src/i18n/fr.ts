@@ -104,6 +104,9 @@ export const fr = {
     fix: (f: string) => `Solution : ${f}`,
     bestPractices: 'Bonnes pratiques',
     sources: 'Sources',
+    translatedUnreviewed: '',
+    translationOutdated: '',
+    notTranslated: '',
   },
   troubleshoot: {
     title: 'Dépanner',
@@ -120,7 +123,7 @@ export const fr = {
     signedIn: 'Connecté',
     signInText: 'Connectez-vous pour suivre votre progression, valider vos leçons et retrouver votre tableau de bord.',
     language: 'Langue',
-    languageHint: 'Textes de l’application et messages de SysMaster. Les cours et les fiches restent en français pour l’instant.',
+    languageHint: 'Textes de l’application, messages de SysMaster et fiches commandes (traduites du français). Les cours restent en français pour l’instant.',
     offline: 'Hors connexion',
     offlineText: 'Les parcours, cours, leçons et fiches consultés restent lisibles sans réseau. Ils sont stockés sur ce téléphone seulement et effacés à la déconnexion.',
     cleared: 'Contenus effacés',

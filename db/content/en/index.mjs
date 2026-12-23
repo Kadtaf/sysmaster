@@ -1,0 +1,47 @@
+// Fiches commandes traduites en anglais, chargées par le seed 019
+// (infra/scripts/build-translation-seed.mjs). La fiche française fait foi.
+//
+// Une entrée par fiche (clé : identifiant d'URL), avec les seuls textes, dans l'ordre de la fiche
+// française : bestPractices, commonErrors, risks, parameters et examples ont la même longueur
+// qu'en français. Restent tels quels : la commande, le code des exemples, les niveaux de risque,
+// les messages d'erreur réels du système (error n'est donné que si le libellé français n'en est
+// pas un) et les sources. apps/api/test/fiches-anglais.e2e-spec.ts vérifie cet alignement.
+//
+// Traduction non relue par une personne du métier : le site et le mobile le signalent.
+import docker from './commands-docker.mjs';
+import kubernetes from './commands-kubernetes.mjs';
+import postgresql from './commands-postgresql.mjs';
+import linux01 from './commands-linux-01.mjs';
+import linux02 from './commands-linux-02.mjs';
+import linux03 from './commands-linux-03.mjs';
+import linux04 from './commands-linux-04.mjs';
+import linux05 from './commands-linux-05.mjs';
+import linux06 from './commands-linux-06.mjs';
+import linux07 from './commands-linux-07.mjs';
+import linux08 from './commands-linux-08.mjs';
+import windows01 from './commands-windows-01.mjs';
+import windows02 from './commands-windows-02.mjs';
+import windows03 from './commands-windows-03.mjs';
+import windows04 from './commands-windows-04.mjs';
+import windows05 from './commands-windows-05.mjs';
+import windows06 from './commands-windows-06.mjs';
+
+export const commandTranslations = {
+  ...docker,
+  ...kubernetes,
+  ...postgresql,
+  ...linux01,
+  ...linux02,
+  ...linux03,
+  ...linux04,
+  ...linux05,
+  ...linux06,
+  ...linux07,
+  ...linux08,
+  ...windows01,
+  ...windows02,
+  ...windows03,
+  ...windows04,
+  ...windows05,
+  ...windows06,
+};

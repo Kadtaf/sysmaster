@@ -36,7 +36,14 @@ export interface CommandSummary {
   summary: string;
   difficulty: Difficulty;
   riskLevel: RiskLevel;
+  /** Langue des textes renvoyés : la fiche française fait foi, la traduction est servie si elle existe. */
+  contentLocale: ContentLocale;
 }
+
+export type ContentLocale = 'fr' | 'en';
+
+/** Traduction servie : relue ou non par une personne du métier, à reprendre si la fiche française a changé depuis. */
+export interface CommandTranslationInfo { locale: 'en'; reviewed: boolean; outdated: boolean }
 
 export interface CommandDetail extends CommandSummary {
   shell: string | null;
@@ -58,6 +65,8 @@ export interface CommandDetail extends CommandSummary {
   examples: CommandExample[];
   alternatives: CommandAlternative[];
   sources: SourceRef[];
+  /** null : fiche servie en français (langue demandée française, ou pas encore traduite). */
+  translation: CommandTranslationInfo | null;
 }
 
 // ---------- Learning ----------
