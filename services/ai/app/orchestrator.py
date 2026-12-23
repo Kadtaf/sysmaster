@@ -39,7 +39,7 @@ REFUSED = {
 
 
 class Deduction(Protocol):
-    async def context(self, question: str, platform: str | None) -> str | None: ...
+    async def context(self, question: str, platform: str | None, language: str = "fr") -> str | None: ...
 
 
 @dataclass
@@ -122,7 +122,7 @@ async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None) ->
         tools.observe(documents)
     engine = None
     if "deduction.rank" in p.tools and tools.deduction is not None:
-        engine = await tools.deduction.context(req.question, req.platform)
+        engine = await tools.deduction.context(req.question, req.platform, req.language)
     return Prepared(r, p, documents, engine, tools.llms.get(p.model_tier), usage)
 
 

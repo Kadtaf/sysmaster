@@ -27,7 +27,11 @@ export class DeductionEngine {
   /** Nombre de symptômes à partir duquel on considère l'information suffisante. */
   static readonly SATURATION = 3;
 
-  constructor(private readonly kb: KnowledgeSnapshot) {}
+  /** `locale` : langue des raisonnements ; les libellés viennent déjà traduits de la base de connaissances. */
+  constructor(
+    private readonly kb: KnowledgeSnapshot,
+    private readonly locale: 'fr' | 'en' = 'fr',
+  ) {}
 
   rank(symptomCodes: string[], evidenceText = '', maxHypotheses = 5): DeductionResult {
     const observed = [...new Set(symptomCodes)].filter((c) => this.kb.symptoms.some((s) => s.code === c));
@@ -48,22 +52,23 @@ export class DeductionEngine {
     const scored = candidates.map((cause) => {
       let score = cause.prior;
       const reasoning: string[] = [];
+      const say = REASONING[this.locale];
       for (const s of observed) {
         const rule = this.rule(s, cause.code);
         const likelihood = rule?.likelihood ?? DeductionEngine.LEAK;
         score *= likelihood;
         const symptom = this.kb.symptoms.find((x) => x.code === s)!;
         if (rule && likelihood >= 0.5) {
-          reasoning.push(`« ${symptom.label} » est fréquent avec cette cause (${pct(likelihood)}) : ${rule.rationale}`);
+          reasoning.push(say.frequent(symptom.label, pct(likelihood, this.locale), rule.rationale));
         } else if (rule && likelihood < 0.2) {
-          reasoning.push(`« ${symptom.label} » est rare avec cette cause (${pct(likelihood)}), ce qui la rend moins probable.`);
+          reasoning.push(say.rare(symptom.label, pct(likelihood, this.locale)));
         } else if (!rule) {
-          reasoning.push(`« ${symptom.label} » n'est pas associé à cette cause dans la base de règles.`);
+          reasoning.push(say.unrelated(symptom.label));
         }
       }
       for (const e of matchedEvidence.filter((m) => m.causeCode === cause.code)) {
         score *= e.boost;
-        reasoning.push(`Le journal contient « ${e.name} », un indice direct de cette cause (poids ×${e.boost}).`);
+        reasoning.push(say.evidence(e.name, e.boost));
       }
       return { cause, score, reasoning };
     });
@@ -128,4 +133,20 @@ export class DeductionEngine {
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
-const pct = (n: number) => `${Math.round(n * 100)} %`;
+const pct = (n: number, locale: 'fr' | 'en') => (locale === 'fr' ? `${Math.round(n * 100)} %` : `${Math.round(n * 100)}%`);
+
+/** Phrases du raisonnement, par langue : le moteur les montre telles quelles à la personne. */
+const REASONING = {
+  fr: {
+    frequent: (symptom: string, p: string, rationale: string) => `« ${symptom} » est fréquent avec cette cause (${p}) : ${rationale}`,
+    rare: (symptom: string, p: string) => `« ${symptom} » est rare avec cette cause (${p}), ce qui la rend moins probable.`,
+    unrelated: (symptom: string) => `« ${symptom} » n'est pas associé à cette cause dans la base de règles.`,
+    evidence: (name: string, boost: number) => `Le journal contient « ${name} », un indice direct de cette cause (poids ×${boost}).`,
+  },
+  en: {
+    frequent: (symptom: string, p: string, rationale: string) => `“${symptom}” is common with this cause (${p}): ${rationale}`,
+    rare: (symptom: string, p: string) => `“${symptom}” is rare with this cause (${p}), which makes it less likely.`,
+    unrelated: (symptom: string) => `“${symptom}” is not linked to this cause in the rule base.`,
+    evidence: (name: string, boost: number) => `The log contains “${name}”, a direct clue for this cause (weight ×${boost}).`,
+  },
+} as const;

@@ -29,21 +29,24 @@ export class PgDiagnosticFeedbackRepository extends DiagnosticFeedbackRepository
     return rows[0].feedback_at;
   }
 
-  async listMine(userId: string, since: Date, limit: number): Promise<OwnSessionRow[]> {
+  async listMine(userId: string, since: Date, limit: number, locale: 'fr' | 'en' = 'fr'): Promise<OwnSessionRow[]> {
     const { rows } = await this.db.query<{
       id: string; platform: string; description: string; created_at: Date;
       hypotheses: { cause: string; label: string }[]; resolved: boolean | null; resolved_cause_code: string | null; feedback_at: Date | null;
     }>(
       `SELECT s.id, s.platform::text, left(s.description, 200) AS description, s.created_at,
-              coalesce((SELECT json_agg(json_build_object('cause', h.cause_code, 'label', c.label) ORDER BY h.rank)
+              coalesce((SELECT json_agg(json_build_object('cause', h.cause_code, 'label', coalesce(t.content->>'label', c.label)) ORDER BY h.rank)
                           FROM diagnostic.hypotheses h JOIN diagnostic.causes c ON c.code = h.cause_code
+                          -- Libellé traduit seulement s'il suit encore la cause française.
+                          LEFT JOIN diagnostic.cause_translations t ON t.cause_code = c.code AND t.locale = $4
+                                AND t.source_fingerprint = diagnostic.cause_fingerprint(c.code)
                          WHERE h.session_id = s.id AND h.rank <= 3), '[]') AS hypotheses,
               s.resolved, s.resolved_cause_code, s.feedback_at
          FROM diagnostic.sessions s
         WHERE s.user_id = $1 AND s.created_at >= $2
         ORDER BY s.created_at DESC
         LIMIT $3`,
-      [userId, since, limit],
+      [userId, since, limit, locale],
     );
     return rows.map((r) => ({
       id: r.id, platform: r.platform, description: r.description, createdAt: r.created_at, hypotheses: r.hypotheses,

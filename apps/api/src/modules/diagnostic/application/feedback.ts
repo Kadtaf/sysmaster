@@ -39,6 +39,7 @@ export class ListMySessionsQuery {
   constructor(
     readonly userId: string,
     readonly now: Date = new Date(),
+    readonly locale: 'fr' | 'en' = 'fr',
   ) {}
 }
 
@@ -47,8 +48,8 @@ export class ListMySessionsQuery {
 export class ListMySessionsHandler implements IQueryHandler<ListMySessionsQuery, DiagnosticSessionSummaryDto[]> {
   constructor(private readonly repo: DiagnosticFeedbackRepository) {}
 
-  async execute({ userId, now }: ListMySessionsQuery): Promise<DiagnosticSessionSummaryDto[]> {
-    const rows = await this.repo.listMine(userId, new Date(now.getTime() - FEEDBACK_WINDOW_DAYS * DAY), 20);
+  async execute({ userId, now, locale }: ListMySessionsQuery): Promise<DiagnosticSessionSummaryDto[]> {
+    const rows = await this.repo.listMine(userId, new Date(now.getTime() - FEEDBACK_WINDOW_DAYS * DAY), 20, locale);
     return rows.map((r) => ({
       id: r.id,
       platform: r.platform as Platform,

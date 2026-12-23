@@ -14,7 +14,7 @@ export const fr = {
     tagline: 'SysMaster AI Platform. Comprendre avant d’exécuter.',
     marketplace: 'Marketplace',
     privacy: 'Confidentialité et données personnelles',
-    contentInFrench: 'Les contenus pédagogiques sont pour l’instant en français.',
+    contentTranslated: 'Les contenus pédagogiques sont traduits du français, qui fait foi, et en cours de relecture.',
   },
   language: {
     label: 'Langue',
@@ -144,7 +144,7 @@ export const fr = {
     lead: 'Décrivez la panne et, si vous l’avez, collez un extrait de journal. Le moteur classe les causes probables et explique pourquoi, avant de proposer un plan d’action.',
     historyLink: 'Mes diagnostics',
     historyLinkText: ' : revenir dire quelle piste a résolu le problème.',
-    frenchOnly: '',
+    translationNote: '',
     platformLegend: 'Sur quoi porte la panne ?',
     platforms: {
       windows: { label: 'Poste Windows', short: 'Windows', evidence: 'ex. Event ID 41, Kernel-Power, critique' },

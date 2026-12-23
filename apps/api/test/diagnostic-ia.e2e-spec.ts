@@ -68,11 +68,12 @@ describeDb('Diagnostic assisté par l’IA (e2e)', () => {
     expect(ai.calls[0].language).toBe('en');
     // Catalogue envoyé : celui de la plateforme, jamais les causes.
     expect(ai.calls[0].catalogue.some((s) => s.code === 'unexpected_reboot')).toBe(true);
-    expect(res.body.detectedSymptoms).toEqual([{ code: 'unexpected_reboot', label: 'Le PC redémarre seul' }]);
+    // Libellés dans la langue de l'interface (connaissances traduites, seed 021).
+    expect(res.body.detectedSymptoms).toEqual([{ code: 'unexpected_reboot', label: 'The PC restarts on its own' }]);
     expect(res.body.extraction).toMatchObject({
       method: 'ai',
       remainingToday: 1,
-      quotes: [{ code: 'unexpected_reboot', label: 'Le PC redémarre seul', source: 'description' }],
+      quotes: [{ code: 'unexpected_reboot', label: 'The PC restarts on its own', source: 'description' }],
       logFindings: [{ quote: 'Kernel-Power 41' }],
     });
     expect(res.body.hypotheses.length).toBeGreaterThan(0);
