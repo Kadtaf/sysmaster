@@ -32,10 +32,10 @@ export class AiDeductionController {
     const parsed = AiDeductionRequestSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((i) => i.message));
     // Sans plateforme, Windows : c'est la seule dont le moteur a aujourd'hui des causes.
-    const kb = await this.knowledge.load(parsed.data.platform ?? 'windows');
+    const kb = await this.knowledge.load(parsed.data.platform ?? 'windows', parsed.data.language);
     const codes = extractSymptoms(parsed.data.text, kb.symptoms);
     if (!codes.length) return { symptoms: [], confidence: 0, hypotheses: [] };
-    const result = new DeductionEngine(kb).rank(codes, parsed.data.text);
+    const result = new DeductionEngine(kb, parsed.data.language).rank(codes, parsed.data.text);
     return {
       symptoms: codes.map((c) => kb.symptoms.find((s) => s.code === c)?.label ?? c),
       confidence: result.confidence,

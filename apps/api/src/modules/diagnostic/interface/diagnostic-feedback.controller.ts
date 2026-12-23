@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DiagnosticFeedbackSchema, PLATFORMS, type CalibrationReportDto, type DiagnosticFeedbackDto, type DiagnosticSessionSummaryDto, type Platform } from '@sysmaster/contracts';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, Roles } from '../../iam/interface/auth.decorators';
+import { requestLocale } from '../../../shared/i18n/localize';
 import { CalibrationReportQuery, ListMySessionsQuery, RecordFeedbackCommand } from '../application/feedback';
 
 @ApiTags('diagnostic')
@@ -16,8 +17,8 @@ export class DiagnosticFeedbackController {
 
   @Get('sessions')
   @ApiOperation({ summary: 'Mes diagnostics des 30 derniers jours, avec mon retour éventuel' })
-  mine(@CurrentUser() user: AuthenticatedUser): Promise<DiagnosticSessionSummaryDto[]> {
-    return this.queries.execute(new ListMySessionsQuery(user.id));
+  mine(@CurrentUser() user: AuthenticatedUser, @Headers('accept-language') lang?: string): Promise<DiagnosticSessionSummaryDto[]> {
+    return this.queries.execute(new ListMySessionsQuery(user.id, new Date(), requestLocale(lang)));
   }
 
   @Post('sessions/:id/feedback')

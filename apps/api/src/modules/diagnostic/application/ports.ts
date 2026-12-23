@@ -5,8 +5,9 @@ import type { FeedbackSample } from '../domain/calibration';
 
 /** Port de lecture des connaissances de diagnostic (règles, causes, symptômes). */
 export abstract class DiagnosticKnowledgePort {
-  abstract load(platform: string): Promise<KnowledgeSnapshot>;
-  abstract listSymptoms(platform: string): Promise<Symptom[]>;
+  /** `locale` autre que 'fr' : textes traduits quand la traduction suit encore la version française. */
+  abstract load(platform: string, locale?: 'fr' | 'en'): Promise<KnowledgeSnapshot>;
+  abstract listSymptoms(platform: string, locale?: 'fr' | 'en'): Promise<Symptom[]>;
 }
 
 export interface NewDiagnosticSession {
@@ -52,7 +53,7 @@ export abstract class DiagnosticFeedbackRepository {
   /** Enregistre (ou remplace) le retour ; renvoie sa date. */
   abstract record(sessionId: string, resolved: boolean, causeCode: string | null): Promise<Date>;
   /** Les derniers diagnostics de cet utilisateur, depuis `since`. */
-  abstract listMine(userId: string, since: Date, limit: number): Promise<OwnSessionRow[]>;
+  abstract listMine(userId: string, since: Date, limit: number, locale?: 'fr' | 'en'): Promise<OwnSessionRow[]>;
   /** Retours donnés depuis `since` sur une plateforme, avec les pistes proposées et les symptômes. */
   abstract samples(platform: string, since: Date): Promise<FeedbackSample[]>;
 }

@@ -43,10 +43,14 @@ class DeductionTool:
         self.token = token
         self.client = client or httpx.AsyncClient(timeout=timeout)
 
-    async def context(self, question: str, platform: str | None) -> str | None:
+    async def context(self, question: str, platform: str | None, language: str = "fr") -> str | None:
+        # La langue permet au moteur de reconnaître les mots anglais d'une question et de répondre
+        # avec ses textes traduits ; le modèle répond de toute façon dans la langue de la personne.
         try:
             res = await self.client.post(
-                self.url, json={"platform": platform, "text": question[:5000]}, headers={"x-ai-token": self.token, **trace_headers()}
+                self.url,
+                json={"platform": platform, "text": question[:5000], "language": language},
+                headers={"x-ai-token": self.token, **trace_headers()},
             )
             res.raise_for_status()
             return render(res.json())

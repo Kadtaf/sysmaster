@@ -15,7 +15,7 @@ export default async function DiagnosticPage() {
     <>
       <h1 className="text-3xl font-bold">{d.title}</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">{d.lead}</p>
-      {d.frenchOnly && <p className="mt-2 max-w-2xl rounded-md border p-3 text-sm">{d.frenchOnly}</p>}
+      {d.translationNote && <p className="mt-2 max-w-2xl rounded-md border p-3 text-sm">{d.translationNote}</p>}
       <p className="mt-2 text-sm">
         <Link href="/diagnostic/historique" className="link">{d.historyLink}</Link>{d.historyLinkText}
       </p>

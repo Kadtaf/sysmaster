@@ -44,6 +44,8 @@ export type ContentLocale = 'fr' | 'en';
 
 /** Traduction servie : relue ou non par une personne du métier, à reprendre si la fiche française a changé depuis. */
 export interface CommandTranslationInfo { locale: 'en'; reviewed: boolean; outdated: boolean }
+/** Traduction d'un cours ou d'un parcours : même forme que pour les fiches. */
+export type ContentTranslationInfo = CommandTranslationInfo;
 
 export interface CommandDetail extends CommandSummary {
   shell: string | null;
@@ -78,6 +80,8 @@ export interface LearningPathSummary {
   difficulty: Difficulty;
   estHours: number | null;
   courseCount: number;
+  /** Langue des textes renvoyés : 'en' quand une traduction existe pour la langue demandée. */
+  contentLocale: ContentLocale;
 }
 
 // ---------- Diagnostic ----------
@@ -137,6 +141,8 @@ export interface ScreenshotReadingDto {
 export const AiDeductionRequestSchema = z.object({
   platform: z.enum(PLATFORMS).nullable().default(null),
   text: z.string().trim().min(1).max(5000),
+  /** Langue de la question : symptômes reconnus aussi par leurs mots anglais, textes du moteur traduits. */
+  language: z.enum(['fr', 'en']).default('fr'),
 });
 
 export interface AnalyzeResponse {
@@ -260,12 +266,15 @@ export interface PathCourseDto {
   isPremium: boolean;
   lessonCount: number;
   completedCount: number;
+  contentLocale: ContentLocale;
 }
 
 export interface LearningPathDetail extends LearningPathSummary {
   courses: PathCourseDto[];
   /** null si l'utilisateur n'est pas connecté ou pas inscrit. */
   enrollment: EnrollmentDto | null;
+  /** null si le parcours est servi en français. */
+  translation: ContentTranslationInfo | null;
 }
 
 export interface LessonRef {
@@ -295,6 +304,9 @@ export interface CourseDetail {
   prerequisites: { slug: string; title: string; skills: { code: string; name: string }[]; completed: boolean | null }[];
   /** Cours vendu sur la marketplace (null s'il est libre). */
   sale: CourseSaleDto | null;
+  /** Langue des textes du cours ; translation est null s'il est servi en français. */
+  contentLocale: ContentLocale;
+  translation: ContentTranslationInfo | null;
 }
 
 /** Cours ou lab vendu sur la marketplace, vu par la personne qui le consulte. */
@@ -321,6 +333,9 @@ export interface LessonDetail extends LessonRef {
   blockedBy: { slug: string; title: string } | null;
   previous: { slug: string; title: string } | null;
   next: { slug: string; title: string } | null;
+  /** Langue du contenu de la leçon ; translation est null s'il est servi en français. */
+  contentLocale: ContentLocale;
+  translation: ContentTranslationInfo | null;
 }
 
 export interface CompleteLessonResult {

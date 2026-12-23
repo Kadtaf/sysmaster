@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-4 py-10 text-sm text-muted-foreground print:hidden">
             <span>
               {t.layout.tagline}
-              {locale !== 'fr' && <> {t.layout.contentInFrench}</>}
+              {locale !== 'fr' && <> {t.layout.contentTranslated}</>}
             </span>
             <span className="flex flex-wrap gap-x-4 gap-y-1">
               <Link href="/marketplace" className="hover:underline">{t.layout.marketplace}</Link>

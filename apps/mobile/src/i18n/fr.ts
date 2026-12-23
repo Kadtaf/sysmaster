@@ -47,6 +47,8 @@ export const fr = {
   },
   labels: {
     difficulty: { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé', expert: 'Expert' } as Record<Difficulty, string>,
+    /** Avertissement des cours et parcours traduits : vide en français, la version française fait foi. */
+    contentTranslation: { translatedUnreviewed: '', translationOutdated: '', notTranslated: '' },
     /** Le risque est toujours écrit en toutes lettres, jamais seulement signalé par une couleur. */
     risk: { none: 'Aucun risque', low: 'Risque faible', medium: 'Risque moyen', high: 'Risque élevé', critical: 'Risque critique' } as Record<RiskLevel, string>,
     lessonType: { reading: 'Lecture', video: 'Vidéo', interactive: 'Interactif', lab: 'Pratique', quiz: 'Quiz', case_study: 'Étude de cas' } as Record<string, string>,
@@ -123,7 +125,7 @@ export const fr = {
     signedIn: 'Connecté',
     signInText: 'Connectez-vous pour suivre votre progression, valider vos leçons et retrouver votre tableau de bord.',
     language: 'Langue',
-    languageHint: 'Textes de l’application, messages de SysMaster et fiches commandes (traduites du français). Les cours restent en français pour l’instant.',
+    languageHint: 'Textes de l’application, messages de SysMaster, fiches commandes, cours et diagnostic (traduits du français, qui fait foi).',
     offline: 'Hors connexion',
     offlineText: 'Les parcours, cours, leçons et fiches consultés restent lisibles sans réseau. Ils sont stockés sur ce téléphone seulement et effacés à la déconnexion.',
     cleared: 'Contenus effacés',
@@ -209,7 +211,7 @@ export const fr = {
   diagnostic: {
     title: 'Diagnostic',
     intro: 'Décrivez la panne et, si vous l’avez, collez un extrait de journal. Le moteur classe les causes probables et explique pourquoi, avant de proposer un plan d’action.',
-    engineInFrench: '',
+    engineTranslated: '',
     target: 'Sur quoi porte la panne ?',
     platforms: {
       windows: { label: 'Poste Windows', example: 'Mon PC redémarre seul, surtout quand je joue, et les ventilateurs font beaucoup de bruit.', exampleName: 'Mon PC redémarre seul', evidence: 'ex. Event ID 41, Kernel-Power, critique' },

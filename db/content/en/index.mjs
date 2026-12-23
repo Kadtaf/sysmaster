@@ -45,3 +45,35 @@ export const commandTranslations = {
   ...windows05,
   ...windows06,
 };
+
+// Cours, leçons et parcours traduits, chargés par le seed 020. Le cours français fait foi.
+// Une entrée par cours (clé : identifiant d'URL) : title, summary, modules (titres, dans l'ordre
+// et en même nombre qu'en français) et lessons (clé : identifiant de la leçon ; title, objectives
+// en même nombre, contentMd). Slugs, ordre, type, durée, compétences, labs et quiz restent ceux
+// du cours français. Les blocs de code gardent leurs commandes ; seuls les commentaires sont
+// traduits. apps/api/test/cours-anglais.e2e-spec.ts vérifie cet alignement.
+import coursesLinux from './courses-linux.mjs';
+import coursesWindows from './courses-windows.mjs';
+import coursesWindowsServer from './courses-windows-server.mjs';
+import coursesNetwork from './courses-network.mjs';
+import coursesDevops from './courses-devops.mjs';
+import paths from './paths.mjs';
+
+export const courseTranslations = {
+  ...coursesLinux,
+  ...coursesWindows,
+  ...coursesWindowsServer,
+  ...coursesNetwork,
+  ...coursesDevops,
+};
+
+export const pathTranslations = paths;
+
+// Connaissances du moteur de diagnostic (seed 021) : symptoms (clé : code ; label, synonyms
+// anglais) et causes (clé : code ; label, explanation, actionPlan[{step, why}] dans l'ordre et en
+// même nombre qu'en français, rules{symptôme: justification} pour chaque règle, evidence{nom
+// français: nom anglais} pour chaque indice). Codes, probabilités, risques et motifs restent ceux
+// de la cause française. apps/api/test/diagnostic-anglais.e2e-spec.ts vérifie cet alignement.
+import * as diagnostic from './diagnostic.mjs';
+
+export const diagnosticTranslations = { symptoms: diagnostic.symptoms, causes: diagnostic.causes };

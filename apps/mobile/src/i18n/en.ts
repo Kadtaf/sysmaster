@@ -42,6 +42,11 @@ export const en: Messages = {
   },
   labels: {
     difficulty: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert' },
+    contentTranslation: {
+      translatedUnreviewed: 'Translated from French, not yet reviewed by an expert.',
+      translationOutdated: 'The French version has changed since this translation: some parts may be out of date.',
+      notTranslated: 'Not translated yet: shown in French.',
+    },
     risk: { none: 'No risk', low: 'Low risk', medium: 'Medium risk', high: 'High risk', critical: 'Critical risk' },
     lessonType: { reading: 'Reading', video: 'Video', interactive: 'Interactive', lab: 'Hands-on', quiz: 'Quiz', case_study: 'Case study' },
     lessonStatus: { completed: 'Completed', available: 'Available', locked: 'Locked' },
@@ -117,7 +122,7 @@ export const en: Messages = {
     signedIn: 'Signed in',
     signInText: 'Sign in to track your progress, complete your lessons and see your dashboard.',
     language: 'Language',
-    languageHint: 'App texts, SysMaster messages and command sheets (translated from French). Courses are in French for now.',
+    languageHint: 'App texts, SysMaster messages, command sheets, courses and troubleshooting (translated from French, which remains the reference).',
     offline: 'Offline',
     offlineText: 'The paths, courses, lessons and sheets you open stay readable without a network. They are stored on this phone only and erased when you sign out.',
     cleared: 'Content erased',
@@ -203,7 +208,7 @@ export const en: Messages = {
   diagnostic: {
     title: 'Diagnosis',
     intro: 'Describe the failure and, if you have one, paste a log excerpt. The engine ranks the likely causes and explains why, before suggesting an action plan.',
-    engineInFrench: 'The diagnostic engine and its symptoms are in French for now: tick the symptoms, or let the AI spot them in your description.',
+    engineTranslated: 'The engine’s knowledge is translated from French and not yet reviewed by an expert. Describe the problem in English or in French.',
     target: 'What is failing?',
     platforms: {
       windows: { label: 'Windows PC', example: 'My PC restarts on its own, especially when I play games, and the fans are very loud.', exampleName: 'My PC restarts on its own', evidence: 'e.g. Event ID 41, Kernel-Power, critical' },

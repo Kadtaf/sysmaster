@@ -48,7 +48,7 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
     });
     if (!request.useAi) return rules(null);
     if (!user) throw new UnauthorizedException('Connectez-vous pour utiliser l’analyse par l’IA.');
-    if (!this.assisted) return rules('Analyse par l’IA non disponible sur ce serveur : repérage par mots-clés.');
+    if (!this.assisted) return rules(NOTES[locale].unavailable);
     try {
       const res = await this.assisted.extract(user, request.platform, request.description ?? '', request.evidence ?? '', kb.symptoms, locale);
       return {
@@ -57,14 +57,14 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
         extraction: { method: 'ai', note: null, quotes: res.quotes, logFindings: res.logFindings, remainingToday: res.remainingToday },
       };
     } catch (err) {
-      if (err instanceof SymptomExtractionLimitError) return rules(`${err.message} Symptômes repérés par mots-clés.`);
+      if (err instanceof SymptomExtractionLimitError) return rules(NOTES[locale].limit(err.message));
       if (!(err instanceof SymptomExtractionUnavailableError)) throw err;
-      return rules('L’IA est momentanément indisponible : symptômes repérés par mots-clés.');
+      return rules(NOTES[locale].down);
     }
   }
 
   async execute({ request, user, locale }: AnalyzeProblemCommand): Promise<AnalyzeResponse> {
-    const kb = await this.knowledge.load(request.platform);
+    const kb = await this.knowledge.load(request.platform, locale);
     const userId = user?.id ?? null;
 
     const selected = (request.symptoms ?? []).filter((c) => kb.symptoms.some((s) => s.code === c));
@@ -72,7 +72,7 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
     const extracted = found.codes.filter((c) => !selected.includes(c));
     const all = [...selected, ...extracted];
 
-    const result = new DeductionEngine(kb).rank(all, request.evidence ?? '');
+    const result = new DeductionEngine(kb, locale).rank(all, request.evidence ?? '');
 
     const sessionId =
       result.hypotheses.length > 0
@@ -107,8 +107,24 @@ export class AnalyzeProblemHandler implements ICommandHandler<AnalyzeProblemComm
       })),
       clarifyingQuestions: result.clarifyingQuestions.map((q) => ({
         symptom: q.symptom.code,
-        question: `Constatez-vous ceci : « ${q.symptom.label} » ?`,
+        question: NOTES[locale].question(q.symptom.label),
       })),
     };
   }
 }
+
+/** Textes produits par la commande elle-même, dans la langue de la personne. */
+const NOTES = {
+  fr: {
+    unavailable: 'Analyse par l’IA non disponible sur ce serveur : repérage par mots-clés.',
+    limit: (reason: string) => `${reason} Symptômes repérés par mots-clés.`,
+    down: 'L’IA est momentanément indisponible : symptômes repérés par mots-clés.',
+    question: (symptom: string) => `Constatez-vous ceci : « ${symptom} » ?`,
+  },
+  en: {
+    unavailable: 'AI analysis is not available on this server: symptoms spotted by keywords.',
+    limit: (reason: string) => `${reason} Symptoms spotted by keywords.`,
+    down: 'The AI is temporarily unavailable: symptoms spotted by keywords.',
+    question: (symptom: string) => `Do you see this: “${symptom}”?`,
+  },
+} as const;
