@@ -141,6 +141,8 @@ export interface ScreenshotReadingDto {
 export const AiDeductionRequestSchema = z.object({
   platform: z.enum(PLATFORMS).nullable().default(null),
   text: z.string().trim().min(1).max(5000),
+  /** Langue de la question : symptômes reconnus aussi par leurs mots anglais, textes du moteur traduits. */
+  language: z.enum(['fr', 'en']).default('fr'),
 });
 
 export interface AnalyzeResponse {

@@ -2,12 +2,13 @@
 // Génère les seeds des traductions à partir de db/content/en/*.mjs :
 //   db/seeds/019_fiches_anglais.sql (fiches commandes)
 //   db/seeds/020_cours_anglais.sql  (cours, leçons et parcours)
+//   db/seeds/021_diagnostic_anglais.sql (symptômes et causes du moteur de diagnostic)
 // Usage : node infra/scripts/build-translation-seed.mjs [--check]
 //   --check : échoue si un fichier généré n'est pas à jour (utilisé par la CI).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commandTranslations, courseTranslations, pathTranslations } from '../../db/content/en/index.mjs';
+import { commandTranslations, courseTranslations, pathTranslations, diagnosticTranslations } from '../../db/content/en/index.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -87,9 +88,47 @@ COMMIT;
   return { file: '020_cours_anglais.sql', sql, label: `${courses.length} cours, ${lessons} leçons, ${paths.length} parcours traduits` };
 }
 
+function diagnosticSeed() {
+  const symptoms = sorted(diagnosticTranslations.symptoms);
+  const causes = sorted(diagnosticTranslations.causes);
+  for (const [code, t] of symptoms) if (!t.label) throw new Error(`${code} : libellé manquant`);
+  for (const [code, t] of causes) if (!t.label || !t.explanation || !t.actionPlan?.length) throw new Error(`${code} : libellé, explication ou plan manquant`);
+  const sql = `${header(`${symptoms.length} symptômes et ${causes.length} causes du diagnostic traduits en anglais (non relus : reviewed = false).`)}
+-- Rejouable : une traduction relue n'est jamais réécrite ; une traduction non relue est mise à
+-- jour si le texte a changé, et retient alors l'empreinte du texte français comme référence.
+-- Un symptôme ou une cause absent de la base est ignoré.
+-- =============================================================================
+BEGIN;
+
+CREATE FUNCTION pg_temp.seed_symptom(p_code text, p_label text, p_synonyms text[]) RETURNS void LANGUAGE sql AS $fn$
+  INSERT INTO diagnostic.symptom_translations (symptom_code, locale, label, synonyms, source_fingerprint)
+  SELECT code, 'en', p_label, p_synonyms, diagnostic.symptom_fingerprint(code) FROM diagnostic.symptoms WHERE code = p_code
+  ON CONFLICT (symptom_code, locale) DO UPDATE
+    SET label = EXCLUDED.label, synonyms = EXCLUDED.synonyms, source_fingerprint = EXCLUDED.source_fingerprint
+    WHERE NOT diagnostic.symptom_translations.reviewed
+      AND (diagnostic.symptom_translations.label, diagnostic.symptom_translations.synonyms) IS DISTINCT FROM (EXCLUDED.label, EXCLUDED.synonyms);
+$fn$;
+
+CREATE FUNCTION pg_temp.seed_cause(p_code text, p_content jsonb) RETURNS void LANGUAGE sql AS $fn$
+  INSERT INTO diagnostic.cause_translations (cause_code, locale, content, source_fingerprint)
+  SELECT code, 'en', p_content, diagnostic.cause_fingerprint(code) FROM diagnostic.causes WHERE code = p_code
+  ON CONFLICT (cause_code, locale) DO UPDATE
+    SET content = EXCLUDED.content, source_fingerprint = EXCLUDED.source_fingerprint
+    WHERE NOT diagnostic.cause_translations.reviewed AND diagnostic.cause_translations.content IS DISTINCT FROM EXCLUDED.content;
+$fn$;
+
+${symptoms.map(([code, t]) => `SELECT pg_temp.seed_symptom(${lit(code)}, ${lit(t.label)}, ARRAY[${(t.synonyms ?? []).map(lit).join(', ')}]::text[]);`).join('\n')}
+
+${causes.map(([code, t]) => `SELECT pg_temp.seed_cause(${lit(code)}, ${json(t)});`).join('\n')}
+
+COMMIT;
+`;
+  return { file: '021_diagnostic_anglais.sql', sql, label: `${symptoms.length} symptômes, ${causes.length} causes traduits` };
+}
+
 const check = process.argv.includes('--check');
 let stale = false;
-for (const { file, sql, label } of [commandsSeed(), coursesSeed()]) {
+for (const { file, sql, label } of [commandsSeed(), coursesSeed(), diagnosticSeed()]) {
   const out = join(root, 'db', 'seeds', file);
   if (check) {
     let current = '';

@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import respx
 
@@ -75,6 +77,7 @@ async def test_outil_deduction_jeton_et_panne() -> None:
     assert "Surchauffe" in (await tool.context("Mon PC redémarre seul en jeu", "windows") or "")
     sent = route.calls[0].request
     assert sent.headers["x-ai-token"] == "secret"
+    assert json.loads(sent.content)["language"] == "fr"
     route.mock(side_effect=httpx.ConnectError("refusé"))
     assert await tool.context("Mon PC redémarre seul", None) is None
 
@@ -83,7 +86,7 @@ class Engine:
     def __init__(self):
         self.calls = 0
 
-    async def context(self, question, platform):
+    async def context(self, question, platform, language="fr"):
         self.calls += 1
         return render(ENGINE)
 

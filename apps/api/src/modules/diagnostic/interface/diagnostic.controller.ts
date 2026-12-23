@@ -22,10 +22,10 @@ export class DiagnosticController {
   @Get('symptoms')
   @Public()
   @ApiOperation({ summary: 'Symptômes connus pour une plateforme' })
-  symptoms(@Query('platform') platform = 'windows'): Promise<SymptomDto[]> {
+  symptoms(@Query('platform') platform = 'windows', @Headers('accept-language') lang?: string): Promise<SymptomDto[]> {
     // Une plateforme inconnue ferait échouer la conversion en type Postgres (500) : on répond 400.
     if (!(PLATFORMS as readonly string[]).includes(platform)) throw new BadRequestException('Plateforme inconnue.');
-    return this.queries.execute(new ListSymptomsQuery(platform));
+    return this.queries.execute(new ListSymptomsQuery(platform, requestLocale(lang)));
   }
 
   @Post('analyze')

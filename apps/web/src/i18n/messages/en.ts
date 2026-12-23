@@ -11,7 +11,7 @@ export const en: Messages = {
     tagline: 'SysMaster AI Platform. Understand before you run.',
     marketplace: 'Marketplace',
     privacy: 'Privacy and personal data',
-    contentInFrench: 'Learning content is in French for now.',
+    contentTranslated: 'Learning content is translated from French, which remains the reference, and is being reviewed by experts.',
   },
   language: {
     label: 'Language',
@@ -141,8 +141,8 @@ export const en: Messages = {
     lead: 'Describe the problem and, if you have one, paste a log excerpt. The engine ranks the likely causes and explains why, before suggesting an action plan.',
     historyLink: 'My troubleshooting',
     historyLinkText: ': come back and tell us which lead solved the problem.',
-    frenchOnly:
-      'The engine’s knowledge (symptoms, causes, action plans) is in French for now, and it recognises symptoms in French descriptions. In English, tick the symptoms in the list, or let the AI spot them: it understands English.',
+    translationNote:
+      'The engine’s knowledge (symptoms, causes, action plans) is translated from French and not yet reviewed by an expert. It recognises symptoms described in English or in French.',
     platformLegend: 'What is the problem on?',
     platforms: {
       windows: { label: 'Windows PC', short: 'Windows', evidence: 'e.g. Event ID 41, Kernel-Power, critical' },

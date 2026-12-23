@@ -63,7 +63,7 @@ export default function Diagnostic() {
     <Screen>
       <Title>{m.diagnostic.title}</Title>
       <Body muted>{m.diagnostic.intro}</Body>
-      {m.diagnostic.engineInFrench ? <Body muted>{m.diagnostic.engineInFrench}</Body> : null}
+      {m.diagnostic.engineTranslated ? <Body muted>{m.diagnostic.engineTranslated}</Body> : null}
 
       <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{m.diagnostic.target}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

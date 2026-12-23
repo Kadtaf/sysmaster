@@ -68,3 +68,12 @@ export const courseTranslations = {
 };
 
 export const pathTranslations = paths;
+
+// Connaissances du moteur de diagnostic (seed 021) : symptoms (clé : code ; label, synonyms
+// anglais) et causes (clé : code ; label, explanation, actionPlan[{step, why}] dans l'ordre et en
+// même nombre qu'en français, rules{symptôme: justification} pour chaque règle, evidence{nom
+// français: nom anglais} pour chaque indice). Codes, probabilités, risques et motifs restent ceux
+// de la cause française. apps/api/test/diagnostic-anglais.e2e-spec.ts vérifie cet alignement.
+import * as diagnostic from './diagnostic.mjs';
+
+export const diagnosticTranslations = { symptoms: diagnostic.symptoms, causes: diagnostic.causes };
