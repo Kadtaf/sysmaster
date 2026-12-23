@@ -13,6 +13,8 @@ import kubernetes from './commands-kubernetes.mjs';
 import postgresql from './commands-postgresql.mjs';
 import linux01 from './commands-linux-01.mjs';
 import linux02 from './commands-linux-02.mjs';
+import linux03 from './commands-linux-03.mjs';
+import linux04 from './commands-linux-04.mjs';
 
 export const commandTranslations = {
   ...docker,
@@ -20,4 +22,6 @@ export const commandTranslations = {
   ...postgresql,
   ...linux01,
   ...linux02,
+  ...linux03,
+  ...linux04,
 };

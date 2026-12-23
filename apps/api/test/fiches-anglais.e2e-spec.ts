@@ -68,8 +68,8 @@ describeDb('Fiches en anglais (e2e, PostgreSQL)', () => {
       len('examples', r.examples, t.examples);
       const alt = Object.keys(t.alternatives ?? {});
       if (alt.length !== r.alternatives.length || alt.some((s) => !r.alternatives.includes(s))) issues.push(`${r.slug} : alternatives ${alt.join(', ')}`);
-      // Une traduction oubliée se voit à ses accents.
-      if (/[éèàùç]/.test(JSON.stringify({ ...t, commonErrors: t.commonErrors?.map(({ cause, fix }) => ({ cause, fix })) }))) {
+      // Une phrase oubliée en français se voit à ses mots courants (les noms propres gardent leurs accents).
+      if (/\b(les|des|une|est|pour|avec|dans|qui|sur|pas)\b/i.test(JSON.stringify({ ...t, commonErrors: t.commonErrors?.map(({ cause, fix }) => ({ cause, fix })) }))) {
         issues.push(`${r.slug} : texte resté en français`);
       }
     }
