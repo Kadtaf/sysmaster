@@ -98,6 +98,9 @@ export const en: Messages = {
     fix: (f) => `Fix: ${f}`,
     bestPractices: 'Best practices',
     sources: 'Sources',
+    translatedUnreviewed: 'Translated from French, not yet reviewed by an expert.',
+    translationOutdated: 'The French sheet has changed since this translation: some parts may be in French.',
+    notTranslated: 'This sheet has not been translated yet: it is shown in French.',
   },
   troubleshoot: {
     title: 'Troubleshoot',
@@ -114,7 +117,7 @@ export const en: Messages = {
     signedIn: 'Signed in',
     signInText: 'Sign in to track your progress, complete your lessons and see your dashboard.',
     language: 'Language',
-    languageHint: 'App texts and SysMaster messages. Courses and command sheets are in French for now.',
+    languageHint: 'App texts, SysMaster messages and command sheets (translated from French). Courses are in French for now.',
     offline: 'Offline',
     offlineText: 'The paths, courses, lessons and sheets you open stay readable without a network. They are stored on this phone only and erased when you sign out.',
     cleared: 'Content erased',

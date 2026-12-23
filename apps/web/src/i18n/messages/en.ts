@@ -333,7 +333,10 @@ export const en: Messages = {
     readRisks: 'Read the risks above to show the command.',
     copy: 'Copy the syntax',
     noCopy: 'Copy disabled: for a critical command, type it yourself and check every argument.',
-    contentInFrench: 'Entries are written in French for now; searching in French gives the best results.',
+    contentInFrench: 'Entries are translated from French, which remains the reference. Translations have not yet been reviewed by an expert.',
+    translatedUnreviewed: 'Translated from French, not yet reviewed by an expert. The French entry remains the reference.',
+    translationOutdated: 'The French entry has changed since this translation: some parts may be shown in French until the translation is updated.',
+    notTranslated: 'This entry has not been translated yet: it is shown in French.',
   },
   leaderboard: {
     title: 'Leaderboard',

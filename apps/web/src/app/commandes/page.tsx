@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CommandsPage({ searchParams }: { searchParams: Promise<{ q?: string; platform?: string }> }) {
   const { q = '', platform: wanted = '' } = await searchParams;
-  const { t: all } = await getI18n();
+  const { t: all, locale } = await getI18n();
   const t = all.commands;
   const platformLabel = all.labels.platform as Record<string, string>;
   const platform = (COMMAND_PLATFORMS as readonly string[]).includes(wanted) ? wanted : '';
@@ -70,7 +70,7 @@ export default async function CommandsPage({ searchParams }: { searchParams: Pro
                   <Badge>{platformLabel[c.platform] ?? c.platform}</Badge>
                   <RiskBadge level={c.riskLevel} />
                 </div>
-                <CardDescription className="mt-2">{c.summary}</CardDescription>
+                <CardDescription className="mt-2" lang={c.contentLocale !== locale ? c.contentLocale : undefined}>{c.summary}</CardDescription>
               </Card>
             </Link>
           </li>

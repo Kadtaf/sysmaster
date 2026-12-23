@@ -9,6 +9,7 @@ const command = (over: Partial<CommandDetail> = {}): CommandDetail => ({
   context: null, bestPractices: ['Lister avant de supprimer.'], commonErrors: [], risks: [{ level: 'critical', text: 'Suppression définitive.' }],
   requiresAdmin: false, maskedUntilRisksRead: true, copyAllowed: false, parameters: [],
   examples: [{ title: 'Supprimer un dossier', code: 'rm -r ./tmp', explanation: 'Récursif.', isRealCase: true }], alternatives: [], sources: [],
+  contentLocale: 'fr', translation: null,
   ...over,
 });
 

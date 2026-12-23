@@ -1,8 +1,9 @@
-import type { CommandDetail, CommandSummary } from '@sysmaster/contracts';
+import type { CommandDetail, CommandSummary, ContentLocale } from '@sysmaster/contracts';
 
 export type CommandRecord = Omit<CommandDetail, 'maskedUntilRisksRead' | 'copyAllowed'>;
 
 export abstract class CommandReadRepository {
-  abstract search(q: string | undefined, platform: string | undefined, limit: number): Promise<CommandSummary[]>;
-  abstract findBySlug(slug: string): Promise<CommandRecord | null>;
+  /** locale : langue de l'interface ; la traduction est servie (et cherchée) si elle existe. */
+  abstract search(q: string | undefined, platform: string | undefined, limit: number, locale: ContentLocale): Promise<CommandSummary[]>;
+  abstract findBySlug(slug: string, locale: ContentLocale): Promise<CommandRecord | null>;
 }

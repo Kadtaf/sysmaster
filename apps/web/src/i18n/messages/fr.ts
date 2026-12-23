@@ -336,6 +336,9 @@ export const fr = {
     copy: 'Copier la syntaxe',
     noCopy: 'Copie désactivée : pour une commande critique, tapez-la vous-même en vérifiant chaque argument.',
     contentInFrench: '',
+    translatedUnreviewed: '',
+    translationOutdated: '',
+    notTranslated: '',
   },
   leaderboard: {
     title: 'Classement',

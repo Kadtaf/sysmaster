@@ -1,0 +1,15 @@
+// Fiches commandes traduites en anglais, chargées par le seed 019
+// (infra/scripts/build-translation-seed.mjs). La fiche française fait foi.
+//
+// Une entrée par fiche (clé : identifiant d'URL), avec les seuls textes, dans l'ordre de la fiche
+// française : bestPractices, commonErrors, risks, parameters et examples ont la même longueur
+// qu'en français. Restent tels quels : la commande, le code des exemples, les niveaux de risque,
+// les messages d'erreur réels du système (error n'est donné que si le libellé français n'en est
+// pas un) et les sources. apps/api/test/fiches-anglais.e2e-spec.ts vérifie cet alignement.
+//
+// Traduction non relue par une personne du métier : le site et le mobile le signalent.
+import docker from './commands-docker.mjs';
+
+export const commandTranslations = {
+  ...docker,
+};
