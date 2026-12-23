@@ -9,7 +9,11 @@
 //
 // Traduction non relue par une personne du métier : le site et le mobile le signalent.
 import docker from './commands-docker.mjs';
+import kubernetes from './commands-kubernetes.mjs';
+import postgresql from './commands-postgresql.mjs';
 
 export const commandTranslations = {
   ...docker,
+  ...kubernetes,
+  ...postgresql,
 };
