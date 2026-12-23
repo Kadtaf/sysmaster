@@ -76,6 +76,15 @@ describeDb('Fiches en anglais (e2e, PostgreSQL)', () => {
     expect(issues).toEqual([]);
   });
 
+  it('chaque fiche publiée a sa traduction anglaise', async () => {
+    const { rows } = await pool.query<{ slug: string }>(`
+      SELECT c.slug FROM kb.commands c
+       WHERE c.status = 'published'
+         AND NOT EXISTS (SELECT 1 FROM kb.command_translations t WHERE t.command_id = c.id AND t.locale = 'en')
+       ORDER BY c.slug`);
+    expect(rows.map((r) => r.slug)).toEqual([]);
+  });
+
   it('sert la fiche traduite en anglais, la fiche française sinon ; commande, code et risques inchangés', async () => {
     const get = (lang: string) => request(app.getHttpServer()).get('/api/v1/kb/commands/docker-ps').set('Accept-Language', lang).expect(200);
     const fr = (await get('fr')).body;

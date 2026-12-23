@@ -19,6 +19,12 @@ import linux05 from './commands-linux-05.mjs';
 import linux06 from './commands-linux-06.mjs';
 import linux07 from './commands-linux-07.mjs';
 import linux08 from './commands-linux-08.mjs';
+import windows01 from './commands-windows-01.mjs';
+import windows02 from './commands-windows-02.mjs';
+import windows03 from './commands-windows-03.mjs';
+import windows04 from './commands-windows-04.mjs';
+import windows05 from './commands-windows-05.mjs';
+import windows06 from './commands-windows-06.mjs';
 
 export const commandTranslations = {
   ...docker,
@@ -32,4 +38,10 @@ export const commandTranslations = {
   ...linux06,
   ...linux07,
   ...linux08,
+  ...windows01,
+  ...windows02,
+  ...windows03,
+  ...windows04,
+  ...windows05,
+  ...windows06,
 };
