@@ -42,6 +42,11 @@ export const en: Messages = {
   },
   labels: {
     difficulty: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert' },
+    contentTranslation: {
+      translatedUnreviewed: 'Translated from French, not yet reviewed by an expert.',
+      translationOutdated: 'The French version has changed since this translation: some parts may be out of date.',
+      notTranslated: 'Not translated yet: shown in French.',
+    },
     risk: { none: 'No risk', low: 'Low risk', medium: 'Medium risk', high: 'High risk', critical: 'Critical risk' },
     lessonType: { reading: 'Reading', video: 'Video', interactive: 'Interactive', lab: 'Hands-on', quiz: 'Quiz', case_study: 'Case study' },
     lessonStatus: { completed: 'Completed', available: 'Available', locked: 'Locked' },

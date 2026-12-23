@@ -6,13 +6,14 @@ import { Badge, Body, Button, Card, ErrorView, Loading, OfflineBanner, Row, Scre
 import { ApiError, OfflineError } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth/auth-context';
 import { useI18n } from '../../../i18n';
+import { translationNotice } from '../../../lib/content-translation';
 import { useApi } from '../../../lib/use-api';
 
 export default function LessonScreen() {
   const { slug, lecon } = useLocalSearchParams<{ slug: string; lecon: string }>();
   const router = useRouter();
   const { api, status } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const q = useApi<LessonDetail>(`/learning/courses/${encodeURIComponent(slug)}/lessons/${encodeURIComponent(lecon)}`);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<CompleteLessonResult | null>(null);
@@ -21,6 +22,7 @@ export default function LessonScreen() {
   if (q.loading && !q.data) return <Screen><Loading /></Screen>;
   if (q.error || !q.data) return <Screen><ErrorView error={q.error ?? new Error()} onRetry={q.reload} /></Screen>;
   const lesson = q.data;
+  const notice = translationNotice(locale, lesson.translation, t.labels.contentTranslation);
   const completed = Boolean(done) || lesson.status === 'completed';
   const next = done?.next ?? lesson.next;
 
@@ -46,6 +48,7 @@ export default function LessonScreen() {
       <OfflineBanner since={q.offlineSince} />
       <Body muted>{lesson.courseTitle} · {lesson.moduleTitle}</Body>
       <Title>{lesson.title}</Title>
+      {notice ? <Body muted>{notice}</Body> : null}
       <Row>
         <Badge>{t.labels.lessonType[lesson.type] ?? lesson.type}</Badge>
         {lesson.estMinutes ? <Badge>{t.common.minutes(lesson.estMinutes)}</Badge> : null}

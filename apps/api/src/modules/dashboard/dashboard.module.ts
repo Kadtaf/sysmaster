@@ -1,4 +1,4 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Headers, Module } from '@nestjs/common';
 import { CqrsModule, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { DashboardDto, EnrollmentDto, PlacementResultDto, RecommendationDto } from '@sysmaster/contracts';
@@ -9,6 +9,7 @@ import type { AuthenticatedUser } from '../iam/domain/identity';
 import { CurrentUser } from '../iam/interface/auth.decorators';
 import type { NextLesson, SkillProgress } from '../learning/application/ports';
 import { MyEnrollmentsQuery, NextLessonsQuery, SkillProgressQuery } from '../learning/application/queries';
+import { requestLocale } from '../../shared/i18n/localize';
 
 /**
  * Tableau de bord : composition côté lecture (BFF). Il n'a pas de données propres : il interroge
@@ -23,12 +24,13 @@ export class DashboardController {
 
   @Get()
   @ApiOperation({ summary: 'Progression, compétences, points forts et faibles, recommandations, XP et badges' })
-  async get(@CurrentUser() user: AuthenticatedUser): Promise<DashboardDto> {
+  async get(@CurrentUser() user: AuthenticatedUser, @Headers('accept-language') lang?: string): Promise<DashboardDto> {
+    const locale = requestLocale(lang);
     const [gamification, enrollments, skills, nextLessons, placements] = await Promise.all([
       this.queries.execute<GetGamificationProfileQuery, GamificationProfile>(new GetGamificationProfileQuery(user.id)),
-      this.queries.execute<MyEnrollmentsQuery, EnrollmentDto[]>(new MyEnrollmentsQuery(user.id)),
+      this.queries.execute<MyEnrollmentsQuery, EnrollmentDto[]>(new MyEnrollmentsQuery(user.id, locale)),
       this.queries.execute<SkillProgressQuery, SkillProgress[]>(new SkillProgressQuery(user.id)),
-      this.queries.execute<NextLessonsQuery, NextLesson[]>(new NextLessonsQuery(user.id)),
+      this.queries.execute<NextLessonsQuery, NextLesson[]>(new NextLessonsQuery(user.id, locale)),
       this.queries.execute<MyPlacementResultsQuery, PlacementResultDto[]>(new MyPlacementResultsQuery(user.id)),
     ]);
     const scored = skills.map((s) => ({ ...s, pct: s.totalLessons ? Math.round((100 * s.completedLessons) / s.totalLessons) : 0 }));

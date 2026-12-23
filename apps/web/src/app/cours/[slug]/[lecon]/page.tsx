@@ -13,6 +13,7 @@ import { formatPrice } from '@/lib/billing';
 import { INTL_LOCALE } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
 import { serverAccessToken } from '@/lib/session';
+import { contentTranslation } from '@/lib/content-translation';
 import { CompleteLesson } from './complete-lesson';
 
 export const dynamic = 'force-dynamic';
@@ -49,14 +50,16 @@ export default async function LessonPage({ params }: Props) {
     throw e;
   }
   if (!lesson) notFound();
+  const { lang, notice } = contentTranslation(locale, lesson.contentLocale, lesson.translation, t.labels.contentTranslation);
 
   return (
     <article className="mx-auto max-w-3xl space-y-8">
       <header>
         <Link href={`/cours/${lesson.courseSlug}`} className="text-sm text-muted-foreground hover:text-foreground">
-          ← {lesson.courseTitle} · {lesson.moduleTitle}
+          ← <span lang={lang}>{lesson.courseTitle} · {lesson.moduleTitle}</span>
         </Link>
-        <h1 className="mt-2 text-3xl font-bold">{lesson.title}</h1>
+        <h1 className="mt-2 text-3xl font-bold" lang={lang}>{lesson.title}</h1>
+        {notice && <p className="mt-2 text-sm text-muted-foreground">{notice}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{(t.labels.lessonType as Record<string, string>)[lesson.type] ?? lesson.type}</Badge>
           {lesson.estMinutes && <Badge>{t.labels.minutes(lesson.estMinutes)}</Badge>}
@@ -66,13 +69,13 @@ export default async function LessonPage({ params }: Props) {
       {lesson.objectives.length > 0 && (
         <Card className="bg-muted/40">
           <p className="flex items-center gap-2 font-medium"><Target className="size-4 text-primary" aria-hidden /> {t.lesson.objectives}</p>
-          <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">
+          <ul className="mt-2 list-disc space-y-1 pl-6 text-sm" lang={lang}>
             {lesson.objectives.map((o) => <li key={o}>{o}</li>)}
           </ul>
         </Card>
       )}
 
-      <Markdown>{lesson.contentMd}</Markdown>
+      <div lang={lang}><Markdown>{lesson.contentMd}</Markdown></div>
 
       <CompleteLesson
         lessonId={lesson.id}
@@ -85,10 +88,10 @@ export default async function LessonPage({ params }: Props) {
 
       <nav className="flex justify-between gap-4 border-t pt-6 text-sm" aria-label={t.lesson.neighbours}>
         {lesson.previous ? (
-          <Link href={`/cours/${lesson.courseSlug}/${lesson.previous.slug}`} className="hover:underline">← {lesson.previous.title}</Link>
+          <Link href={`/cours/${lesson.courseSlug}/${lesson.previous.slug}`} className="hover:underline">← <span lang={lang}>{lesson.previous.title}</span></Link>
         ) : <span />}
         {lesson.next && (
-          <Link href={`/cours/${lesson.courseSlug}/${lesson.next.slug}`} className="text-right hover:underline">{lesson.next.title} →</Link>
+          <Link href={`/cours/${lesson.courseSlug}/${lesson.next.slug}`} className="text-right hover:underline"><span lang={lang}>{lesson.next.title}</span> →</Link>
         )}
       </nav>
     </article>

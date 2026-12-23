@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Génère db/seeds/019_fiches_anglais.sql à partir de db/content/en/*.mjs.
+// Génère les seeds des traductions à partir de db/content/en/*.mjs :
+//   db/seeds/019_fiches_anglais.sql (fiches commandes)
+//   db/seeds/020_cours_anglais.sql  (cours, leçons et parcours)
 // Usage : node infra/scripts/build-translation-seed.mjs [--check]
-//   --check : échoue si le fichier généré n'est pas à jour (utilisé par la CI).
+//   --check : échoue si un fichier généré n'est pas à jour (utilisé par la CI).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commandTranslations } from '../../db/content/en/index.mjs';
+import { commandTranslations, courseTranslations, pathTranslations } from '../../db/content/en/index.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const out = join(root, 'db', 'seeds', '019_fiches_anglais.sql');
 
 const json = (v) => {
   const s = JSON.stringify(v);
@@ -16,17 +17,18 @@ const json = (v) => {
   return `$json$${s}$json$::jsonb`;
 };
 const lit = (s) => `'${String(s).replaceAll("'", "''")}'`;
+const sorted = (o) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b));
 
-const entries = Object.entries(commandTranslations).sort(([a], [b]) => a.localeCompare(b));
-for (const [slug, t] of entries) {
-  if (!t.summary) throw new Error(`${slug} : résumé manquant`);
-}
-
-const sql = `-- =============================================================================
+const header = (what) => `-- =============================================================================
 -- FICHIER GÉNÉRÉ par infra/scripts/build-translation-seed.mjs à partir de db/content/en/.
 -- Ne pas modifier à la main : modifier db/content/en puis relancer le script.
 --
--- ${entries.length} fiches commandes traduites en anglais (non relues : reviewed = false).
+-- ${what}`;
+
+function commandsSeed() {
+  const entries = sorted(commandTranslations);
+  for (const [slug, t] of entries) if (!t.summary) throw new Error(`${slug} : résumé manquant`);
+  const sql = `${header(`${entries.length} fiches commandes traduites en anglais (non relues : reviewed = false).`)}
 -- Rejouable : une traduction relue n'est jamais réécrite ; une traduction non relue est mise à
 -- jour si le texte a changé, et prend alors la date de la fiche française comme référence.
 -- Une fiche absente de la base (pas encore publiée) est ignorée.
@@ -45,20 +47,66 @@ ${entries.map(([slug, t]) => `SELECT pg_temp.seed_translation(${lit(slug)}, ${js
 
 COMMIT;
 `;
-
-if (process.argv.includes('--check')) {
-  let current = '';
-  try {
-    current = readFileSync(out, 'utf8');
-  } catch {
-    // Fichier absent : il n'est pas à jour.
-  }
-  if (current !== sql) {
-    console.error('db/seeds/019_fiches_anglais.sql n’est pas à jour : lancer node infra/scripts/build-translation-seed.mjs');
-    process.exit(1);
-  }
-  console.log(`✓ seed 019 à jour (${entries.length} fiches traduites)`);
-} else {
-  writeFileSync(out, sql);
-  console.log(`✓ db/seeds/019_fiches_anglais.sql (${entries.length} fiches traduites)`);
+  return { file: '019_fiches_anglais.sql', sql, label: `${entries.length} fiches traduites` };
 }
+
+function coursesSeed() {
+  const courses = sorted(courseTranslations);
+  const paths = sorted(pathTranslations);
+  for (const [slug, t] of [...courses, ...paths]) if (!t.title || !t.summary) throw new Error(`${slug} : titre ou résumé manquant`);
+  const lessons = courses.reduce((n, [, t]) => n + Object.keys(t.lessons ?? {}).length, 0);
+  const sql = `${header(`${courses.length} cours (${lessons} leçons) et ${paths.length} parcours traduits en anglais (non relus : reviewed = false).`)}
+-- Rejouable : une traduction relue n'est jamais réécrite ; une traduction non relue est mise à
+-- jour si le texte a changé, et retient alors l'empreinte du texte français comme référence.
+-- Un cours ou un parcours absent de la base est ignoré.
+-- =============================================================================
+BEGIN;
+
+CREATE FUNCTION pg_temp.seed_course(p_slug text, p_content jsonb) RETURNS void LANGUAGE sql AS $fn$
+  INSERT INTO learning.course_translations (course_id, locale, content, source_fingerprint)
+  SELECT id, 'en', p_content, learning.course_fingerprint(id) FROM learning.courses WHERE slug = p_slug
+  ON CONFLICT (course_id, locale) DO UPDATE
+    SET content = EXCLUDED.content, source_fingerprint = EXCLUDED.source_fingerprint
+    WHERE NOT learning.course_translations.reviewed AND learning.course_translations.content IS DISTINCT FROM EXCLUDED.content;
+$fn$;
+
+CREATE FUNCTION pg_temp.seed_path(p_slug text, p_content jsonb) RETURNS void LANGUAGE sql AS $fn$
+  INSERT INTO learning.path_translations (path_id, locale, content, source_fingerprint)
+  SELECT id, 'en', p_content, learning.path_fingerprint(id) FROM learning.learning_paths WHERE slug = p_slug
+  ON CONFLICT (path_id, locale) DO UPDATE
+    SET content = EXCLUDED.content, source_fingerprint = EXCLUDED.source_fingerprint
+    WHERE NOT learning.path_translations.reviewed AND learning.path_translations.content IS DISTINCT FROM EXCLUDED.content;
+$fn$;
+
+${courses.map(([slug, t]) => `SELECT pg_temp.seed_course(${lit(slug)}, ${json(t)});`).join('\n')}
+
+${paths.map(([slug, t]) => `SELECT pg_temp.seed_path(${lit(slug)}, ${json(t)});`).join('\n')}
+
+COMMIT;
+`;
+  return { file: '020_cours_anglais.sql', sql, label: `${courses.length} cours, ${lessons} leçons, ${paths.length} parcours traduits` };
+}
+
+const check = process.argv.includes('--check');
+let stale = false;
+for (const { file, sql, label } of [commandsSeed(), coursesSeed()]) {
+  const out = join(root, 'db', 'seeds', file);
+  if (check) {
+    let current = '';
+    try {
+      current = readFileSync(out, 'utf8');
+    } catch {
+      // Fichier absent : il n'est pas à jour.
+    }
+    if (current !== sql) {
+      console.error(`db/seeds/${file} n’est pas à jour : lancer node infra/scripts/build-translation-seed.mjs`);
+      stale = true;
+    } else {
+      console.log(`✓ ${file} à jour (${label})`);
+    }
+  } else {
+    writeFileSync(out, sql);
+    console.log(`✓ db/seeds/${file} (${label})`);
+  }
+}
+if (stale) process.exit(1);

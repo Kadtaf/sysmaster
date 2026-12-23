@@ -251,6 +251,8 @@ export const fr = {
       kubernetes: 'Kubernetes', postgresql: 'PostgreSQL', mysql: 'MySQL', software: 'Logiciels', cross_platform: 'Multiplateforme',
     },
     lessonStatus: { completed: 'Validée', available: 'Disponible', locked: 'Verrouillée : validez d’abord la leçon précédente' },
+    // Avertissement des contenus traduits : vide en français, la version française fait foi.
+    contentTranslation: { translatedUnreviewed: '', translationOutdated: '', notTranslated: '' },
     hours: (n: number) => `${n} h`,
     minutes: (n: number) => `${n} min`,
     ago: { now: 'à l’instant', minutes: (n: number) => `il y a ${n} min`, hours: (n: number) => `il y a ${n} h`, days: (n: number) => `il y a ${n} j` },

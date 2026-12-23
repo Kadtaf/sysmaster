@@ -1,8 +1,11 @@
-import type { EnrollmentDto, LearningPathSummary, LessonType, Difficulty, Platform, SkillNodeDto } from '@sysmaster/contracts';
+import type {
+  ContentLocale, ContentTranslationInfo, EnrollmentDto, LearningPathSummary, LessonType, Difficulty, Platform, SkillNodeDto,
+} from '@sysmaster/contracts';
 import type { CourseSkills, SkillEdge } from '../domain/prerequisites';
 
 export interface PathRecord extends LearningPathSummary {
   id: string;
+  translation: ContentTranslationInfo | null;
   courses: {
     id: string;
     slug: string;
@@ -11,6 +14,7 @@ export interface PathRecord extends LearningPathSummary {
     platform: Platform;
     difficulty: Difficulty;
     isPremium: boolean;
+    contentLocale: ContentLocale;
     lessonIds: string[];
   }[];
 }
@@ -32,6 +36,9 @@ export interface CourseOutline {
   difficulty: Difficulty;
   isPremium: boolean;
   modules: { title: string; lessons: OutlineLesson[] }[];
+  /** Langue des textes ; translation est null quand le cours est servi en français. */
+  contentLocale: ContentLocale;
+  translation: ContentTranslationInfo | null;
 }
 
 /** Qui consulte : un compte, et s'il fait partie de l'équipe (relecture, administration). */
@@ -71,14 +78,15 @@ export abstract class AcademyRepository {
   /** Compétences travaillées par les leçons des parcours suivis (toutes si aucun parcours). */
   abstract skillProgress(userId: string): Promise<SkillProgress[]>;
   /** Pour chaque parcours en cours : la prochaine leçon à valider. */
-  abstract nextLessons(userId: string): Promise<NextLesson[]>;
-  abstract listPaths(): Promise<LearningPathSummary[]>;
-  abstract findPath(slug: string): Promise<PathRecord | null>;
-  abstract findCourseOutline(by: { slug: string } | { lessonId: string }): Promise<CourseOutline | null>;
+  abstract nextLessons(userId: string, locale?: ContentLocale): Promise<NextLesson[]>;
+  abstract listPaths(locale?: ContentLocale): Promise<LearningPathSummary[]>;
+  abstract findPath(slug: string, locale?: ContentLocale): Promise<PathRecord | null>;
+  abstract findCourseOutline(by: { slug: string } | { lessonId: string }, locale?: ContentLocale): Promise<CourseOutline | null>;
   abstract courseSale(courseId: string, viewer: Viewer | null): Promise<CourseSaleState | null>;
-  abstract findLessonContent(lessonId: string): Promise<{ contentMd: string; objectives: string[] } | null>;
+  /** Contenu traduit dans la langue demandée quand il existe ; sinon le texte français. */
+  abstract findLessonContent(lessonId: string, locale?: ContentLocale): Promise<{ contentMd: string; objectives: string[] } | null>;
   abstract completedLessonIds(userId: string, lessonIds: string[]): Promise<Set<string>>;
-  abstract enrollmentsOf(userId: string): Promise<EnrollmentDto[]>;
+  abstract enrollmentsOf(userId: string, locale?: ContentLocale): Promise<EnrollmentDto[]>;
   /** Idempotent. Recalcule la progression (des leçons ont pu être validées avant l'inscription). */
   abstract enroll(userId: string, pathId: string): Promise<void>;
   /**
@@ -91,7 +99,7 @@ export abstract class AcademyRepository {
   abstract skillGraph(): Promise<SkillNodeDto[]>;
   abstract skillEdges(): Promise<SkillEdge[]>;
   /** Compétences enseignées par chaque cours publié. */
-  abstract courseSkills(): Promise<CourseSkills[]>;
+  abstract courseSkills(locale?: ContentLocale): Promise<CourseSkills[]>;
   /** Cours dont l'utilisateur a validé toutes les leçons. */
   abstract completedCourses(userId: string, courseIds: string[]): Promise<Set<string>>;
   /** Remplace les prérequis d'une compétence et l'inscrit au journal d'audit (même transaction). */

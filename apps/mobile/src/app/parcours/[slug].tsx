@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { Badge, Body, Button, Card, ErrorView, Loading, OfflineBanner, ProgressBar, Row, Screen, Title } from '../../components/ui';
 import { useAuth } from '../../lib/auth/auth-context';
 import { useI18n } from '../../i18n';
+import { translationNotice } from '../../lib/content-translation';
 import { useApi } from '../../lib/use-api';
 
 export default function PathScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { api, status, signIn } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const q = useApi<LearningPathDetail>(`/learning/paths/${encodeURIComponent(slug)}`);
   const [busy, setBusy] = useState(false);
   const [enrollment, setEnrollment] = useState<EnrollmentDto | null>(null);
@@ -19,6 +20,7 @@ export default function PathScreen() {
   if (q.loading && !q.data) return <Screen><Loading /></Screen>;
   if (q.error || !q.data) return <Screen><ErrorView error={q.error ?? new Error()} onRetry={q.reload} /></Screen>;
   const path = q.data;
+  const notice = translationNotice(locale, path.translation, t.labels.contentTranslation);
   const current = enrollment ?? path.enrollment;
 
   const enroll = async () => {
@@ -39,6 +41,7 @@ export default function PathScreen() {
       <OfflineBanner since={q.offlineSince} />
       <Title>{path.title}</Title>
       <Body>{path.summary}</Body>
+      {notice ? <Body muted>{notice}</Body> : null}
       <Row>
         <Badge>{t.labels.difficulty[path.difficulty]}</Badge>
         {path.estHours ? <Badge>{t.common.hours(path.estHours)}</Badge> : null}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
@@ -8,6 +8,7 @@ import { SkillPrerequisitesSchema } from '@sysmaster/contracts';
 import { hasAnyRole, type AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, OptionalAuth, Public, Roles } from '../../iam/interface/auth.decorators';
 import { parse } from '../../editorial/application/editorial.service';
+import { requestLocale } from '../../../shared/i18n/localize';
 import { CompleteLessonCommand, EnrollCommand, SetSkillPrerequisitesCommand } from '../application/commands';
 import { GetCourseQuery, GetLessonQuery, GetPathQuery, ListPathsQuery, MyEnrollmentsQuery, SkillGraphQuery } from '../application/queries';
 
@@ -25,29 +26,37 @@ export class LearningController {
 
   @Get('learning/paths')
   @Public()
-  paths(): Promise<LearningPathSummary[]> {
-    return this.queries.execute(new ListPathsQuery());
+  paths(@Headers('accept-language') lang?: string): Promise<LearningPathSummary[]> {
+    return this.queries.execute(new ListPathsQuery(requestLocale(lang)));
   }
 
   @Get('learning/paths/:slug')
   @OptionalAuth()
   @ApiOperation({ summary: 'Parcours, ses cours et, si connecté, la progression' })
-  path(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | null): Promise<LearningPathDetail> {
-    return this.queries.execute(new GetPathQuery(slug, user?.id ?? null));
+  path(
+    @Param('slug') slug: string,
+    @CurrentUser() user: AuthenticatedUser | null,
+    @Headers('accept-language') lang?: string,
+  ): Promise<LearningPathDetail> {
+    return this.queries.execute(new GetPathQuery(slug, user?.id ?? null, requestLocale(lang)));
   }
 
   @Post('learning/paths/:slug/enroll')
   @HttpCode(200)
   @ApiOperation({ summary: 'S\'inscrire à un parcours (idempotent)' })
-  enroll(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser): Promise<EnrollmentDto> {
-    return this.commands.execute(new EnrollCommand(slug, user.id));
+  enroll(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser, @Headers('accept-language') lang?: string): Promise<EnrollmentDto> {
+    return this.commands.execute(new EnrollCommand(slug, user.id, requestLocale(lang)));
   }
 
   @Get('learning/courses/:slug')
   @OptionalAuth()
   @ApiOperation({ summary: 'Plan du cours ; avec un compte, état de chaque leçon (validée, disponible, verrouillée)' })
-  course(@Param('slug') slug: string, @CurrentUser() user: AuthenticatedUser | null): Promise<CourseDetail> {
-    return this.queries.execute(new GetCourseQuery(slug, user?.id ?? null, user ? isStaff(user) : false));
+  course(
+    @Param('slug') slug: string,
+    @CurrentUser() user: AuthenticatedUser | null,
+    @Headers('accept-language') lang?: string,
+  ): Promise<CourseDetail> {
+    return this.queries.execute(new GetCourseQuery(slug, user?.id ?? null, user ? isStaff(user) : false, requestLocale(lang)));
   }
 
   @Get('learning/courses/:course/lessons/:lesson')
@@ -57,21 +66,26 @@ export class LearningController {
     @Param('course') course: string,
     @Param('lesson') lesson: string,
     @CurrentUser() user: AuthenticatedUser | null,
+    @Headers('accept-language') lang?: string,
   ): Promise<LessonDetail> {
-    return this.queries.execute(new GetLessonQuery(course, lesson, user?.id ?? null, user ? isStaff(user) : false));
+    return this.queries.execute(new GetLessonQuery(course, lesson, user?.id ?? null, user ? isStaff(user) : false, requestLocale(lang)));
   }
 
   @Post('learning/lessons/:id/complete')
   @HttpCode(200)
   @ApiOperation({ summary: 'Valider une leçon ; 409 si la leçon précédente n\'est pas validée' })
-  complete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser): Promise<CompleteLessonResult> {
-    return this.commands.execute(new CompleteLessonCommand(id, user.id, isStaff(user)));
+  complete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('accept-language') lang?: string,
+  ): Promise<CompleteLessonResult> {
+    return this.commands.execute(new CompleteLessonCommand(id, user.id, isStaff(user), requestLocale(lang)));
   }
 
   @Get('me/learning')
   @ApiOperation({ summary: 'Parcours suivis par l\'utilisateur connecté' })
-  mine(@CurrentUser() user: AuthenticatedUser): Promise<EnrollmentDto[]> {
-    return this.queries.execute(new MyEnrollmentsQuery(user.id));
+  mine(@CurrentUser() user: AuthenticatedUser, @Headers('accept-language') lang?: string): Promise<EnrollmentDto[]> {
+    return this.queries.execute(new MyEnrollmentsQuery(user.id, requestLocale(lang)));
   }
 
   @Get('learning/skills')
