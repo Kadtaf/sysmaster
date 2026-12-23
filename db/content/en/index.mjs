@@ -17,6 +17,8 @@ import linux03 from './commands-linux-03.mjs';
 import linux04 from './commands-linux-04.mjs';
 import linux05 from './commands-linux-05.mjs';
 import linux06 from './commands-linux-06.mjs';
+import linux07 from './commands-linux-07.mjs';
+import linux08 from './commands-linux-08.mjs';
 
 export const commandTranslations = {
   ...docker,
@@ -28,4 +30,6 @@ export const commandTranslations = {
   ...linux04,
   ...linux05,
   ...linux06,
+  ...linux07,
+  ...linux08,
 };
