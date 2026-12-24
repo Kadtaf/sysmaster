@@ -695,7 +695,7 @@ export const fr = {
   assistant: {
     title: 'Assistant',
     lead: 'Posez une question d\'administration système. Chaque réponse explique pourquoi, comment et quand agir, avec les risques, et cite les fiches de la base de connaissances sur lesquelles elle s\'appuie.',
-    sourcesInFrench: '',
+    sourcesTranslated: '',
     levels: { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé' },
     anyPlatform: 'Indifférent',
     notFound: 'Conversation introuvable.',

@@ -115,7 +115,7 @@ async def prepare(req: AskRequest, retriever: Retriever, tools: Tools | None) ->
     r = route(req.question, req.platform)
     p: Plan = plan(r.agent, r.domain, tools.settings)
     if isinstance(retriever, CompositeRetriever):
-        retriever = retriever.restricted(p.tools, p.doc_sources)
+        retriever = retriever.restricted(p.tools, p.doc_sources).in_language(req.language)
     queries, usage = await rewrite(tools.rewriter, req.question) if tools.rewriter else ([], Usage())
     documents = await retrieve(retriever, req.question, req.platform, r.domain, queries)
     if tools.observe is not None:
