@@ -5,7 +5,8 @@ plein texte de l'API ne retrouve la bonne fiche que si les mots coïncident ; av
 trompe souvent (évaluation du 1er décembre 2026). Le vecteur dense rapproche les formulations de même sens.
 
 Ce que l'index contient : seulement de quoi retrouver une fiche (nom, résumé, « quand l'utiliser »,
-« pourquoi »). Le contenu envoyé au modèle est toujours relu auprès de l'API au moment de la question :
+« pourquoi »), en français et, quand elle est traduite, en anglais : une question anglaise retrouve
+ainsi la fiche par ses mots anglais (vecteur creux), pas seulement par le sens. Le contenu envoyé au modèle est toujours relu auprès de l'API au moment de la question :
 une fiche dépubliée ou corrigée n'est jamais servie depuis un index périmé.
 """
 
@@ -32,6 +33,12 @@ class KbEntry:
     slug: str
     platform: str
     text: str
+    lang: str = "fr"
+
+    @property
+    def key(self) -> str:
+        """Une entrée par fiche et par langue ; le français garde la clé d'origine (pas de réindexation)."""
+        return self.slug if self.lang == "fr" else f"{self.slug}:{self.lang}"
 
     @property
     def digest(self) -> str:
@@ -39,11 +46,12 @@ class KbEntry:
 
     @classmethod
     def from_command(cls, c: dict) -> "KbEntry":
-        return cls(slug=c["slug"], platform=c["platform"], text="\n".join(str(c.get(k) or "") for k in FIELDS).strip())
+        text = "\n".join(str(c.get(k) or "") for k in FIELDS).strip()
+        return cls(slug=c["slug"], platform=c["platform"], text=text, lang=c.get("contentLocale") or "fr")
 
 
-def _point_id(slug: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"sysmaster:kb:{slug}"))
+def _point_id(key: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"sysmaster:kb:{key}"))
 
 
 @dataclass(frozen=True)
@@ -79,12 +87,12 @@ class KbIndex:
         await self.client.create_payload_index(self.collection, "platform", m.PayloadSchemaType.KEYWORD)
 
     async def _existing(self) -> dict[str, str]:
-        """slug → empreinte du texte indexé."""
+        """clé (fiche et langue) → empreinte du texte indexé."""
         found: dict[str, str] = {}
         offset = None
         while True:
-            points, offset = await self.client.scroll(self.collection, limit=256, offset=offset, with_payload=["slug", "digest"])
-            found.update({p.payload["slug"]: p.payload["digest"] for p in points})
+            points, offset = await self.client.scroll(self.collection, limit=256, offset=offset, with_payload=["slug", "key", "digest"])
+            found.update({p.payload.get("key", p.payload["slug"]): p.payload["digest"] for p in points})
             if offset is None:
                 return found
 
@@ -92,9 +100,9 @@ class KbIndex:
         """Aligne l'index sur la liste complète des fiches publiées : ajoute, met à jour, retire.
         Seules les fiches dont le texte a changé sont recalculées (le plongement est la partie coûteuse)."""
         await self.ensure_collection()
-        wanted = {e.slug: e for e in entries}
+        wanted = {e.key: e for e in entries}
         existing = await self._existing()
-        changed = [e for e in wanted.values() if existing.get(e.slug) != e.digest]
+        changed = [e for e in wanted.values() if existing.get(e.key) != e.digest]
         if changed:
             dense = await asyncio.to_thread(self.embedder.embed, [e.text for e in changed], "passage")
             points = []
@@ -105,17 +113,20 @@ class KbIndex:
                     vectors["sparse"] = m.SparseVector(indices=idx, values=val)
                 points.append(
                     m.PointStruct(
-                        id=_point_id(e.slug), vector=vectors, payload={"slug": e.slug, "platform": e.platform, "digest": e.digest}
+                        id=_point_id(e.key),
+                        vector=vectors,
+                        payload={"slug": e.slug, "key": e.key, "lang": e.lang, "platform": e.platform, "digest": e.digest},
                     )
                 )
             await self.client.upsert(self.collection, points=points)
-        gone = [slug for slug in existing if slug not in wanted]
+        gone = [key for key in existing if key not in wanted]
         if gone:
-            await self.client.delete(self.collection, points_selector=m.PointIdsList(points=[_point_id(s) for s in gone]))
+            await self.client.delete(self.collection, points_selector=m.PointIdsList(points=[_point_id(k) for k in gone]))
         return SyncReport(indexed=len(changed), unchanged=len(wanted) - len(changed), removed=len(gone))
 
     async def search(self, question: str, platform: str | None, limit: int = 8) -> list[str]:
-        """Slugs des fiches les plus proches, sens (dense) et mots (creux) fusionnés par RRF."""
+        """Slugs des fiches les plus proches, sens (dense) et mots (creux) fusionnés par RRF, toutes langues
+        confondues : une fiche trouvée en français et en anglais n'est rendue qu'une fois, à son meilleur rang."""
         [dense] = await asyncio.to_thread(self.embedder.embed, [question], "query")
         idx, val = sparse_vector(question)
         where = m.Filter(must=[m.FieldCondition(key="platform", match=m.MatchValue(value=platform))]) if platform else None
@@ -123,6 +134,6 @@ class KbIndex:
         if idx:
             prefetch.append(m.Prefetch(query=m.SparseVector(indices=idx, values=val), using="sparse", limit=30, filter=where))
         res = await self.client.query_points(
-            self.collection, prefetch=prefetch, query=m.FusionQuery(fusion=m.Fusion.RRF), limit=limit, with_payload=["slug"]
+            self.collection, prefetch=prefetch, query=m.FusionQuery(fusion=m.Fusion.RRF), limit=limit * 2, with_payload=["slug"]
         )
-        return [p.payload["slug"] for p in res.points]
+        return list(dict.fromkeys(p.payload["slug"] for p in res.points))[:limit]

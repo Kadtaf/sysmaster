@@ -51,7 +51,9 @@ async def sync_kb_index(cfg: Settings) -> None:
     while True:
         try:
             commands = await source.published(get_args(Platform))
-            report = await index.sync(KbEntry.from_command(c) for c in commands)
+            # Fiches traduites : indexées aussi en anglais (l'API sert le français si pas encore traduite).
+            english = [c for c in await source.in_language("en").published(get_args(Platform)) if c.get("contentLocale") == "en"]
+            report = await index.sync(KbEntry.from_command(c) for c in [*commands, *english])
             log.info("index des fiches : %d recalculées, %d inchangées, %d retirées", report.indexed, report.unchanged, report.removed)
         except Exception as err:  # noqa: BLE001 — on réessaiera au prochain passage
             log.warning("synchronisation de l'index des fiches impossible (%s)", type(err).__name__)

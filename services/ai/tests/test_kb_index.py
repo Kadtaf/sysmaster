@@ -109,3 +109,17 @@ async def test_une_fiche_retiree_entre_temps_est_ignoree():
 async def test_index_en_panne_recherche_par_mots_seule():
     docs = await SemanticKbRetriever(Source(["linux-df"]), FixedIndex(fail=True)).search("disque", None)
     assert [d.slug for d in docs] == ["linux-df"]
+
+
+async def test_index_bilingue_une_fiche_rendue_une_fois(index):
+    df_en = {**COMMANDS["linux-df"], "summary": "Shows free disk space", "whenToUse": "The disk is full", "contentLocale": "en"}
+    entries = [*(KbEntry.from_command(c) for c in COMMANDS.values()), KbEntry.from_command(df_en)]
+    assert entries[-1].key == "linux-df:en" and entries[0].key == "linux-df"
+    r = await index.sync(entries)
+    assert (r.indexed, r.unchanged, r.removed) == (4, 0, 0)
+    # Les mots anglais retrouvent la fiche ; française et anglaise ne la rendent qu'une fois.
+    assert (await index.search("free disk space", "linux"))[0] == "linux-df"
+    assert (await index.search("disque", "linux")).count("linux-df") == 1
+    # La traduction retirée (fiche plus traduite) disparaît seule de l'index.
+    r = await index.sync(entries[:3])
+    assert (r.indexed, r.unchanged, r.removed) == (0, 3, 1)

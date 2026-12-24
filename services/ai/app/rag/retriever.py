@@ -35,14 +35,46 @@ class Retriever(Protocol):
     async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]: ...
 
 
+# Intitulés de la fiche rendue au modèle, dans la langue du contenu servi par l'API.
+LABELS = {
+    "fr": {
+        "title": "Fiche SysMaster",
+        "command": "Commande",
+        "risk": "niveau de risque",
+        "summary": "Utilité",
+        "syntax": "Syntaxe",
+        "why": "Pourquoi",
+        "when": "Quand",
+        "context": "Contexte",
+        "risks": "Risques",
+        "params": "Paramètres",
+        "examples": "Exemples",
+    },
+    "en": {
+        "title": "SysMaster sheet",
+        "command": "Command",
+        "risk": "risk level",
+        "summary": "Purpose",
+        "syntax": "Syntax",
+        "why": "Why",
+        "when": "When",
+        "context": "Context",
+        "risks": "Risks",
+        "params": "Options",
+        "examples": "Examples",
+    },
+}
+
+
 def _render_command(c: dict) -> str:
+    t = LABELS.get(c.get("contentLocale") or "fr", LABELS["fr"])
     risks = "; ".join(f"{r['level']} : {r['text']}" for r in c.get("risks", []))
     params = "; ".join(f"{p['flag']} ({p['riskLevel']}) : {p['description']}" for p in c.get("parameters", [])[:8])
     examples = "\n".join(f"- {e['title']} : `{e['code']}` — {e['explanation']}" for e in c.get("examples", [])[:3])
     return (
-        f"Commande : {c['name']} ({c['platform']}) — niveau de risque {c['riskLevel']}\n"
-        f"Utilité : {c['summary']}\nSyntaxe : {c['syntax']}\nPourquoi : {c['why']}\nQuand : {c['whenToUse']}\n"
-        f"Contexte : {c.get('context') or ''}\nRisques : {risks}\nParamètres : {params}\nExemples :\n{examples}"
+        f"{t['command']} : {c['name']} ({c['platform']}) — {t['risk']} {c['riskLevel']}\n"
+        f"{t['summary']} : {c['summary']}\n{t['syntax']} : {c['syntax']}\n{t['why']} : {c['why']}\n{t['when']} : {c['whenToUse']}\n"
+        f"{t['context']} : {c.get('context') or ''}\n{t['risks']} : {risks}\n{t['params']} : {params}\n{t['examples']} :\n{examples}"
     )
 
 
@@ -56,7 +88,7 @@ def kb_document(ref: int, c: dict, public_url: str = "/commandes") -> Document:
     return Document(
         ref=ref,
         kind="kb_command",
-        title=f"Fiche SysMaster : {c['name']}",
+        title=f"{LABELS.get(c.get('contentLocale') or 'fr', LABELS['fr'])['title']} : {c['name']}",
         url=f"{public_url}/{c['slug']}",
         slug=c["slug"],
         text=_render_command(c),
@@ -81,10 +113,20 @@ async def _documents(source: KbSource, slugs: list[str], public_url: str) -> lis
 
 
 class CoreApiRetriever:
-    def __init__(self, base_url: str, public_url: str = "/commandes", client: httpx.AsyncClient | None = None):
+    """Fiches lues auprès de l'API dans la langue de la personne (`Accept-Language`) : l'API cherche
+    aussi dans les traductions et sert la fiche traduite, ou la française si elle ne l'est pas encore."""
+
+    def __init__(self, base_url: str, public_url: str = "/commandes", client: httpx.AsyncClient | None = None, language: str = "fr"):
         self.base_url = base_url.rstrip("/")
         self.public_url = public_url
         self.client = client or httpx.AsyncClient(timeout=5.0)
+        self.language = language
+
+    def in_language(self, language: str) -> "CoreApiRetriever":
+        return CoreApiRetriever(self.base_url, self.public_url, self.client, language)
+
+    def _headers(self) -> dict[str, str]:
+        return {"accept-language": self.language, **trace_headers()}
 
     async def hits(self, question: str, platform: str | None, limit: int) -> list[str]:
         query = keywords(question)
@@ -93,12 +135,12 @@ class CoreApiRetriever:
         params = {"q": query}
         if platform:
             params["platform"] = platform
-        res = await self.client.get(f"{self.base_url}/kb/commands", params=params, headers=trace_headers())
+        res = await self.client.get(f"{self.base_url}/kb/commands", params=params, headers=self._headers())
         res.raise_for_status()
         return [hit["slug"] for hit in res.json()[:limit]]
 
     async def fetch(self, slug: str) -> dict | None:
-        detail = await self.client.get(f"{self.base_url}/kb/commands/{slug}", headers=trace_headers())
+        detail = await self.client.get(f"{self.base_url}/kb/commands/{slug}", headers=self._headers())
         return detail.json() if detail.status_code == 200 else None
 
     async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
@@ -110,7 +152,7 @@ class CoreApiRetriever:
         commands = []
         for platform in platforms:
             res = await self.client.get(
-                f"{self.base_url}/kb/commands", params={"platform": platform, "limit": 100}, headers=trace_headers()
+                f"{self.base_url}/kb/commands", params={"platform": platform, "limit": 100}, headers=self._headers()
             )
             res.raise_for_status()
             hits = res.json()
@@ -135,6 +177,10 @@ class SemanticKbRetriever:
         self.source = source
         self.index = index
         self.public_url = public_url
+
+    def in_language(self, language: str) -> "SemanticKbRetriever":
+        source = self.source.in_language(language) if hasattr(self.source, "in_language") else self.source
+        return SemanticKbRetriever(source, self.index, self.public_url)
 
     async def search(self, question: str, platform: str | None, limit: int = 4) -> list[Document]:
         depth = max(limit * 2, 8)
@@ -199,6 +245,10 @@ class CompositeRetriever:
                 retriever = OfficialDocsRetriever(retriever.index, doc_sources)
             parts.append((retriever, n, tool))
         return CompositeRetriever(parts)
+
+    def in_language(self, language: str) -> "CompositeRetriever":
+        """Les mêmes sources, lues dans la langue de la personne quand elles le permettent (fiches)."""
+        return CompositeRetriever([(r.in_language(language) if hasattr(r, "in_language") else r, n, tool) for r, n, tool in self.parts])
 
     async def search(self, question: str, platform: str | None, limit: int = 6) -> list[Document]:
         docs: list[Document] = []
