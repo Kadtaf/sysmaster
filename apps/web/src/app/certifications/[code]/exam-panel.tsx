@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { getSession, useSession } from 'next-auth/react';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import type { CertificationDto, CouponCheckDto, ExamResultDto, ExamSessionDto, RedirectDto } from '@sysmaster/contracts';
 import { CouponField } from '@/components/coupon-field';
@@ -103,7 +103,10 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
     submitted.current = true;
     startTransition(async () => {
       try {
-        setResult(await apiRequest<ExamResultDto>('POST', `/exam-sessions/${exam.id}/submit`, session?.accessToken, { answers, integrity: integrity.current }));
+        // Un examen dure plus longtemps que le jeton d'accès (5 min) : on relit la session juste avant la
+        // remise, ce qui le rafraîchit au besoin (onglet en arrière-plan, minuteurs ralentis par le navigateur).
+        const token = (await getSession())?.accessToken ?? session?.accessToken;
+        setResult(await apiRequest<ExamResultDto>('POST', `/exam-sessions/${exam.id}/submit`, token, { answers, integrity: integrity.current }));
         setExam(null);
         router.refresh();
       } catch (e) {

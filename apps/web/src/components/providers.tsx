@@ -7,7 +7,8 @@ import { I18nProvider } from '@/i18n/client';
 export function Providers({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   return (
     <I18nProvider locale={locale}>
-      <SessionProvider refetchInterval={240}>{children}</SessionProvider>
+      {/* 60 s, sous la marge de rafraîchissement (JWT_REFRESH_MARGIN_S, lib/auth) : le jeton n'expire jamais entre deux lectures. */}
+      <SessionProvider refetchInterval={60}>{children}</SessionProvider>
     </I18nProvider>
   );
 }
