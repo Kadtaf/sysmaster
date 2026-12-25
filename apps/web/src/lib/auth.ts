@@ -27,7 +27,21 @@ function rolesOf(accessToken: string): string[] {
   return roles.filter((r) => !r.startsWith('default-roles') && r !== 'offline_access' && r !== 'uma_authorization');
 }
 
-async function refresh(token: JWT): Promise<JWT> {
+/**
+ * Marges de rafraîchissement du jeton d'accès (5 min). Keycloak fait tourner le jeton de
+ * rafraîchissement : il ne sert qu'une fois. Un rendu serveur (getServerSession dans une page) ne peut
+ * pas réécrire le cookie : s'il rafraîchissait, il consommerait le jeton sans garder le suivant, et la
+ * session serait perdue. Le middleware rafraîchit donc plus tôt (et enregistre le cookie) que le rappel
+ * `jwt`, qui ne le fait alors que pour le navigateur (/api/auth/session, interrogé toutes les 60 s).
+ */
+export const JWT_REFRESH_MARGIN_S = 90;
+export const MIDDLEWARE_REFRESH_MARGIN_S = 120;
+
+export function needsRefresh(token: JWT, marginS: number): boolean {
+  return !token.expiresAt || Date.now() >= (token.expiresAt - marginS) * 1000;
+}
+
+export async function refreshAccessToken(token: JWT): Promise<JWT> {
   try {
     const res = await fetch(`${internalIssuer}/protocol/openid-connect/token`, {
       method: 'POST',
@@ -84,11 +98,12 @@ export const authOptions: NextAuthOptions = {
           roles: rolesOf(account.access_token),
         };
       }
-      if (token.expiresAt && Date.now() < (token.expiresAt - 30) * 1000) return token;
-      return refresh(token);
+      if (!needsRefresh(token, JWT_REFRESH_MARGIN_S)) return token;
+      return refreshAccessToken(token);
     },
     async session({ session, token }) {
       // Le jeton d'accès (5 min) est exposé à la session pour appeler l'API depuis le navigateur.
+      // Il reste valide au moins JWT_REFRESH_MARGIN_S secondes : le navigateur relit la session toutes les 60 s.
       session.accessToken = token.accessToken;
       session.error = token.error;
       if (session.user) session.user.roles = token.roles ?? [];
