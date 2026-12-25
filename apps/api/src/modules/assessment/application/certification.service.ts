@@ -1,30 +1,49 @@
-import { ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type {
-  CertificateDto, CertificationDto, ExamResultDto, ExamSessionDto, ExamSubmissionInput,
+  CertificateDto, CertificateSigningKeyDto, CertificationDto, ExamResultDto, ExamSessionDto, ExamSubmissionInput, RedirectDto,
 } from '@sysmaster/contracts';
-import { randomBytes } from 'node:crypto';
-import type { RedirectDto } from '@sysmaster/contracts';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { BillingService } from '../../billing/application/billing.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
-import { canonical, certificateStatus, eligibility, expiry, isLate, serialFor } from '../domain/certification';
+import {
+  canonical, canonicalV2, certificateStatus, eligibility, expiry, FORMAT_V1, isLate, missingLabs, serialFor,
+} from '../domain/certification';
 import { score } from '../domain/scoring';
-import { webUrl } from '../../../shared/web/web-url';
+import { certificatePublicUrl, PublicUrl, verifyUrl } from '../../../shared/web/public-url';
 import { examPaymentRequired, examPrice } from '../../billing/domain/billing';
 import { CertificateRenderer, CertificateSigner, CertificationRepository, CertificationRow, StoredCertificate, UserCertState } from './certification-ports';
+
+const CLOSED = 'Les certifications ne sont pas encore ouvertes sur cette plateforme.';
 
 /**
  * Certifications (docs/03 §2.7) : conditions (prérequis, labs pratiques, délai après un échec),
  * examen chronométré tiré au sort dans la banque relue, correction côté serveur, certificat signé
  * et vérifiable publiquement. Les réponses d'un examen ne sont jamais renvoyées : la banque reste utile.
+ *
+ * Les examens ne s'ouvrent que si un certificat réussi pourra être signé ET vérifié : clé de
+ * signature utilisable et adresse publique de vérification valable (voir public-url.ts).
  */
 @Injectable()
 export class CertificationService {
+  private readonly logger = new Logger(CertificationService.name);
+  private readonly publicUrl: PublicUrl;
+
   constructor(
     private readonly repo: CertificationRepository,
     private readonly signer: CertificateSigner,
     private readonly billing: BillingService,
     private readonly renderer: CertificateRenderer,
-  ) {}
+  ) {
+    this.publicUrl = certificatePublicUrl();
+    if (this.publicUrl.problem) {
+      this.logger.error(`Adresse publique des certificats refusée (SYSMASTER_PUBLIC_URL) : ${this.publicUrl.problem} Aucun examen ne sera ouvert.`);
+    }
+  }
+
+  /** Un certificat émis maintenant pourrait-il être signé et vérifié publiquement ? */
+  private get open(): boolean {
+    return this.signer.ready && !this.publicUrl.problem;
+  }
 
   async list(user: AuthenticatedUser | null): Promise<CertificationDto[]> {
     const [rows, state, pay] = await Promise.all([this.repo.list(), user ? this.repo.userState(user.id) : null, this.billing.examContext(user?.id ?? null)]);
@@ -42,7 +61,7 @@ export class CertificationService {
   async purchase(user: AuthenticatedUser, code: string, couponCode?: string): Promise<RedirectDto> {
     const c = await this.repo.find(code);
     if (!c) throw new NotFoundException('Certification introuvable');
-    if (!this.signer.ready) throw new ServiceUnavailableException('Les certifications ne sont pas encore ouvertes sur cette plateforme.');
+    if (!this.open) throw new ServiceUnavailableException(CLOSED);
     const state = await this.repo.userState(user.id);
     if (state.openSessions.has(code)) throw new ConflictException('Un examen est déjà en cours pour cette certification.');
     const e = this.eligibilityFor(c, state);
@@ -63,7 +82,7 @@ export class CertificationService {
       if (s) await this.repo.submit(s, { answers: {}, integrity: {}, score: 0, passed: false }, null);
       return this.start(user, code);
     }
-    if (!this.signer.ready) throw new ServiceUnavailableException('Les certifications ne sont pas encore ouvertes sur cette plateforme.');
+    if (!this.open) throw new ServiceUnavailableException(CLOSED);
     const e = this.eligibilityFor(c, state);
     if (!e.eligible) throw new ForbiddenException({ message: 'Vous ne pouvez pas passer cet examen pour le moment.', reasons: e.reasons });
     // Paiement ouvert : une tentative payée est consommée ici (402 s'il n'y en a pas), rendue si l'ouverture échoue.
@@ -85,6 +104,7 @@ export class CertificationService {
 
   async submit(user: AuthenticatedUser, sessionId: string, input: ExamSubmissionInput): Promise<ExamResultDto> {
     const s = await this.repo.session(sessionId);
+    // La session appartient à la personne qui remet : jamais le résultat d'un autre.
     if (!s || s.userId !== user.id) throw new NotFoundException('Examen introuvable');
     if (s.submittedAt) throw new GoneException('Cet examen a déjà été remis.');
     const c = (await this.repo.find(s.code))!;
@@ -97,13 +117,7 @@ export class CertificationService {
 
     let certificate: StoredCertificate | null = null;
     let issued = null;
-    if (r.passed) {
-      const issuedAt = now;
-      const expiresAt = expiry(issuedAt, c.validityMonths);
-      const serial = serialFor(c.code, issuedAt, randomBytes(6));
-      const holderName = user.displayName;
-      issued = { serial, holderName, issuedAt, expiresAt, score: r.score, signature: this.signer.sign(canonical({ serial, code: c.code, holderName, issuedAt, expiresAt })) };
-    }
+    if (r.passed) issued = await this.issue(user, s.id, c, r.score, now);
     const closed = await this.repo.submit(s, { answers, integrity: { ...input.integrity }, score: r.score, passed: r.passed }, issued);
     if (!closed) throw new GoneException('Cet examen a déjà été remis.');
     if (issued) certificate = await this.repo.certificate(issued.serial);
@@ -111,6 +125,38 @@ export class CertificationService {
     return {
       score: r.score, passed: r.passed, correctCount: r.correctCount, total: r.total, passScore: c.passScore, late,
       certificate: certificate ? { serial: certificate.serial } : null, nextAttemptAt,
+    };
+  }
+
+  /**
+   * Certificat d'un examen réussi, signé en v2. Les conditions sont revérifiées au moment de la
+   * délivrance : un lab exigé non réussi, ou un prérequis révoqué entre-temps, et aucun certificat.
+   */
+  private async issue(user: AuthenticatedUser, examSessionId: string, c: CertificationRow, examScore: number, now: Date) {
+    const state = await this.repo.userState(user.id);
+    const labs = c.labs.map((l) => l.slug);
+    const missing = missingLabs(labs, state.solvedLabs);
+    const lapsed = c.prerequisites.filter((p) => {
+      const held = state.certificates.get(p.code);
+      return !held || certificateStatus(held, now) !== 'valid';
+    });
+    if (missing.length > 0 || lapsed.length > 0) {
+      this.logger.warn(`Examen ${examSessionId} réussi sans certificat : labs manquants [${missing.join(', ')}], prérequis non valides [${lapsed.map((p) => p.code).join(', ')}].`);
+      return null;
+    }
+    // La clé active doit être connue des vérificateurs avant d'émettre ce qu'elle signe.
+    await this.signer.prepare();
+    const keyId = this.signer.activeKeyId;
+    if (!keyId) throw new ServiceUnavailableException(CLOSED);
+    const content = {
+      keyId, id: randomUUID(), serial: serialFor(c.code, now, randomBytes(6)), code: c.code, frameworkVersion: null,
+      userId: user.id, holderName: user.displayName, issuedAt: now, expiresAt: expiry(now, c.validityMonths),
+      examSessionId, score: examScore, passScore: c.passScore, labs,
+    };
+    return {
+      id: content.id, serial: content.serial, holderName: content.holderName, issuedAt: content.issuedAt, expiresAt: content.expiresAt,
+      keyId, score: examScore, passScore: c.passScore, validatedLabs: labs, frameworkVersion: null,
+      signature: this.signer.sign(canonicalV2(content)),
     };
   }
 
@@ -122,7 +168,7 @@ export class CertificationService {
 
   /**
    * Certificat en PDF, seulement s'il est valide et que sa signature est bonne : on ne fabrique pas
-   * un document propre pour un certificat révoqué, expiré ou falsifié.
+   * un document propre pour un certificat révoqué, expiré ou falsifié, ni un QR code qui ne mène nulle part.
    */
   async pdf(serial: string): Promise<{ serial: string; bytes: Uint8Array }> {
     const c = await this.verify(serial);
@@ -130,12 +176,12 @@ export class CertificationService {
     if (c.status !== 'valid') {
       throw new ConflictException(c.status === 'revoked' ? 'Ce certificat est révoqué : aucun PDF n’est délivré.' : 'Ce certificat est expiré : aucun PDF n’est délivré.');
     }
-    const url = `${webUrl()}/verify/${encodeURIComponent(c.serial)}`;
-    return { serial: c.serial, bytes: await this.renderer.pdf(c, url) };
+    if (this.publicUrl.problem) throw new ServiceUnavailableException('L’adresse publique de vérification n’est pas configurée : aucun PDF n’est délivré.');
+    return { serial: c.serial, bytes: await this.renderer.pdf(c, verifyUrl(this.publicUrl.base, c.serial)) };
   }
 
   async mine(user: AuthenticatedUser): Promise<CertificateDto[]> {
-    return (await this.repo.mine(user.id)).map((c) => this.certificateDto(c));
+    return Promise.all((await this.repo.mine(user.id)).map((c) => this.certificateDto(c)));
   }
 
   async revoke(serial: string, by: AuthenticatedUser, reason: string): Promise<CertificateDto> {
@@ -147,6 +193,13 @@ export class CertificationService {
     const pem = this.signer.publicKeyPem();
     if (!pem) throw new ServiceUnavailableException('Aucune clé de signature configurée.');
     return pem;
+  }
+
+  /** Toutes les clés publiques reconnues, l'active comprise : de quoi vérifier hors ligne n'importe quel certificat. */
+  async publicKeys(): Promise<CertificateSigningKeyDto[]> {
+    return (await this.signer.publicKeys()).map((k) => ({
+      keyId: k.keyId, algorithm: 'ed25519' as const, publicKeyPem: k.publicKeyPem, active: k.active, dev: k.isDev, firstSeenAt: k.firstSeenAt.toISOString(),
+    }));
   }
 
   private eligibilityFor(c: CertificationRow, state: UserCertState) {
@@ -174,7 +227,7 @@ export class CertificationService {
     const open = state?.openSessions.get(c.code);
     return {
       code: c.code, title: c.title, description: c.description, level: c.level, validityMonths: c.validityMonths, priceCents: c.priceCents,
-      exam: { questionCount: c.questionCount, timeLimitS: c.timeLimitS, passScore: c.passScore, retryAfterHours: c.retryAfterHours, available: this.signer.ready && c.bankSize >= c.questionCount },
+      exam: { questionCount: c.questionCount, timeLimitS: c.timeLimitS, passScore: c.passScore, retryAfterHours: c.retryAfterHours, available: this.open && c.bankSize >= c.questionCount },
       payment: { required: examPaymentRequired(pay.enabled, amountCents), amountCents, discountPct: pay.discountPct },
       requirements: [
         ...c.prerequisites.map((p) => {
@@ -201,13 +254,28 @@ export class CertificationService {
     };
   }
 
-  private certificateDto(c: StoredCertificate): CertificateDto {
-    const payload = canonical({ serial: c.serial, code: c.code, holderName: c.holderName, issuedAt: c.issuedAt, expiresAt: c.expiresAt });
+  private async certificateDto(c: StoredCertificate): Promise<CertificateDto> {
+    const check = await this.signer.verify(signedPayload(c), c.signature, c.keyId);
     return {
       serial: c.serial, holderName: c.holderName, certification: { code: c.code, title: c.title, level: c.level },
       issuedAt: c.issuedAt.toISOString(), expiresAt: c.expiresAt?.toISOString() ?? null,
       status: certificateStatus(c, new Date()), revokedAt: c.revokedAt?.toISOString() ?? null, revokeReason: c.revokeReason,
-      signatureValid: this.signer.verify(payload, c.signature),
+      signatureValid: check.valid, signatureFormat: c.signatureFormat, signatureKeyId: check.keyId ?? c.keyId,
     };
   }
+}
+
+/**
+ * Contenu signé tel qu'il a été signé, d'après les valeurs en base : une valeur modifiée après la
+ * signature (nom, dates, score, labs…) donne un autre contenu, et la signature ne correspond plus.
+ */
+export function signedPayload(c: StoredCertificate): string {
+  if (c.signatureFormat === FORMAT_V1) {
+    return canonical({ serial: c.serial, code: c.code, holderName: c.holderName, issuedAt: c.issuedAt, expiresAt: c.expiresAt });
+  }
+  return canonicalV2({
+    keyId: c.keyId ?? '', id: c.id, serial: c.serial, code: c.code, frameworkVersion: c.frameworkVersion, userId: c.userId,
+    holderName: c.holderName, issuedAt: c.issuedAt, expiresAt: c.expiresAt, examSessionId: c.examSessionId ?? '',
+    score: c.score ?? -1, passScore: c.passScore ?? -1, labs: c.validatedLabs ?? [],
+  });
 }

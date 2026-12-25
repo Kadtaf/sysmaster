@@ -77,3 +77,43 @@ export function serialFor(code: string, issuedAt: Date, random: Uint8Array): str
 export function canonical(c: { serial: string; code: string; holderName: string; issuedAt: Date; expiresAt: Date | null }): string {
   return ['SM-CERT-v1', c.serial, c.code, c.holderName, c.issuedAt.toISOString(), c.expiresAt?.toISOString() ?? ''].join('|');
 }
+
+export const FORMAT_V1 = 'SM-CERT-v1';
+export const FORMAT_V2 = 'SM-CERT-v2';
+export type SignatureFormat = typeof FORMAT_V1 | typeof FORMAT_V2;
+
+/** Contenu signé v2 : tout ce qui fonde le certificat, jusqu'à la clé qui le signe. */
+export interface SignedContentV2 {
+  keyId: string;
+  id: string;
+  serial: string;
+  code: string;
+  /** Version du référentiel de compétences évalué ; null tant qu'aucun référentiel n'est publié. */
+  frameworkVersion: string | null;
+  userId: string;
+  holderName: string;
+  issuedAt: Date;
+  expiresAt: Date | null;
+  examSessionId: string;
+  score: number;
+  passScore: number;
+  /** Labs pratiques validés (slugs). */
+  labs: string[];
+}
+
+/**
+ * Sérialisation v2 : un tableau JSON à positions fixes. Contrairement à v1 (champs joints par « | »),
+ * aucun champ ne peut se faire passer pour un autre, même si le nom contient un séparateur.
+ * La clé est dans le contenu : une signature ne peut pas être attribuée à une autre clé.
+ */
+export function canonicalV2(c: SignedContentV2): string {
+  return JSON.stringify([
+    FORMAT_V2, c.keyId, c.id, c.serial, c.code, c.frameworkVersion, c.userId, c.holderName,
+    c.issuedAt.toISOString(), c.expiresAt?.toISOString() ?? null, c.examSessionId, c.score, c.passScore, [...c.labs].sort(),
+  ]);
+}
+
+/** Labs exigés tous réussis : sinon, aucun certificat (le lab a pu être retiré entre-temps). */
+export function missingLabs(required: string[], solved: Set<string>): string[] {
+  return required.filter((slug) => !solved.has(slug));
+}

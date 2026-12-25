@@ -110,6 +110,8 @@ services:
       # Réglages à fournir (README) : lus dans .env, vides par défaut, la fonction reste alors fermée.
       PUBLIC_WEB_URL: http://localhost:3000
       PUBLIC_API_URL: http://localhost:4000/api/v1
+      # Adresse de vérification des certificats (PDF, QR code) : localhost permis hors production.
+      SYSMASTER_PUBLIC_URL: ${SYSMASTER_PUBLIC_URL:-http://localhost:3000}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PRICES: ${STRIPE_PRICES:-}
@@ -165,6 +167,7 @@ services:
     environment:
       API_URL_INTERNAL: http://api:4000/api/v1
       NEXTAUTH_URL: http://localhost:3000
+      SYSMASTER_PUBLIC_URL: ${SYSMASTER_PUBLIC_URL:-http://localhost:3000}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-dev-only-change-me-dev-only-change-me}
       KEYCLOAK_ISSUER: http://localhost:8080/realms/sysmaster
       KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/sysmaster

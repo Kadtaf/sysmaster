@@ -82,6 +82,8 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: KEYCLOAK_ADMIN_CLIENT_SECRET, optional: true } }
             # Paiement Stripe (facultatif : sans les deux secrets, les offres s'affichent sans pouvoir être payées).
             - { name: PUBLIC_WEB_URL, value: {{ .Values.publicUrl | quote }} }
+            # Vérification des certificats (PDF, QR code) : HTTPS et domaine réel exigés en production.
+            - { name: SYSMASTER_PUBLIC_URL, value: {{ .Values.publicUrl | quote }} }
             - { name: STRIPE_PRICES, value: {{ .Values.billing.prices | default "" | quote }} }
             - { name: STRIPE_AUTOMATIC_TAX, value: {{ .Values.billing.automaticTax | default false | quote }} }
             - { name: TRIAL_DAYS, value: {{ .Values.billing.trialDays | quote }} }

@@ -1,4 +1,5 @@
 import type { CertificateDto, Difficulty } from '@sysmaster/contracts';
+import type { SignatureFormat } from '../domain/certification';
 import type { KeyedQuestion } from '../domain/scoring';
 
 /** Mise en page du certificat en PDF, avec un QR code vers la page de vérification. */
@@ -6,12 +7,44 @@ export abstract class CertificateRenderer {
   abstract pdf(certificate: CertificateDto, verifyUrl: string): Promise<Uint8Array>;
 }
 
+/** Clé publique connue : celle qui signe aujourd'hui et toutes celles qui ont signé un certificat. */
+export interface SigningKeyRecord {
+  keyId: string;
+  publicKeyPem: string;
+  isDev: boolean;
+  firstSeenAt: Date;
+}
+
+/** Conserve les clés publiques : une rotation ne rend jamais invérifiables les anciens certificats. */
+export abstract class SigningKeyStore {
+  /** Enregistre la clé si elle est nouvelle (sans effet sinon). */
+  abstract register(key: { keyId: string; publicKeyPem: string; isDev: boolean }): Promise<void>;
+  abstract all(): Promise<SigningKeyRecord[]>;
+}
+
+/**
+ * Résultat d'une vérification. `valid` n'est vrai que si la signature correspond au contenu ET
+ * provient d'une clé reconnue ; la raison sert au diagnostic, jamais à adoucir un échec.
+ */
+export interface SignatureCheck {
+  valid: boolean;
+  /** Clé qui a signé, quand on la connaît. */
+  keyId: string | null;
+  reason: 'ok' | 'mismatch' | 'unknown_key' | 'dev_key_in_production' | 'no_key';
+}
+
 export abstract class CertificateSigner {
-  /** false si aucune clé n'est configurée : on n'ouvre alors aucun examen. */
+  /** false si aucune clé n'est utilisable : on n'ouvre alors aucun examen. */
   abstract readonly ready: boolean;
+  /** Identifiant de la clé qui signe les nouveaux certificats. */
+  abstract readonly activeKeyId: string | null;
+  /** Enregistre la clé active parmi les clés connues ; à attendre avant de signer un certificat. */
+  abstract prepare(): Promise<void>;
   abstract sign(payload: string): string;
-  abstract verify(payload: string, signature: string): boolean;
+  /** keyId null (ancien certificat v1) : essaie chaque clé connue. */
+  abstract verify(payload: string, signature: string, keyId: string | null): Promise<SignatureCheck>;
   abstract publicKeyPem(): string;
+  abstract publicKeys(): Promise<(SigningKeyRecord & { active: boolean })[]>;
 }
 
 export interface CertificationRow {
@@ -44,6 +77,14 @@ export interface StoredCertificate {
   revokedAt: Date | null;
   revokeReason: string | null;
   signature: string;
+  signatureFormat: SignatureFormat;
+  keyId: string | null;
+  /** Champs signés en v2 (null pour un certificat v1). */
+  examSessionId: string | null;
+  score: number | null;
+  passScore: number | null;
+  validatedLabs: string[] | null;
+  frameworkVersion: string | null;
 }
 
 export interface UserCertState {
@@ -65,13 +106,19 @@ export interface ExamSession {
   submittedAt: Date | null;
 }
 
+/** Certificat à émettre, toujours au format v2 (voir canonicalV2). */
 export interface NewCertificate {
+  id: string;
   serial: string;
   holderName: string;
   issuedAt: Date;
   expiresAt: Date | null;
   signature: string;
+  keyId: string;
   score: number;
+  passScore: number;
+  validatedLabs: string[];
+  frameworkVersion: string | null;
 }
 
 export abstract class CertificationRepository {
@@ -95,5 +142,6 @@ export abstract class CertificationRepository {
   ): Promise<boolean>;
   abstract certificate(serial: string): Promise<StoredCertificate | null>;
   abstract mine(userId: string): Promise<StoredCertificate[]>;
+  /** Révoque et inscrit l'action dans platform.audit_log, dans la même transaction. */
   abstract revoke(serial: string, by: string, reason: string): Promise<boolean>;
 }

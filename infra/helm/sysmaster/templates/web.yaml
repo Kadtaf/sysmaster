@@ -39,6 +39,7 @@ spec:
             # Le serveur Next.js appelle l'API par le réseau interne du cluster.
             - { name: API_URL_INTERNAL, value: "http://{{ include "sysmaster.fullname" . }}-api/api/v1" }
             - { name: NEXTAUTH_URL, value: {{ .Values.publicUrl | quote }} }
+            - { name: SYSMASTER_PUBLIC_URL, value: {{ .Values.publicUrl | quote }} }
             - { name: KEYCLOAK_ISSUER, value: {{ .Values.oidc.issuer | quote }} }
             {{- with .Values.oidc.internalIssuer }}
             - { name: KEYCLOAK_INTERNAL_ISSUER, value: {{ . | quote }} }

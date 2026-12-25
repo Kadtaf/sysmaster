@@ -71,9 +71,10 @@ Préfixe `/api/v1`. Documentation OpenAPI générée sur `/api/docs`. Authentifi
 | POST | `/certifications/:code/exam` | Ouvre l'examen (questions relues tirées au sort, sans réponses) ou reprend celui en cours. **403** avec `reasons` si les conditions ne sont pas remplies, **503** si aucune clé de signature n'est configurée |
 | POST | `/exam-sessions/:id/submit` | `{ answers, integrity: { tabSwitches, pastes } }` → `{ score, passed, correctCount, total, passScore, late, certificate, nextAttemptAt }`. Seules les questions servies comptent ; après l'échéance (+60 s) les réponses sont ignorées. Réussite : certificat signé et événement `assessment.certificate.issued.v1`. **410** si déjà remis |
 | GET | `/certificates/mine` | Mes certificats |
-| GET | `/certificates/:serial` | Public : vérification (titulaire, certification, dates, `status` valid/expired/revoked, `signatureValid`) |
+| GET | `/certificates/:serial` | Public : vérification (titulaire, certification, dates, `status` valid/expired/revoked, `signatureValid`, `signatureFormat` SM-CERT-v1/v2, `signatureKeyId`) |
 | GET | `/certificates/:serial/pdf` | Public : certificat en PDF (A4 paysage, QR code vers `/verify/<numéro>`, `PUBLIC_WEB_URL`). **409** s'il est révoqué, expiré ou mal signé |
-| GET | `/certificates/public-key` | Public : clé Ed25519 (PEM) qui vérifie les signatures |
+| GET | `/certificates/public-key` | Public : clé Ed25519 (PEM) qui signe les nouveaux certificats |
+| GET | `/certificates/public-keys` | Public : toutes les clés reconnues (`keyId`, PEM, `active`), anciennes comprises après une rotation. La clé de développement n'y figure jamais en production |
 | POST | `/certificates/:serial/revoke` | Administrateurs : `{ reason }` |
 | POST | `/certifications/:code/purchase` | Paiement d'une tentative d'examen (Stripe Checkout, remise de l'offre) → `{ url }` ; 403 si l'examen ne peut pas être passé maintenant, 409 si une tentative payée attend, 503 si le paiement est fermé. Paiement ouvert : `POST /certifications/:code/exam` répond 402 sans tentative payée |
 | GET | `/billing/plans` | Public : offres, prix, quota IA, remise certifications ; `enabled` faux tant que Stripe n'est pas configuré |
