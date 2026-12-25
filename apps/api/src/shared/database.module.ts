@@ -1,4 +1,4 @@
-import { Global, Inject, Injectable, Module, OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, Injectable, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
 export const PG_POOL = Symbol('PG_POOL');
@@ -37,11 +37,20 @@ export class Database implements OnApplicationShutdown {
   providers: [
     {
       provide: PG_POOL,
-      useFactory: () =>
-        new Pool({
+      useFactory: () => {
+        const pool = new Pool({
           connectionString: process.env.DATABASE_URL ?? 'postgres://sysmaster:sysmaster@localhost:5432/sysmaster',
           max: Number(process.env.PG_POOL_MAX ?? 10),
-        }),
+        });
+        // Une connexion inactive coupée par Postgres (redémarrage, 57P01…) émet « error » sur le pool :
+        // sans écouteur, Node arrête le processus. Le pool retire déjà la connexion fautive et en ouvrira
+        // une nouvelle à la prochaine requête ; on se contente de le journaliser.
+        const logger = new Logger('Database');
+        pool.on('error', (err: Error & { code?: string }) => {
+          logger.warn(`Connexion Postgres inactive perdue (${err.code ?? 'sans code'}) : ${err.message}`);
+        });
+        return pool;
+      },
     },
     Database,
   ],
