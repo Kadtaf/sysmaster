@@ -109,7 +109,27 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     await u.as(http().post(`/api/v1/exam-sessions/${exam.body.id}/submit`).send({ answers: {} })).expect(410);
 
     const verified = await http().get(`/api/v1/certificates/${serial.toLowerCase()}`).expect(200);
-    expect(verified.body).toMatchObject({ serial, holderName: 'Test Utilisateur', status: 'valid', signatureValid: true, certification: { code: CODE } });
+    expect(verified.body).toMatchObject({
+      serial, holderName: 'Test Utilisateur', status: 'valid', signatureValid: true, certification: { code: CODE },
+      signatureFormat: 'SM-CERT-v2', signatureKeyId: expect.stringMatching(/^ed25519:[0-9a-f]{16}$/),
+    });
+    // Contenu signé v2 : clé désignée et connue, résultats et labs validés conservés.
+    const stored = (await pool.query(
+      `SELECT k.key_id, k.score, k.pass_score, k.validated_labs, k.exam_session_id, k.user_id, s.key_id IS NOT NULL AS key_known
+         FROM assessment.certificates k LEFT JOIN assessment.signing_keys s ON s.key_id = k.key_id WHERE k.serial = $1`,
+      [serial],
+    )).rows[0];
+    expect(stored).toMatchObject({ key_id: verified.body.signatureKeyId, score: 100, pass_score: 70, exam_session_id: exam.body.id, user_id: u.id, key_known: true });
+    expect([...stored.validated_labs].sort()).toEqual(['linux-disque-plein-nginx', 'linux-port-80-occupe']);
+    // Un score modifié en base ne passe plus la vérification.
+    await pool.query(`UPDATE assessment.certificates SET score = 71 WHERE serial = $1`, [serial]);
+    expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.signatureValid).toBe(false);
+    await pool.query(`UPDATE assessment.certificates SET score = 100 WHERE serial = $1`, [serial]);
+    // Une session ne délivre qu'un certificat.
+    await expect(pool.query(
+      `INSERT INTO assessment.certificates (serial, certification_code, user_id, holder_name, exam_session_id, signature) VALUES ('SM-TEST-DOUBLE', $1, $2, 'x', $3, 'x')`,
+      [CODE, u.id, exam.body.id],
+    )).rejects.toThrow(/certificates_one_per_session_idx/);
     const session = await pool.query(`SELECT integrity FROM assessment.exam_sessions WHERE id = $1`, [exam.body.id]);
     expect(session.rows[0].integrity).toEqual({ tabSwitches: 2, pastes: 0 });
     const events = await pool.query(`SELECT count(*)::int AS n FROM platform.outbox_events WHERE type = 'assessment.certificate.issued.v1' AND payload->>'serial' = $1`, [serial]);
@@ -143,7 +163,34 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     const revoked = await http().get(`/api/v1/certificates/${serial}`).expect(200);
     expect(revoked.body).toMatchObject({ status: 'revoked', revokeReason: 'Fraude constatée à l’examen' });
     expect((await http().get(`/api/v1/certificates/${serial}/pdf`).expect(409)).body.message).toMatch(/révoqué/);
+    // Révocation tracée : qui, quoi, pourquoi.
+    const audit = await pool.query(
+      `SELECT actor_id, metadata FROM platform.audit_log WHERE action = 'assessment.certificate_revoked' AND target_id = $1`,
+      [serial],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({ actor_id: admin.id, metadata: { reason: 'Fraude constatée à l’examen', certificationCode: CODE } });
     expect((await http().get('/api/v1/certificates/public-key').expect(200)).text).toContain('BEGIN PUBLIC KEY');
+    const keys = (await http().get('/api/v1/certificates/public-keys').expect(200)).body;
+    expect(keys).toEqual(expect.arrayContaining([expect.objectContaining({ keyId: verified.body.signatureKeyId, active: true, algorithm: 'ed25519' })]));
+  });
+
+  it('ancien certificat (format v1, sans clé désignée) : toujours vérifiable, et falsifiable nulle part', async () => {
+    const u = await learner(false);
+    const issuedAt = new Date('2026-01-15T09:30:00.000Z');
+    const serial = `SM-2026-LINADM-V1${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    // Signé comme avant la migration 042 : clé de développement, contenu v1.
+    const { canonical } = await import('../src/modules/assessment/domain/certification');
+    const { Ed25519Signer, InMemorySigningKeyStore } = await import('../src/modules/assessment/infrastructure/ed25519-signer');
+    const signature = new Ed25519Signer(new InMemorySigningKeyStore()).sign(canonical({ serial, code: CODE, holderName: 'Ancien Titulaire', issuedAt, expiresAt: null }));
+    await pool.query(
+      `INSERT INTO assessment.certificates (serial, certification_code, user_id, holder_name, issued_at, expires_at, signature) VALUES ($1, $2, $3, 'Ancien Titulaire', $4, NULL, $5)`,
+      [serial, CODE, u.id, issuedAt, signature],
+    );
+    const res = await http().get(`/api/v1/certificates/${serial}`).expect(200);
+    expect(res.body).toMatchObject({ status: 'valid', signatureValid: true, signatureFormat: 'SM-CERT-v1' });
+    await pool.query(`UPDATE assessment.certificates SET holder_name = 'Autre Nom' WHERE serial = $1`, [serial]);
+    expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.signatureValid).toBe(false);
   });
 
   it('échec : pas de certificat, et un délai avant de repasser', async () => {

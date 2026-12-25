@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { BillingModule } from '../billing/billing.module';
-import { CertificateRenderer, CertificateSigner, CertificationRepository } from './application/certification-ports';
+import { CertificateRenderer, CertificateSigner, CertificationRepository, SigningKeyStore } from './application/certification-ports';
+import { PgSigningKeyStore } from './infrastructure/pg-signing-key.store';
 import { PdfLibCertificateRenderer } from './infrastructure/certificate-pdf';
 import { CertificationService } from './application/certification.service';
 import { PracticeService } from './application/practice.service';
@@ -29,6 +30,7 @@ import { PlacementController } from './interface/placement.controller';
     { provide: PlacementRepository, useClass: PgPlacementRepository },
     { provide: QuizRepository, useClass: PgQuizRepository },
     { provide: CertificationRepository, useClass: PgCertificationRepository },
+    { provide: SigningKeyStore, useClass: PgSigningKeyStore },
     { provide: CertificateSigner, useClass: Ed25519Signer },
     { provide: CertificateRenderer, useClass: PdfLibCertificateRenderer },
   ],

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, StreamableFile } 
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
-  type CertificateDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
+  type CertificateDto, type CertificateSigningKeyDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
@@ -71,6 +71,15 @@ export class CertificationController {
   @ApiOperation({ summary: 'Clé publique Ed25519 (PEM) qui vérifie la signature des certificats' })
   publicKey(): string {
     return this.certs.publicKey();
+  }
+
+  @Public()
+  @Get('certificates/public-keys')
+  @ApiOperation({
+    summary: 'Clés publiques Ed25519 reconnues (identifiant, PEM, active ou non) : les anciennes restent publiées pour vérifier les certificats qu’elles ont signés',
+  })
+  publicKeys(): Promise<CertificateSigningKeyDto[]> {
+    return this.certs.publicKeys();
   }
 
   @Public()

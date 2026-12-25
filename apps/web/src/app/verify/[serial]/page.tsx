@@ -40,7 +40,8 @@ export default async function VerifyPage({ params }: Props) {
     throw e;
   }
   if (!c) notFound();
-  const site = (process.env.NEXTAUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  // Même adresse que le PDF (API : SYSMASTER_PUBLIC_URL) : le QR code de la page et celui du papier se valent.
+  const site = (process.env.SYSMASTER_PUBLIC_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000').replace(/\/+$/, '');
   const url = `${site}/verify/${c.serial}`;
   const trusted = c.status === 'valid' && c.signatureValid;
   const { t: all, locale } = await getI18n();

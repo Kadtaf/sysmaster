@@ -12,6 +12,8 @@ const cert: CertificateDto = {
   revokedAt: null,
   revokeReason: null,
   signatureValid: true,
+  signatureFormat: 'SM-CERT-v2',
+  signatureKeyId: 'ed25519:0123456789abcdef',
 };
 
 describe('certificat PDF', () => {

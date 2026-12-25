@@ -973,8 +973,28 @@ export interface CertificateDto {
   status: CertificateStatus;
   revokedAt: string | null;
   revokeReason: string | null;
-  /** La signature Ed25519 correspond au contenu (numéro, certification, titulaire, dates). */
+  /**
+   * La signature Ed25519 correspond au contenu signé, avec une clé reconnue (jamais la clé de
+   * développement en production). Seul ce champ dit si la signature est bonne.
+   */
   signatureValid: boolean;
+  /** Format du contenu signé : SM-CERT-v1 (anciens certificats) ou SM-CERT-v2. */
+  signatureFormat: CertificateSignatureFormat;
+  /** Clé qui a signé (voir /certificates/public-keys) ; null pour un ancien certificat v1. */
+  signatureKeyId: string | null;
+}
+export const CERTIFICATE_SIGNATURE_FORMATS = ['SM-CERT-v1', 'SM-CERT-v2'] as const;
+export type CertificateSignatureFormat = (typeof CERTIFICATE_SIGNATURE_FORMATS)[number];
+/** Clé publique de vérification des certificats. Les anciennes restent publiées pour vérifier leurs certificats. */
+export interface CertificateSigningKeyDto {
+  keyId: string;
+  algorithm: 'ed25519';
+  publicKeyPem: string;
+  /** Clé qui signe les nouveaux certificats. */
+  active: boolean;
+  /** Clé de développement, publique de fait : jamais reconnue en production. */
+  dev: boolean;
+  firstSeenAt: string;
 }
 export const RevokeCertificateSchema = z.object({ reason: z.string().trim().min(5, 'Précisez le motif.').max(500) });
 export type RevokeCertificateInput = z.infer<typeof RevokeCertificateSchema>;

@@ -11,13 +11,16 @@ const BANK = `x.reviewed AND x.type IN ('single', 'multiple') AND x.platform = A
 
 const CERT_SELECT = `
   SELECT k.id, k.serial, k.certification_code AS code, c.title, c.level::text AS level, k.user_id, k.holder_name,
-         k.issued_at, k.expires_at, k.revoked_at, k.revoke_reason, k.signature
+         k.issued_at, k.expires_at, k.revoked_at, k.revoke_reason, k.signature,
+         k.signature_format, k.key_id, k.exam_session_id, k.score, k.pass_score, k.validated_labs, k.framework_version
     FROM assessment.certificates k JOIN assessment.certifications c ON c.code = k.certification_code`;
 
 function toCertificate(r: Record<string, any>): StoredCertificate {
   return {
     id: r.id, serial: r.serial, code: r.code, title: r.title, level: r.level, userId: r.user_id, holderName: r.holder_name,
     issuedAt: r.issued_at, expiresAt: r.expires_at, revokedAt: r.revoked_at, revokeReason: r.revoke_reason, signature: r.signature,
+    signatureFormat: r.signature_format, keyId: r.key_id, examSessionId: r.exam_session_id, score: r.score, passScore: r.pass_score,
+    validatedLabs: r.validated_labs, frameworkVersion: r.framework_version,
   };
 }
 
@@ -145,10 +148,13 @@ export class PgCertificationRepository extends CertificationRepository {
       );
       if (rowCount !== 1) return false;
       if (cert) {
+        // L'identifiant est choisi avant la signature : il fait partie du contenu signé (v2).
         const { rows } = await tx.query<{ id: string }>(
-          `INSERT INTO assessment.certificates (serial, certification_code, user_id, holder_name, exam_session_id, score, issued_at, expires_at, signature)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-          [cert.serial, s.code, s.userId, cert.holderName, s.id, cert.score, cert.issuedAt, cert.expiresAt, cert.signature],
+          `INSERT INTO assessment.certificates (id, serial, certification_code, user_id, holder_name, exam_session_id, score, issued_at, expires_at,
+                                                signature, signature_format, key_id, pass_score, validated_labs, framework_version)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'SM-CERT-v2', $11, $12, $13, $14) RETURNING id`,
+          [cert.id, cert.serial, s.code, s.userId, cert.holderName, s.id, cert.score, cert.issuedAt, cert.expiresAt,
+            cert.signature, cert.keyId, cert.passScore, cert.validatedLabs, cert.frameworkVersion],
         );
         await tx.query(
           `INSERT INTO platform.outbox_events (aggregate, aggregate_id, type, payload)
@@ -170,11 +176,21 @@ export class PgCertificationRepository extends CertificationRepository {
     return rows.map(toCertificate);
   }
 
-  async revoke(serial: string, by: string, reason: string): Promise<boolean> {
-    const { rowCount } = await this.db.query(
-      `UPDATE assessment.certificates SET revoked_at = now(), revoke_reason = $3, revoked_by = $2 WHERE serial = $1 AND revoked_at IS NULL`,
-      [serial, by, reason],
-    );
-    return rowCount === 1;
+  revoke(serial: string, by: string, reason: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ id: string; certification_code: string }>(
+        `UPDATE assessment.certificates SET revoked_at = now(), revoke_reason = $3, revoked_by = $2
+          WHERE serial = $1 AND revoked_at IS NULL RETURNING id, certification_code`,
+        [serial, by, reason],
+      );
+      if (!rows[0]) return false;
+      // Trace de l'action sensible : qui, quoi, pourquoi. Rien n'est supprimé.
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata)
+         VALUES ($1, 'assessment.certificate_revoked', 'certificate', $2, $3)`,
+        [by, serial, JSON.stringify({ certificateId: rows[0].id, certificationCode: rows[0].certification_code, reason })],
+      );
+      return true;
+    });
   }
 }
