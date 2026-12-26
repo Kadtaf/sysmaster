@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { CertificateLocale } from '@sysmaster/contracts';
 import { Database } from '../../../shared/database.module';
 import {
   CertificationRepository, CertificationRow, ExamSession, NewCertificate, StoredCertificate, UserCertState,
@@ -37,9 +38,10 @@ export class PgCertificationRepository extends CertificationRepository {
     super();
   }
 
-  private async rows(code?: string): Promise<CertificationRow[]> {
+  /** Catalogue, avec l'intitulé et la description traduits s'ils existent (sinon en français). */
+  private async rows(code: string | null, locale: CertificateLocale): Promise<CertificationRow[]> {
     const { rows } = await this.db.query<Record<string, any>>(
-      `SELECT c.code, c.title, c.description, c.level::text AS level, c.validity_months, c.price_cents, c.exam_question_count,
+      `SELECT c.code, coalesce(tr.title, c.title) AS title, coalesce(tr.description, c.description) AS description, c.level::text AS level, c.validity_months, c.price_cents, c.exam_question_count,
               c.exam_time_limit_s, c.pass_score, c.retry_after_hours,
               (SELECT count(*)::int FROM assessment.questions x WHERE ${BANK}) AS bank_size,
               coalesce((SELECT json_agg(json_build_object('slug', s.slug, 'title', coalesce(t.title, s.slug)) ORDER BY s.n)
@@ -49,9 +51,10 @@ export class PgCertificationRepository extends CertificationRepository {
                           FROM unnest(c.prerequisites) WITH ORDINALITY s(code, n)
                           JOIN assessment.certifications p ON p.code = s.code), '[]') AS prerequisites
          FROM assessment.certifications c
+         LEFT JOIN assessment.certification_translations tr ON tr.certification_code = c.code AND tr.locale = $2
         WHERE $1::text IS NULL OR c.code = $1
         ORDER BY array_position(ARRAY['beginner','intermediate','advanced','expert'], c.level::text), c.code`,
-      [code ?? null],
+      [code, locale],
     );
     return rows.map((r) => ({
       code: r.code, title: r.title, description: r.description, level: r.level, validityMonths: r.validity_months, priceCents: r.price_cents,
@@ -60,12 +63,12 @@ export class PgCertificationRepository extends CertificationRepository {
     }));
   }
 
-  list(): Promise<CertificationRow[]> {
-    return this.rows();
+  list(locale: CertificateLocale = 'fr'): Promise<CertificationRow[]> {
+    return this.rows(null, locale);
   }
 
-  async find(code: string): Promise<CertificationRow | null> {
-    return (await this.rows(code.toUpperCase()))[0] ?? null;
+  async find(code: string, locale: CertificateLocale = 'fr'): Promise<CertificationRow | null> {
+    return (await this.rows(code.toUpperCase(), locale))[0] ?? null;
   }
 
   async userState(userId: string): Promise<UserCertState> {

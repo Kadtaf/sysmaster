@@ -72,7 +72,7 @@ Préfixe `/api/v1`. Documentation OpenAPI générée sur `/api/docs`. Authentifi
 | POST | `/exam-sessions/:id/submit` | `{ answers, integrity: { tabSwitches, pastes } }` → `{ score, passed, correctCount, total, passScore, late, certificate, nextAttemptAt }`. Seules les questions servies comptent ; après l'échéance (+60 s) les réponses sont ignorées. Réussite : certificat signé et événement `assessment.certificate.issued.v1`. **410** si déjà remis |
 | GET | `/certificates/mine` | Mes certificats |
 | GET | `/certificates/:serial` | Public : vérification (titulaire, certification, dates, `status` valid/expired/revoked, `signatureValid`, `signatureFormat` SM-CERT-v1/v2, `signatureKeyId`) |
-| GET | `/certificates/:serial/pdf` | Public : certificat en PDF (A4 paysage, QR code vers `/verify/<numéro>`, `PUBLIC_WEB_URL`). **409** s'il est révoqué, expiré ou mal signé |
+| GET | `/certificates/:serial/pdf` | Public : certificat en PDF paysage, QR code vers `{SYSMASTER_PUBLIC_URL}/verify/<numéro>`. `?lang=fr\|en` (sinon `Accept-Language`), `?paper=a4\|letter` (A4 par défaut) ; **400** pour une autre valeur. Même numéro et même signature dans toutes les langues. **409** s'il est révoqué, expiré ou mal signé |
 | GET | `/certificates/public-key` | Public : clé Ed25519 (PEM) qui signe les nouveaux certificats |
 | GET | `/certificates/public-keys` | Public : toutes les clés reconnues (`keyId`, PEM, `active`), anciennes comprises après une rotation. La clé de développement n'y figure jamais en production |
 | POST | `/certificates/:serial/revoke` | Administrateurs : `{ reason }` |

@@ -1,14 +1,31 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
-  type CertificateDto, type CertificateSigningKeyDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
+  CERTIFICATE_LOCALES, CERTIFICATE_PAPERS, ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
+  type CertificateDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import { CurrentUser, OptionalAuth, Public, Roles } from '../../iam/interface/auth.decorators';
 import { CertificationService } from '../application/certification.service';
 import { LIMITS, RateLimit } from '../../../shared/security/rate-limit';
+import { requestLocale } from '../../../shared/i18n/localize';
+
+/** Langue du PDF : ?lang=fr|en, sinon celle du navigateur (Accept-Language). */
+function pdfLocale(lang: string | undefined, acceptLanguage: string | undefined): CertificateLocale {
+  if (lang === undefined || lang === '') return requestLocale(acceptLanguage);
+  const l = lang.toLowerCase().split('-')[0];
+  if (!(CERTIFICATE_LOCALES as readonly string[]).includes(l)) throw new BadRequestException('Langue du certificat inconnue : fr ou en.');
+  return l as CertificateLocale;
+}
+
+/** Papier du PDF : ?paper=a4|letter, A4 par défaut. */
+function pdfPaper(paper: string | undefined): CertificatePaper {
+  if (paper === undefined || paper === '') return 'a4';
+  const p = paper.toLowerCase();
+  if (!(CERTIFICATE_PAPERS as readonly string[]).includes(p)) throw new BadRequestException('Format de papier inconnu : a4 ou letter.');
+  return p as CertificatePaper;
+}
 
 @ApiTags('certifications')
 @Controller()
@@ -18,15 +35,15 @@ export class CertificationController {
   @OptionalAuth()
   @Get('certifications')
   @ApiOperation({ summary: 'Certifications : examen, labs exigés, prérequis ; avec la situation de l’utilisateur s’il est connecté' })
-  list(@CurrentUser() user: AuthenticatedUser | null): Promise<CertificationDto[]> {
-    return this.certs.list(user);
+  list(@CurrentUser() user: AuthenticatedUser | null, @Headers('accept-language') lang?: string): Promise<CertificationDto[]> {
+    return this.certs.list(user, requestLocale(lang));
   }
 
   @OptionalAuth()
   @Get('certifications/:code')
   @ApiOperation({ summary: 'Une certification' })
-  get(@CurrentUser() user: AuthenticatedUser | null, @Param('code') code: string): Promise<CertificationDto> {
-    return this.certs.get(code, user);
+  get(@CurrentUser() user: AuthenticatedUser | null, @Param('code') code: string, @Headers('accept-language') lang?: string): Promise<CertificationDto> {
+    return this.certs.get(code, user, requestLocale(lang));
   }
 
   @ApiBearerAuth()
@@ -93,12 +110,22 @@ export class CertificationController {
   @Public()
   @Get('certificates/:serial/pdf')
   @RateLimit(LIMITS.certificateLookup)
-  @ApiOperation({ summary: 'Certificat en PDF (A4 paysage, QR code vers la vérification). 409 s’il est révoqué, expiré ou mal signé' })
-  async pdf(@Param('serial') serial: string): Promise<StreamableFile> {
-    const { serial: s, bytes } = await this.certs.pdf(serial);
+  @ApiOperation({
+    summary: 'Certificat en PDF, paysage, QR code vers la vérification : ?lang=fr|en (sinon Accept-Language), ?paper=a4|letter (A4 par défaut). 409 s’il est révoqué, expiré ou mal signé',
+  })
+  async pdf(
+    @Param('serial') serial: string,
+    @Query('lang') lang?: string,
+    @Query('paper') paper?: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ): Promise<StreamableFile> {
+    const locale = pdfLocale(lang, acceptLanguage);
+    const format = pdfPaper(paper);
+    const { serial: s, bytes } = await this.certs.pdf(serial, locale, format);
+    const name = `${locale === 'en' ? 'certificate' : 'certificat'}-${s.replace(/[^A-Za-z0-9-]/g, '')}${format === 'letter' ? '-letter' : ''}.pdf`;
     return new StreamableFile(Buffer.from(bytes), {
       type: 'application/pdf',
-      disposition: `attachment; filename="certificat-${s.replace(/[^A-Za-z0-9-]/g, '')}.pdf"`,
+      disposition: `attachment; filename="${name}"`,
       length: bytes.length,
     });
   }

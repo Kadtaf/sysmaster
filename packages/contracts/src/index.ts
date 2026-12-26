@@ -21,6 +21,24 @@ export type RiskLevel = (typeof RISK_LEVELS)[number];
 export const DIFFICULTIES = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
+/**
+ * Niveaux affichés des certifications. Ils se déduisent de la difficulté, qui reste la donnée en
+ * base : débutant → Foundation, intermédiaire et avancé → Professional, expert → Expert. Aucun
+ * code, titre ni certificat déjà délivré ne change.
+ */
+export const CERTIFICATION_TIERS = ['foundation', 'professional', 'expert'] as const;
+export type CertificationTier = (typeof CERTIFICATION_TIERS)[number];
+const TIER_OF: Readonly<Record<Difficulty, CertificationTier>> = {
+  beginner: 'foundation', intermediate: 'professional', advanced: 'professional', expert: 'expert',
+};
+export const certificationTier = (level: Difficulty): CertificationTier => TIER_OF[level];
+/** Langues des certificats PDF (identifiant et signature identiques dans toutes les langues). */
+export const CERTIFICATE_LOCALES = ['fr', 'en'] as const;
+export type CertificateLocale = (typeof CERTIFICATE_LOCALES)[number];
+/** Formats de papier du PDF : A4 (Europe) ou US Letter (États-Unis), en paysage. */
+export const CERTIFICATE_PAPERS = ['a4', 'letter'] as const;
+export type CertificatePaper = (typeof CERTIFICATE_PAPERS)[number];
+
 // ---------- Knowledge base ----------
 export interface RiskItem { level: RiskLevel; text: string }
 export interface CommonError { error: string; cause: string; fix: string }
@@ -907,6 +925,7 @@ export interface CertificationDto {
   title: string;
   description: string;
   level: Difficulty;
+  tier: CertificationTier;
   validityMonths: number | null;
   priceCents: number;
   exam: {
@@ -967,7 +986,7 @@ export interface ExamResultDto {
 export interface CertificateDto {
   serial: string;
   holderName: string;
-  certification: { code: string; title: string; level: Difficulty };
+  certification: { code: string; title: string; level: Difficulty; tier: CertificationTier };
   issuedAt: string;
   expiresAt: string | null;
   status: CertificateStatus;

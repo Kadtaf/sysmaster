@@ -1,10 +1,22 @@
-import type { CertificateDto, Difficulty } from '@sysmaster/contracts';
+import type { CertificateDto, CertificateLocale, CertificatePaper, Difficulty } from '@sysmaster/contracts';
 import type { SignatureFormat } from '../domain/certification';
 import type { KeyedQuestion } from '../domain/scoring';
 
 /** Mise en page du certificat en PDF, avec un QR code vers la page de vérification. */
+/** Ce que le PDF affiche, déjà dans la langue choisie (intitulé et description de la certification). */
+export interface CertificatePdfInput {
+  certificate: CertificateDto;
+  /** Description de la certification (compétences évaluées), dans la langue du PDF. */
+  description: string;
+  /** La certification exige des labs pratiques : la mention de réussite les cite. */
+  withLabs: boolean;
+  verifyUrl: string;
+  locale: CertificateLocale;
+  paper: CertificatePaper;
+}
+
 export abstract class CertificateRenderer {
-  abstract pdf(certificate: CertificateDto, verifyUrl: string): Promise<Uint8Array>;
+  abstract pdf(input: CertificatePdfInput): Promise<Uint8Array>;
 }
 
 /** Clé publique connue : celle qui signe aujourd'hui et toutes celles qui ont signé un certificat. */
@@ -122,8 +134,9 @@ export interface NewCertificate {
 }
 
 export abstract class CertificationRepository {
-  abstract list(): Promise<CertificationRow[]>;
-  abstract find(code: string): Promise<CertificationRow | null>;
+  /** Catalogue dans la langue demandée (intitulé et description traduits s'ils existent, sinon en français). */
+  abstract list(locale?: CertificateLocale): Promise<CertificationRow[]>;
+  abstract find(code: string, locale?: CertificateLocale): Promise<CertificationRow | null>;
   abstract userState(userId: string): Promise<UserCertState>;
   /** Tire les questions au sort et ouvre la session ; null si une session est déjà ouverte (course). */
   abstract startSession(userId: string, c: CertificationRow): Promise<ExamSession | null>;

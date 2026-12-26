@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { createTestApp, newIdentity } from './helpers/test-app';
@@ -65,6 +66,20 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     for (const [code, n] of [['LINUX-EXPERT', 20], ['DEVOPS-SPEC', 20], ['PG-SPEC', 20], ['SYSMASTER-EXPERT', 40]] as const) {
       expect(res.body.find((c: { code: string }) => c.code === code)).toMatchObject({ exam: { questionCount: n, available: true } });
     }
+    // Niveaux affichés, déduits de la difficulté (codes et titres inchangés).
+    const tiers = Object.fromEntries(res.body.map((c: { code: string; level: string; tier: string }) => [c.code, [c.level, c.tier]]));
+    expect(tiers).toMatchObject({
+      'WIN-TECH': ['beginner', 'foundation'], [CODE]: ['intermediate', 'professional'], 'PG-SPEC': ['advanced', 'professional'], 'LINUX-EXPERT': ['expert', 'expert'],
+    });
+    expect(linux).toMatchObject({ title: 'Linux Administrator', description: expect.stringContaining('Administration Linux') });
+  });
+
+  it('catalogue en anglais : description traduite, même code, même niveau', async () => {
+    const res = await http().get(`/api/v1/certifications/${CODE}`).set('Accept-Language', 'en-US,en;q=0.9').expect(200);
+    expect(res.body).toMatchObject({
+      code: CODE, title: 'Linux Administrator', level: 'intermediate', tier: 'professional',
+      description: 'Linux administration: shell, systemd, storage, networking, security.',
+    });
   });
 
   it('Linux Administrator ne tire jamais les questions de Linux Server Expert', async () => {
@@ -145,6 +160,27 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(pdf.headers['content-disposition']).toBe(`attachment; filename="certificat-${serial}.pdf"`);
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    const fr = await PDFDocument.load(pdf.body as Buffer);
+    expect(fr.getPage(0).getSize().width).toBeCloseTo(841.89, 1);
+    expect(fr.getTitle()).toBe('Certificat Linux Administrator — Test Utilisateur');
+    // Même certificat en anglais, sur papier US Letter : même identifiant, aucune nouvelle certification.
+    const en = await http().get(`/api/v1/certificates/${serial}/pdf?lang=en&paper=letter`).buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    }).expect(200);
+    expect(en.headers['content-disposition']).toBe(`attachment; filename="certificate-${serial}-letter.pdf"`);
+    const enDoc = await PDFDocument.load(en.body as Buffer);
+    expect(enDoc.getPage(0).getSize()).toEqual({ width: 792, height: 612 });
+    expect(enDoc.getTitle()).toBe('Certificate Linux Administrator — Test Utilisateur');
+    expect(enDoc.getSubject()).toBe(`Certificate ${serial}`);
+    expect((enDoc.catalog.get(PDFName.of('Lang')) as PDFString).decodeText()).toBe('en-US');
+    // Sans ?lang : la langue du navigateur.
+    const byHeader = await http().get(`/api/v1/certificates/${serial}/pdf`).set('Accept-Language', 'en').expect(200);
+    expect(byHeader.headers['content-disposition']).toBe(`attachment; filename="certificate-${serial}.pdf"`);
+    expect((await http().get(`/api/v1/certificates/${serial}/pdf?lang=de`).expect(400)).body.message).toMatch(/fr ou en/);
+    expect((await http().get(`/api/v1/certificates/${serial}/pdf?paper=a3`).set('Accept-Language', 'en').expect(400)).body.message).toBe('Unknown paper size: a4 or letter.');
+    expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.certification).toMatchObject({ level: 'intermediate', tier: 'professional' });
     await http().get('/api/v1/certificates/SM-0000-NOPE-000000/pdf').expect(404);
 
     await pool.query(`UPDATE assessment.certificates SET holder_name = 'Quelqu’un d’autre' WHERE serial = $1`, [serial]);

@@ -240,6 +240,7 @@ export const en: Messages = {
   },
   labels: {
     difficulty: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert' },
+    tier: { foundation: 'Foundation', professional: 'Professional', expert: 'Expert' },
     lessonType: { reading: 'Reading', video: 'Video', interactive: 'Interactive', lab: 'Hands-on', quiz: 'Quiz', case_study: 'Case study' },
     xpReason: { 'lesson.completed': 'Lesson completed', 'diagnostic.completed': 'Troubleshooting completed', 'path.completed': 'Path completed', 'lab.solved': 'Lab solved' },
     rarity: { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' },
@@ -1095,7 +1096,9 @@ export const en: Messages = {
     number: 'Number ',
     verification: (url: string) => `Verification: ${url}`,
     qr: 'QR code to the verification page',
-    pdf: 'Download the PDF',
+    pdfA4: 'PDF (A4)',
+    pdfLetter: 'PDF (US Letter)',
+    pdfLabel: (paper: string) => `Download the certificate as a PDF, ${paper} size`,
     print: 'Print',
     linkedin: 'Add to LinkedIn',
   },

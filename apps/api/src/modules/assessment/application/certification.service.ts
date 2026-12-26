@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type {
-  CertificateDto, CertificateSigningKeyDto, CertificationDto, ExamResultDto, ExamSessionDto, ExamSubmissionInput, RedirectDto,
+import {
+  certificationTier,
+  type CertificateDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto,
+  type ExamResultDto, type ExamSessionDto, type ExamSubmissionInput, type RedirectDto,
 } from '@sysmaster/contracts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BillingService } from '../../billing/application/billing.service';
@@ -45,13 +47,13 @@ export class CertificationService {
     return this.signer.ready && !this.publicUrl.problem;
   }
 
-  async list(user: AuthenticatedUser | null): Promise<CertificationDto[]> {
-    const [rows, state, pay] = await Promise.all([this.repo.list(), user ? this.repo.userState(user.id) : null, this.billing.examContext(user?.id ?? null)]);
+  async list(user: AuthenticatedUser | null, locale: CertificateLocale = 'fr'): Promise<CertificationDto[]> {
+    const [rows, state, pay] = await Promise.all([this.repo.list(locale), user ? this.repo.userState(user.id) : null, this.billing.examContext(user?.id ?? null)]);
     return rows.map((c) => this.toDto(c, state, pay));
   }
 
-  async get(code: string, user: AuthenticatedUser | null): Promise<CertificationDto> {
-    const c = await this.repo.find(code);
+  async get(code: string, user: AuthenticatedUser | null, locale: CertificateLocale = 'fr'): Promise<CertificationDto> {
+    const c = await this.repo.find(code, locale);
     if (!c) throw new NotFoundException('Certification introuvable');
     const [state, pay] = await Promise.all([user ? this.repo.userState(user.id) : null, this.billing.examContext(user?.id ?? null)]);
     return this.toDto(c, state, pay);
@@ -170,14 +172,27 @@ export class CertificationService {
    * Certificat en PDF, seulement s'il est valide et que sa signature est bonne : on ne fabrique pas
    * un document propre pour un certificat révoqué, expiré ou falsifié, ni un QR code qui ne mène nulle part.
    */
-  async pdf(serial: string): Promise<{ serial: string; bytes: Uint8Array }> {
-    const c = await this.verify(serial);
+  async pdf(serial: string, locale: CertificateLocale, paper: CertificatePaper): Promise<{ serial: string; bytes: Uint8Array }> {
+    const stored = await this.repo.certificate(serial.toUpperCase());
+    if (!stored) throw new NotFoundException('Aucun certificat ne porte ce numéro.');
+    const c = await this.certificateDto(stored);
     if (!c.signatureValid) throw new ConflictException('La signature de ce certificat est invalide : aucun PDF n’est délivré.');
     if (c.status !== 'valid') {
       throw new ConflictException(c.status === 'revoked' ? 'Ce certificat est révoqué : aucun PDF n’est délivré.' : 'Ce certificat est expiré : aucun PDF n’est délivré.');
     }
     if (this.publicUrl.problem) throw new ServiceUnavailableException('L’adresse publique de vérification n’est pas configurée : aucun PDF n’est délivré.');
-    return { serial: c.serial, bytes: await this.renderer.pdf(c, verifyUrl(this.publicUrl.base, c.serial)) };
+    const row = await this.repo.find(c.certification.code, locale);
+    const certificate = row ? { ...c, certification: { ...c.certification, title: row.title } } : c;
+    const bytes = await this.renderer.pdf({
+      certificate,
+      description: row?.description ?? '',
+      // Labs validés et signés (v2) ; pour un ancien certificat, ceux qu'exige la certification.
+      withLabs: (stored.validatedLabs ?? row?.labs.map((l) => l.slug) ?? []).length > 0,
+      verifyUrl: verifyUrl(this.publicUrl.base, c.serial),
+      locale,
+      paper,
+    });
+    return { serial: c.serial, bytes };
   }
 
   async mine(user: AuthenticatedUser): Promise<CertificateDto[]> {
@@ -226,7 +241,7 @@ export class CertificationService {
     const e = state ? this.eligibilityFor(c, state) : null;
     const open = state?.openSessions.get(c.code);
     return {
-      code: c.code, title: c.title, description: c.description, level: c.level, validityMonths: c.validityMonths, priceCents: c.priceCents,
+      code: c.code, title: c.title, description: c.description, level: c.level, tier: certificationTier(c.level), validityMonths: c.validityMonths, priceCents: c.priceCents,
       exam: { questionCount: c.questionCount, timeLimitS: c.timeLimitS, passScore: c.passScore, retryAfterHours: c.retryAfterHours, available: this.open && c.bankSize >= c.questionCount },
       payment: { required: examPaymentRequired(pay.enabled, amountCents), amountCents, discountPct: pay.discountPct },
       requirements: [
@@ -257,7 +272,7 @@ export class CertificationService {
   private async certificateDto(c: StoredCertificate): Promise<CertificateDto> {
     const check = await this.signer.verify(signedPayload(c), c.signature, c.keyId);
     return {
-      serial: c.serial, holderName: c.holderName, certification: { code: c.code, title: c.title, level: c.level },
+      serial: c.serial, holderName: c.holderName, certification: { code: c.code, title: c.title, level: c.level, tier: certificationTier(c.level) },
       issuedAt: c.issuedAt.toISOString(), expiresAt: c.expiresAt?.toISOString() ?? null,
       status: certificateStatus(c, new Date()), revokedAt: c.revokedAt?.toISOString() ?? null, revokeReason: c.revokeReason,
       signatureValid: check.valid, signatureFormat: c.signatureFormat, signatureKeyId: check.keyId ?? c.keyId,

@@ -77,6 +77,8 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'Certificat introuvable ou déjà révoqué.': 'Certificate not found or already revoked.',
   'La signature de ce certificat est invalide : aucun PDF n’est délivré.': 'This certificate’s signature is invalid: no PDF is issued.',
   'L’adresse publique de vérification n’est pas configurée : aucun PDF n’est délivré.': 'The public verification address is not configured: no PDF is issued.',
+  'Langue du certificat inconnue : fr ou en.': 'Unknown certificate language: fr or en.',
+  'Format de papier inconnu : a4 ou letter.': 'Unknown paper size: a4 or letter.',
   'Aucune clé de signature configurée.': 'No signing key configured.',
 
   // Diagnostic et assistant

@@ -242,6 +242,8 @@ export const fr = {
   },
   labels: {
     difficulty: { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé', expert: 'Expert' },
+    /** Niveaux des certifications : noms propres, identiques dans toutes les langues. */
+    tier: { foundation: 'Foundation', professional: 'Professional', expert: 'Expert' },
     lessonType: { reading: 'Lecture', video: 'Vidéo', interactive: 'Interactif', lab: 'Pratique', quiz: 'Quiz', case_study: 'Étude de cas' },
     xpReason: { 'lesson.completed': 'Leçon validée', 'diagnostic.completed': 'Diagnostic mené à terme', 'path.completed': 'Parcours terminé', 'lab.solved': 'Lab résolu' },
     rarity: { common: 'Courant', rare: 'Rare', epic: 'Épique', legendary: 'Légendaire' },
@@ -1101,7 +1103,9 @@ export const fr = {
     number: 'Numéro ',
     verification: (url: string) => `Vérification : ${url}`,
     qr: 'QR code vers la page de vérification',
-    pdf: 'Télécharger le PDF',
+    pdfA4: 'PDF (A4)',
+    pdfLetter: 'PDF (US Letter)',
+    pdfLabel: (paper: string) => `Télécharger le certificat en PDF, format ${paper}`,
     print: 'Imprimer',
     linkedin: 'Ajouter à LinkedIn',
   },
