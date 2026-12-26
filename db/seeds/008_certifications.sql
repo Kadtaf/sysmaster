@@ -21,3 +21,23 @@ UPDATE assessment.certifications SET exam_platforms = ARRAY['windows', 'linux', 
 
 -- La banque Linux de départ, insérée ici à l'origine, est désormais générée avec les autres
 -- banques d'examen depuis db/content/exam-banks.mjs (seed 012, mêmes identifiants).
+
+-- Descriptions en anglais (certificats PDF en anglais, catalogue en anglais ; migration 043).
+-- Les intitulés sont déjà en anglais : title reste NULL. Non relues : reviewed = false.
+INSERT INTO assessment.certification_translations (certification_code, locale, description)
+SELECT v.code, 'en', v.description
+  FROM (VALUES
+    ('CYBER-SPEC', 'Hardening, detection and incident response.'),
+    ('DEVOPS-SPEC', 'CI/CD, infrastructure as code with Terraform, Kubernetes, observability.'),
+    ('DOCKER-SPEC', 'Images, networks, volumes, security and running Docker in production.'),
+    ('LINUX-ADMIN', 'Linux administration: shell, systemd, storage, networking, security.'),
+    ('LINUX-EXPERT', 'High availability, performance, hardening, automation.'),
+    ('NET-SPEC', 'TCP/IP, DNS, DHCP, VLANs, VPNs, firewalls, packet analysis.'),
+    ('PG-SPEC', 'PostgreSQL administration, backup, replication and tuning.'),
+    ('SYSMASTER-EXPERT', 'Cross-platform capstone certification.'),
+    ('WIN-ADMIN', 'Windows Server, Active Directory, Group Policy, Hyper-V.'),
+    ('WIN-TECH', 'Windows desktop support, troubleshooting and system repair.')
+  ) AS v(code, description)
+  JOIN assessment.certifications c ON c.code = v.code
+ON CONFLICT (certification_code, locale) DO UPDATE SET description = EXCLUDED.description
+  WHERE NOT assessment.certification_translations.reviewed;

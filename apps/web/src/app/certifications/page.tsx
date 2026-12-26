@@ -33,7 +33,7 @@ export default async function CertificationsPage() {
           <Link key={c.code} href={`/certifications/${c.code}`} className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Card className="h-full transition-colors hover:bg-muted/50">
               <div className="flex flex-wrap gap-2">
-                <Badge>{all.labels.difficulty[c.level]}</Badge>
+                <Badge>{all.labels.tier[c.tier]} · {all.labels.difficulty[c.level]}</Badge>
                 {c.me?.certificate?.status === 'valid' && <Badge>{t.obtained}</Badge>}
                 {!c.exam.available && <Badge>{t.soon}</Badge>}
               </div>

@@ -72,7 +72,7 @@ export default async function VerifyPage({ params }: Props) {
       >
         <p className="text-sm uppercase tracking-[0.3em] text-slate-500">{t.header}</p>
         <h1 className="mt-6 text-3xl font-bold">{c.certification.title}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t.level(all.labels.difficulty[c.certification.level].toLowerCase(), c.certification.code)}</p>
+        <p className="mt-1 text-sm text-slate-500">{t.level(all.labels.tier[c.certification.tier], c.certification.code)}</p>
         <p className="mt-8 text-slate-600">{t.awardedTo}</p>
         <p className="mt-2 font-serif text-4xl">{c.holderName}</p>
         <p className="mx-auto mt-6 max-w-xl text-sm text-slate-600">
@@ -90,15 +90,19 @@ export default async function VerifyPage({ params }: Props) {
       </section>
 
       <div className="flex flex-wrap justify-center gap-3 print:hidden">
+        {/* Le même certificat dans la langue de la page, au format A4 ou US Letter. */}
         {trusted && (
+          [['a4', t.pdfA4, 'A4'], ['letter', t.pdfLetter, 'US Letter']] as const).map(([paper, label, name]) => (
           <a
+            key={paper}
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"
-            href={`${publicApiBase}/certificates/${encodeURIComponent(c.serial)}/pdf`}
+            href={`${publicApiBase}/certificates/${encodeURIComponent(c.serial)}/pdf?lang=${locale}&paper=${paper}`}
+            aria-label={t.pdfLabel(name)}
             download
           >
-            <FileDown className="size-4" aria-hidden /> {t.pdf}
+            <FileDown className="size-4" aria-hidden /> {label}
           </a>
-        )}
+        ))}
         <PrintButton />
         {trusted && (
         <a

@@ -43,7 +43,7 @@ export default async function CertificationPage({ params, searchParams }: Props)
         <Link href="/certifications" className="text-sm text-muted-foreground hover:text-foreground">← Certifications</Link>
         <h1 className="mt-2 text-3xl font-bold">{c.title}</h1>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{all.labels.difficulty[c.level]}</Badge>
+          <Badge>{all.labels.tier[c.tier]} · {all.labels.difficulty[c.level]}</Badge>
           <Badge>{c.validityMonths ? t.validYears(c.validityMonths / 12) : t.noExpiry}</Badge>
           {c.payment.required && (
             <Badge>

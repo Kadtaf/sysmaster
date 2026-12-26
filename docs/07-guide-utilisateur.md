@@ -110,7 +110,7 @@ Chaque certification affiche ce qu'il faut pour l'obtenir : des **labs pratiques
 3. Les changements d'onglet et les collages sont notés, sans vous éliminer : un examen litigieux peut être relu.
 4. Résultat immédiat. Les bonnes réponses ne sont pas affichées, pour que l'examen reste juste pour les suivants : révisez avec les quiz d'entraînement et les labs. Après un échec, une nouvelle tentative est possible au bout du délai indiqué (24 h en général).
 
-En cas de réussite, votre **certificat** est émis à votre nom, avec un numéro (ex. `SM-2026-LINADM-7F3K9Q`). Sa page s'imprime ou s'enregistre en PDF, porte un QR code, et peut être ajoutée à LinkedIn. N'importe qui peut le vérifier sur `/verify/<numéro>` : la page confirme qu'il a bien été délivré par SysMaster, qu'il n'a pas été modifié, et s'il est toujours valide.
+En cas de réussite, votre **certificat** est émis à votre nom, avec un numéro (ex. `SM-2026-LINADM-7F3K9Q`). Sa page s'imprime, porte un QR code, et peut être ajoutée à LinkedIn ; le PDF se télécharge dans la langue de l'interface (français ou anglais), au format A4 ou US Letter, avec le même numéro. Le niveau de la certification y figure : Foundation, Professional ou Expert. N'importe qui peut le vérifier sur `/verify/<numéro>` : la page confirme qu'il a bien été délivré par SysMaster, qu'il n'a pas été modifié, et s'il est toujours valide.
 
 ## 3. Contribuer aux fiches (auteurs et relecteurs)
 
