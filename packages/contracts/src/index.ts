@@ -911,6 +911,16 @@ export interface QuizAttemptResultDto {
 // ---------- Certifications (Phase 5) ----------
 export const CERTIFICATE_STATUSES = ['valid', 'expired', 'revoked'] as const;
 export type CertificateStatus = (typeof CERTIFICATE_STATUSES)[number];
+/**
+ * Statut affiché par la vérification publique : celui du certificat, ou NOT_FOUND quand aucun
+ * certificat ne porte le numéro. Une signature invalide n'est jamais VALID (voir signatureValid).
+ */
+export const VERIFICATION_STATUSES = ['VALID', 'EXPIRED', 'REVOKED', 'NOT_FOUND'] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+export function verificationStatus(c: { status: CertificateStatus } | null): VerificationStatus {
+  if (!c) return 'NOT_FOUND';
+  return c.status === 'valid' ? 'VALID' : c.status === 'expired' ? 'EXPIRED' : 'REVOKED';
+}
 
 export interface CertificationRequirementDto {
   kind: 'lab' | 'prerequisite';
@@ -985,8 +995,30 @@ export interface ExamResultDto {
 }
 export interface CertificateDto {
   serial: string;
-  holderName: string;
-  certification: { code: string; title: string; level: Difficulty; tier: CertificationTier };
+  /**
+   * Nom du titulaire. null sur la vérification publique quand il a choisi de le masquer
+   * (voir holderNamePublic) : la signature reste vérifiée côté serveur sur le nom enregistré.
+   */
+  holderName: string | null;
+  /** Le titulaire accepte que son nom s'affiche publiquement (oui par défaut). */
+  holderNamePublic: boolean;
+  certification: {
+    code: string; title: string; level: Difficulty; tier: CertificationTier;
+    /** Compétences évaluées, dans la langue demandée (Accept-Language). */
+    description: string;
+  };
+  /** Méthode d'évaluation, sans le score du titulaire (jamais publié). */
+  evaluation: {
+    /** Seuil de réussite de l'examen théorique, en % ; null si inconnu (ancien certificat). */
+    passScore: number | null;
+    /** Labs pratiques validés. */
+    labs: { slug: string; title: string }[];
+    /**
+     * true : liste signée avec le certificat (format v2). false : ancien certificat, la liste est
+     * celle qu'exige aujourd'hui la certification.
+     */
+    labsSigned: boolean;
+  };
   issuedAt: string;
   expiresAt: string | null;
   status: CertificateStatus;
@@ -1015,6 +1047,13 @@ export interface CertificateSigningKeyDto {
   dev: boolean;
   firstSeenAt: string;
 }
+/** Le titulaire affiche ou masque son nom sur la page publique d'un de ses certificats. */
+export const CertificateVisibilitySchema = z.object({ holderNamePublic: z.boolean() }).strict();
+export type CertificateVisibilityInput = z.infer<typeof CertificateVisibilitySchema>;
+/** Un tiers confirme le nom qu'on lui a donné, sans que la page le publie : la réponse est oui ou non. */
+export const ConfirmHolderSchema = z.object({ name: z.string().trim().min(2, 'Saisissez le nom à vérifier.').max(200) }).strict();
+export type ConfirmHolderInput = z.infer<typeof ConfirmHolderSchema>;
+export interface ConfirmHolderDto { matches: boolean }
 export const RevokeCertificateSchema = z.object({ reason: z.string().trim().min(5, 'Précisez le motif.').max(500) });
 export type RevokeCertificateInput = z.infer<typeof RevokeCertificateSchema>;
 

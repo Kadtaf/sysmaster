@@ -1,4 +1,4 @@
-import { certificateStatus, eligibility, expiry, isLate, serialFor } from './certification';
+import { certificateStatus, eligibility, expiry, isLate, isSerial, sameHolderName, serialFor } from './certification';
 
 const now = new Date('2026-11-24T12:00:00Z');
 const base = {
@@ -44,5 +44,21 @@ describe('Certifications : règles', () => {
 
   it('numéro lisible et sans caractères ambigus', () => {
     expect(serialFor('LINUX-ADMIN', now, new Uint8Array([0, 1, 2, 3, 4, 31]))).toBe('SM-2026-LINADM-23456Z');
+  });
+
+  it('numéro de certificat : refus des saisies qui n’en sont pas', () => {
+    expect(isSerial('SM-2026-LINADM-7F3K9Q')).toBe(true);
+    expect(isSerial('SM-TEST-DOUBLE')).toBe(true);
+    for (const bad of ['', 'SM', '-SM-2026', 'SM 2026', 'SM-2026/../x', 'SM-2026-%27', 'A'.repeat(49)]) expect(isSerial(bad)).toBe(false);
+  });
+
+  it('confirmation du nom : accents, casse, ponctuation et ordre ignorés, rien d’autre', () => {
+    expect(sameHolderName('jean pierre dupont', 'Jean-Pierre Dupont')).toBe(true);
+    expect(sameHolderName('DUPONT Jean-Pierre', 'Jean-Pierre Dupont')).toBe(true);
+    expect(sameHolderName('Hélène Léger', 'Helene LEGER')).toBe(true);
+    expect(sameHolderName('Jean Dupont', 'Jean-Pierre Dupont')).toBe(false);
+    expect(sameHolderName('Jean-Pierre Dupont Martin', 'Jean-Pierre Dupont')).toBe(false);
+    expect(sameHolderName('Jean-Pierre Dupond', 'Jean-Pierre Dupont')).toBe(false);
+    expect(sameHolderName('  --  ', 'Jean-Pierre Dupont')).toBe(false);
   });
 });

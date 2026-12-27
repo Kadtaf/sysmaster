@@ -37,3 +37,27 @@ describeDb('Sécurité (e2e)', () => {
     expect(res.status).toBe(429);
   });
 });
+
+describeDb('Sécurité derrière un proxy déclaré (e2e)', () => {
+  let app: INestApplication;
+  const before = process.env.TRUST_PROXY;
+
+  beforeAll(async () => {
+    process.env.TRUST_PROXY = '1';
+    ({ app } = await createTestApp());
+  });
+  afterAll(async () => {
+    if (before === undefined) delete process.env.TRUST_PROXY;
+    else process.env.TRUST_PROXY = before;
+    await app?.close();
+  });
+
+  // Le serveur web transmet l'adresse du visiteur quand il rend /verify : un visiteur ne bloque pas les autres.
+  it('la limite de vérification compte chaque visiteur à part, sans se fier à une adresse ajoutée devant', async () => {
+    const verify = (from: string) => request(app.getHttpServer()).get('/api/v1/certificates/SM-INCONNU-z').set('x-forwarded-for', from);
+    for (let i = 0; i < 30; i++) await verify('203.0.113.9').expect(404);
+    await verify('203.0.113.9').expect(429);
+    await verify('198.51.100.7, 203.0.113.9').expect(429);
+    await verify('203.0.113.10').expect(404);
+  });
+});

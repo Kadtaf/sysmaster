@@ -10,18 +10,32 @@ import { NOT_SOLD } from './bank.sql';
 const BANK = `x.reviewed AND x.type IN ('single', 'multiple') AND x.platform = ANY(c.exam_platforms)
   AND (cardinality(c.exam_difficulties) = 0 OR x.difficulty = ANY(c.exam_difficulties)) AND ${NOT_SOLD}`;
 
-const CERT_SELECT = `
-  SELECT k.id, k.serial, k.certification_code AS code, c.title, c.level::text AS level, k.user_id, k.holder_name,
+/**
+ * Certificats avec leur certification. `locale` : expression SQL de la langue de l'intitulé et de
+ * la description (traduits s'ils existent, sinon en français). Labs évalués : ceux signés avec le
+ * certificat (v2), sinon ceux qu'exige la certification (ancien certificat v1).
+ */
+function certSelect(locale: string): string {
+  return `
+  SELECT k.id, k.serial, k.certification_code AS code, coalesce(tr.title, c.title) AS title, coalesce(tr.description, c.description) AS description,
+         c.level::text AS level, k.user_id, k.holder_name, k.holder_name_public,
          k.issued_at, k.expires_at, k.revoked_at, k.revoke_reason, k.signature,
-         k.signature_format, k.key_id, k.exam_session_id, k.score, k.pass_score, k.validated_labs, k.framework_version
-    FROM assessment.certificates k JOIN assessment.certifications c ON c.code = k.certification_code`;
+         k.signature_format, k.key_id, k.exam_session_id, k.score, k.pass_score, k.validated_labs, k.framework_version,
+         coalesce((SELECT json_agg(json_build_object('slug', s.slug, 'title', coalesce(t.title, s.slug)) ORDER BY s.n)
+                     FROM unnest(coalesce(k.validated_labs, c.required_labs)) WITH ORDINALITY s(slug, n)
+                     LEFT JOIN labs.lab_templates t ON t.slug = s.slug), '[]') AS evaluated_labs
+    FROM assessment.certificates k JOIN assessment.certifications c ON c.code = k.certification_code
+    LEFT JOIN assessment.certification_translations tr ON tr.certification_code = c.code AND tr.locale = ${locale}`;
+}
+const CERT_SELECT = certSelect(`'fr'`);
 
 function toCertificate(r: Record<string, any>): StoredCertificate {
   return {
-    id: r.id, serial: r.serial, code: r.code, title: r.title, level: r.level, userId: r.user_id, holderName: r.holder_name,
+    id: r.id, serial: r.serial, code: r.code, title: r.title, description: r.description, level: r.level, userId: r.user_id,
+    holderName: r.holder_name, holderNamePublic: r.holder_name_public,
     issuedAt: r.issued_at, expiresAt: r.expires_at, revokedAt: r.revoked_at, revokeReason: r.revoke_reason, signature: r.signature,
     signatureFormat: r.signature_format, keyId: r.key_id, examSessionId: r.exam_session_id, score: r.score, passScore: r.pass_score,
-    validatedLabs: r.validated_labs, frameworkVersion: r.framework_version,
+    validatedLabs: r.validated_labs, frameworkVersion: r.framework_version, evaluatedLabs: r.evaluated_labs,
   };
 }
 
@@ -169,14 +183,33 @@ export class PgCertificationRepository extends CertificationRepository {
     });
   }
 
-  async certificate(serial: string): Promise<StoredCertificate | null> {
-    const { rows } = await this.db.query<Record<string, any>>(`${CERT_SELECT} WHERE k.serial = $1`, [serial]);
+  async certificate(serial: string, locale: CertificateLocale = 'fr'): Promise<StoredCertificate | null> {
+    const { rows } = await this.db.query<Record<string, any>>(`${certSelect('$2')} WHERE k.serial = $1`, [serial, locale]);
     return rows[0] ? toCertificate(rows[0]) : null;
   }
 
-  async mine(userId: string): Promise<StoredCertificate[]> {
-    const { rows } = await this.db.query<Record<string, any>>(`${CERT_SELECT} WHERE k.user_id = $1 ORDER BY k.issued_at DESC`, [userId]);
+  async mine(userId: string, locale: CertificateLocale = 'fr'): Promise<StoredCertificate[]> {
+    const { rows } = await this.db.query<Record<string, any>>(`${certSelect('$2')} WHERE k.user_id = $1 ORDER BY k.issued_at DESC`, [userId, locale]);
     return rows.map(toCertificate);
+  }
+
+  setHolderNamePublic(serial: string, userId: string, holderNamePublic: boolean): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      // Seul le titulaire décide ; un numéro qui n'est pas le sien ne change rien.
+      const { rows } = await tx.query<{ id: string; was: boolean }>(
+        `SELECT id, holder_name_public AS was FROM assessment.certificates WHERE serial = $1 AND user_id = $2 FOR UPDATE`,
+        [serial, userId],
+      );
+      if (!rows[0]) return false;
+      if (rows[0].was === holderNamePublic) return true;
+      await tx.query(`UPDATE assessment.certificates SET holder_name_public = $2 WHERE id = $1`, [rows[0].id, holderNamePublic]);
+      await tx.query(
+        `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata)
+         VALUES ($1, 'assessment.certificate_name_visibility', 'certificate', $2, $3)`,
+        [userId, serial, JSON.stringify({ certificateId: rows[0].id, holderNamePublic })],
+      );
+      return true;
+    });
   }
 
   revoke(serial: string, by: string, reason: string): Promise<boolean> {

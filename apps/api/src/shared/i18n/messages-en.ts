@@ -80,6 +80,10 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'Langue du certificat inconnue : fr ou en.': 'Unknown certificate language: fr or en.',
   'Format de papier inconnu : a4 ou letter.': 'Unknown paper size: a4 or letter.',
   'Aucune clé de signature configurée.': 'No signing key configured.',
+  'Le titulaire a choisi de ne pas publier son nom : seul lui peut télécharger ce certificat.':
+    'The holder has chosen not to publish their name: only they can download this certificate.',
+  'Aucun certificat à votre nom ne porte ce numéro.': 'None of your certificates has this number.',
+  'Saisissez le nom à vérifier.': 'Enter the name to check.',
 
   // Diagnostic et assistant
   'Diagnostic introuvable.': 'Diagnosis not found.',

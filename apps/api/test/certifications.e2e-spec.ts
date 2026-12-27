@@ -193,6 +193,51 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     expect(mine.body.me).toMatchObject({ eligible: false, certificate: { serial, status: 'valid' } });
     expect((await u.as(http().get('/api/v1/certificates/mine')).expect(200)).body[0].serial).toBe(serial);
 
+    // Vérification publique : compétences, méthode d'évaluation (sans le score), nom publié par défaut.
+    const pub = (await http().get(`/api/v1/certificates/${serial}`).expect(200)).body;
+    expect(pub).toMatchObject({ holderName: 'Test Utilisateur', holderNamePublic: true, evaluation: { passScore: 70, labsSigned: true } });
+    expect(pub.certification.description).toMatch(/Linux/);
+    expect(pub.evaluation.labs.map((l: { slug: string }) => l.slug).sort()).toEqual(['linux-disque-plein-nginx', 'linux-port-80-occupe']);
+    expect(pub.evaluation.labs.every((l: { title: string }) => l.title.length > 0)).toBe(true);
+    expect(JSON.stringify(pub)).not.toMatch(/"score"|userId|examSession|@/);
+    const pubEn = (await http().get(`/api/v1/certificates/${serial}`).set('Accept-Language', 'en').expect(200)).body;
+    expect(pubEn.certification.description).not.toBe(pub.certification.description);
+    expect(pubEn.serial).toBe(serial);
+    // Saisie qui n'est pas un numéro : 404, sans erreur serveur.
+    for (const bad of ['SM%202026', 'SM-2026-%27%3B', 'x']) await http().get(`/api/v1/certificates/${bad}`).expect(404);
+
+    // Le titulaire masque son nom : la page publique ne le montre plus, la signature reste vérifiée.
+    const other = await learner(false);
+    await other.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: false })).expect(404);
+    await http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: false }).expect(401);
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: 'non' })).expect(400);
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: false })).expect(204);
+    const hidden = (await http().get(`/api/v1/certificates/${serial}`).expect(200)).body;
+    expect(hidden).toMatchObject({ holderName: null, holderNamePublic: false, status: 'valid', signatureValid: true });
+    expect(JSON.stringify(hidden)).not.toContain('Test Utilisateur');
+    expect((await u.as(http().get('/api/v1/certificates/mine')).expect(200)).body[0]).toMatchObject({ holderName: 'Test Utilisateur', holderNamePublic: false });
+    // Le PDF porte le nom : seul le titulaire connecté le télécharge.
+    expect((await http().get(`/api/v1/certificates/${serial}/pdf`).expect(403)).body.message).toMatch(/titulaire/);
+    await other.as(http().get(`/api/v1/certificates/${serial}/pdf`)).expect(403);
+    await u.as(http().get(`/api/v1/certificates/${serial}/pdf?lang=en`)).expect(200);
+    // Un tiers confirme le nom qu'on lui a donné, sans que le nom enregistré soit renvoyé.
+    const confirm = (name: unknown) => http().post(`/api/v1/certificates/${serial}/confirm-holder`).send({ name });
+    expect((await confirm('utilisateur TEST').expect(200)).body).toEqual({ matches: true });
+    expect((await confirm('Test Utilisatrice').expect(200)).body).toEqual({ matches: false });
+    await confirm('').expect(400);
+    await http().post('/api/v1/certificates/SM-0000-NOPE-000000/confirm-holder').send({ name: 'Test Utilisateur' }).expect(404);
+    // Changement tracé, une fois ; le remettre public rend le nom à la page.
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: false })).expect(204);
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: true })).expect(204);
+    const visAudit = await pool.query(
+      `SELECT actor_id, metadata FROM platform.audit_log WHERE action = 'assessment.certificate_name_visibility' AND target_id = $1 ORDER BY id`,
+      [serial],
+    );
+    expect(visAudit.rows.map((r) => r.metadata.holderNamePublic)).toEqual([false, true]);
+    expect(visAudit.rows.every((r) => r.actor_id === u.id)).toBe(true);
+    expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.holderName).toBe('Test Utilisateur');
+    await http().get(`/api/v1/certificates/${serial}/pdf`).expect(200);
+
     await u.as(http().post(`/api/v1/certificates/${serial}/revoke`).send({ reason: 'Fraude constatée' })).expect(403);
     const admin = await learner(false, ['admin']);
     await admin.as(http().post(`/api/v1/certificates/${serial}/revoke`).send({ reason: 'Fraude constatée à l’examen' })).expect(200);
@@ -209,7 +254,7 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     expect((await http().get('/api/v1/certificates/public-key').expect(200)).text).toContain('BEGIN PUBLIC KEY');
     const keys = (await http().get('/api/v1/certificates/public-keys').expect(200)).body;
     expect(keys).toEqual(expect.arrayContaining([expect.objectContaining({ keyId: verified.body.signatureKeyId, active: true, algorithm: 'ed25519' })]));
-  });
+  }, 30_000); // plusieurs PDF rendus : plus que les 5 s par défaut quand toute la suite tourne en parallèle
 
   it('ancien certificat (format v1, sans clé désignée) : toujours vérifiable, et falsifiable nulle part', async () => {
     const u = await learner(false);
@@ -224,9 +269,23 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
       [serial, CODE, u.id, issuedAt, signature],
     );
     const res = await http().get(`/api/v1/certificates/${serial}`).expect(200);
-    expect(res.body).toMatchObject({ status: 'valid', signatureValid: true, signatureFormat: 'SM-CERT-v1' });
+    expect(res.body).toMatchObject({ status: 'valid', signatureValid: true, signatureFormat: 'SM-CERT-v1', holderNamePublic: true });
+    // Ancien certificat : seuil non signé, labs = ceux qu'exige aujourd'hui la certification.
+    expect(res.body.evaluation).toMatchObject({ passScore: null, labsSigned: false });
+    expect(res.body.evaluation.labs).toHaveLength(2);
     await pool.query(`UPDATE assessment.certificates SET holder_name = 'Autre Nom' WHERE serial = $1`, [serial]);
     expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.signatureValid).toBe(false);
+  });
+
+  it('confirmation du nom : débit limité (on ne devine pas un nom par essais)', async () => {
+    const u = await learner(false);
+    const serial = 'SM-2026-LIMIT-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+    await pool.query(
+      `INSERT INTO assessment.certificates (serial, certification_code, user_id, holder_name, signature) VALUES ($1, $2, $3, 'Nom Secret', 'x')`,
+      [serial, CODE, u.id],
+    );
+    for (let i = 0; i < 10; i++) await u.as(http().post(`/api/v1/certificates/${serial}/confirm-holder`).send({ name: `Essai ${i}` })).expect(200);
+    await u.as(http().post(`/api/v1/certificates/${serial}/confirm-holder`).send({ name: 'Nom Secret' })).expect(429);
   });
 
   it('échec : pas de certificat, et un délai avant de repasser', async () => {

@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Query, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  CERTIFICATE_LOCALES, CERTIFICATE_PAPERS, ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
-  type CertificateDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
+  CERTIFICATE_LOCALES, CERTIFICATE_PAPERS, CertificateVisibilitySchema, ConfirmHolderSchema, ExamPurchaseSchema, ExamSubmissionSchema, RevokeCertificateSchema,
+  type CertificateDto, type ConfirmHolderDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto, type ExamResultDto, type ExamSessionDto, type RedirectDto,
 } from '@sysmaster/contracts';
 import { parse } from '../../editorial/application/editorial.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
@@ -77,9 +77,26 @@ export class CertificationController {
 
   @ApiBearerAuth()
   @Get('certificates/mine')
-  @ApiOperation({ summary: 'Mes certificats' })
-  mine(@CurrentUser() user: AuthenticatedUser): Promise<CertificateDto[]> {
-    return this.certs.mine(user);
+  @ApiOperation({ summary: 'Mes certificats, nom compris, avec le choix d’affichage public du nom' })
+  mine(@CurrentUser() user: AuthenticatedUser, @Headers('accept-language') lang?: string): Promise<CertificateDto[]> {
+    return this.certs.mine(user, requestLocale(lang));
+  }
+
+  @ApiBearerAuth()
+  @Put('certificates/:serial/visibility')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Le titulaire affiche ou masque son nom sur la page publique : { holderNamePublic }. 404 si le certificat n’est pas le sien' })
+  async visibility(@CurrentUser() user: AuthenticatedUser, @Param('serial') serial: string, @Body() body: unknown): Promise<void> {
+    await this.certs.setHolderNamePublic(user, serial, parse(CertificateVisibilitySchema, body ?? {}).holderNamePublic);
+  }
+
+  @Public()
+  @Post('certificates/:serial/confirm-holder')
+  @HttpCode(200)
+  @RateLimit(LIMITS.certificateHolderCheck)
+  @ApiOperation({ summary: 'Confirme le nom du titulaire qu’on vous a donné : { name } → { matches }. Le nom enregistré n’est jamais renvoyé' })
+  confirmHolder(@Param('serial') serial: string, @Body() body: unknown): Promise<ConfirmHolderDto> {
+    return this.certs.confirmHolder(serial, parse(ConfirmHolderSchema, body ?? {}).name);
   }
 
   @Public()
@@ -102,18 +119,21 @@ export class CertificationController {
   @Public()
   @Get('certificates/:serial')
   @RateLimit(LIMITS.certificateLookup)
-  @ApiOperation({ summary: 'Vérification publique d’un certificat : titulaire, certification, dates, statut (valide, expiré, révoqué), signature' })
-  verify(@Param('serial') serial: string): Promise<CertificateDto> {
-    return this.certs.verify(serial);
+  @ApiOperation({
+    summary: 'Vérification publique d’un certificat : certification, compétences, méthode d’évaluation, dates, statut (valide, expiré, révoqué), signature ; nom du titulaire s’il l’a rendu public. 404 : aucun certificat',
+  })
+  verify(@Param('serial') serial: string, @Headers('accept-language') lang?: string): Promise<CertificateDto> {
+    return this.certs.verify(serial, requestLocale(lang));
   }
 
-  @Public()
+  @OptionalAuth()
   @Get('certificates/:serial/pdf')
   @RateLimit(LIMITS.certificateLookup)
   @ApiOperation({
-    summary: 'Certificat en PDF, paysage, QR code vers la vérification : ?lang=fr|en (sinon Accept-Language), ?paper=a4|letter (A4 par défaut). 409 s’il est révoqué, expiré ou mal signé',
+    summary: 'Certificat en PDF, paysage, QR code vers la vérification : ?lang=fr|en (sinon Accept-Language), ?paper=a4|letter (A4 par défaut). 403 si le titulaire a masqué son nom (seul lui, connecté, le télécharge), 409 s’il est révoqué, expiré ou mal signé',
   })
   async pdf(
+    @CurrentUser() user: AuthenticatedUser | null,
     @Param('serial') serial: string,
     @Query('lang') lang?: string,
     @Query('paper') paper?: string,
@@ -121,7 +141,7 @@ export class CertificationController {
   ): Promise<StreamableFile> {
     const locale = pdfLocale(lang, acceptLanguage);
     const format = pdfPaper(paper);
-    const { serial: s, bytes } = await this.certs.pdf(serial, locale, format);
+    const { serial: s, bytes } = await this.certs.pdf(serial, locale, format, user);
     const name = `${locale === 'en' ? 'certificate' : 'certificat'}-${s.replace(/[^A-Za-z0-9-]/g, '')}${format === 'letter' ? '-letter' : ''}.pdf`;
     return new StreamableFile(Buffer.from(bytes), {
       type: 'application/pdf',

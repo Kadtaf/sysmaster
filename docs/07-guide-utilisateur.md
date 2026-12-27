@@ -112,6 +112,12 @@ Chaque certification affiche ce qu'il faut pour l'obtenir : des **labs pratiques
 
 En cas de réussite, votre **certificat** est émis à votre nom, avec un numéro (ex. `SM-2026-LINADM-7F3K9Q`). Sa page s'imprime, porte un QR code, et peut être ajoutée à LinkedIn ; le PDF se télécharge dans la langue de l'interface (français ou anglais), au format A4 ou US Letter, avec le même numéro. Le niveau de la certification y figure : Foundation, Professional ou Expert. N'importe qui peut le vérifier sur `/verify/<numéro>` : la page confirme qu'il a bien été délivré par SysMaster, qu'il n'a pas été modifié, et s'il est toujours valide.
 
+### Mes certifications (`/mes-certifications`)
+
+Tous vos certificats au même endroit : statut (valide, expiré ou révoqué), compétences évaluées, méthode d'évaluation, PDF en français ou en anglais, au format A4 ou US Letter, et lien de vérification. Pour partager un certificat, copiez son lien de vérification, ajoutez-le à votre profil LinkedIn ou partagez-le : c'est toujours la page `/verify/<numéro>` qui est partagée, car c'est elle qui fait foi, pas le PDF.
+
+Votre nom s'affiche par défaut sur la page publique de vos certificats. Vous pouvez le masquer, certificat par certificat. La page montre alors le certificat sans votre nom, le PDF n'est plus téléchargeable que par vous, et un recruteur peut seulement confirmer le nom que vous lui avez donné (la page répond « correspond » ou « ne correspond pas »). Votre score, votre adresse e-mail et le reste de votre parcours ne sont jamais publiés.
+
 ## 3. Contribuer aux fiches (auteurs et relecteurs)
 
 Le lien **Rédaction** apparaît si vous avez le rôle *author*, *reviewer* ou *admin*.

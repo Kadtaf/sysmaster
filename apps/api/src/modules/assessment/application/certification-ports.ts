@@ -5,7 +5,8 @@ import type { KeyedQuestion } from '../domain/scoring';
 /** Mise en page du certificat en PDF, avec un QR code vers la page de vérification. */
 /** Ce que le PDF affiche, déjà dans la langue choisie (intitulé et description de la certification). */
 export interface CertificatePdfInput {
-  certificate: CertificateDto;
+  /** Le PDF porte toujours le nom du titulaire. */
+  certificate: CertificateDto & { holderName: string };
   /** Description de la certification (compétences évaluées), dans la langue du PDF. */
   description: string;
   /** La certification exige des labs pratiques : la mention de réussite les cite. */
@@ -80,10 +81,14 @@ export interface StoredCertificate {
   id: string;
   serial: string;
   code: string;
+  /** Intitulé et description dans la langue demandée (sinon en français). */
   title: string;
+  description: string;
   level: Difficulty;
   userId: string;
   holderName: string;
+  /** Le titulaire accepte que son nom s'affiche publiquement (hors contenu signé). */
+  holderNamePublic: boolean;
   issuedAt: Date;
   expiresAt: Date | null;
   revokedAt: Date | null;
@@ -97,6 +102,8 @@ export interface StoredCertificate {
   passScore: number | null;
   validatedLabs: string[] | null;
   frameworkVersion: string | null;
+  /** Labs évalués, avec leur intitulé : les labs signés (v2), sinon ceux qu'exige la certification. */
+  evaluatedLabs: { slug: string; title: string }[];
 }
 
 export interface UserCertState {
@@ -153,8 +160,11 @@ export abstract class CertificationRepository {
     result: { answers: Record<string, string[]>; integrity: Record<string, number>; score: number; passed: boolean },
     certificate: NewCertificate | null,
   ): Promise<boolean>;
-  abstract certificate(serial: string): Promise<StoredCertificate | null>;
-  abstract mine(userId: string): Promise<StoredCertificate[]>;
+  /** `locale` : langue de l'intitulé et de la description de la certification. */
+  abstract certificate(serial: string, locale?: CertificateLocale): Promise<StoredCertificate | null>;
+  abstract mine(userId: string, locale?: CertificateLocale): Promise<StoredCertificate[]>;
+  /** Le titulaire affiche ou masque son nom (tracé) ; false si le certificat n'est pas le sien. */
+  abstract setHolderNamePublic(serial: string, userId: string, holderNamePublic: boolean): Promise<boolean>;
   /** Révoque et inscrit l'action dans platform.audit_log, dans la même transaction. */
   abstract revoke(serial: string, by: string, reason: string): Promise<boolean>;
 }
