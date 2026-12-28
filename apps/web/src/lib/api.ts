@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getLocale } from '@/i18n/server';
 
@@ -16,6 +17,20 @@ async function pageLocale(): Promise<string> {
   }
 }
 
+/**
+ * Adresse du visiteur, transmise telle que reçue : sans elle, l'API compterait tous les visiteurs
+ * anonymes sous l'adresse du serveur web, avec une seule limite de débit pour tous. L'API n'en tient
+ * compte que si TRUST_PROXY déclare un proxy, comme pour un appel direct du navigateur.
+ */
+async function visitorAddress(): Promise<Record<string, string>> {
+  try {
+    const forwarded = (await headers()).get('x-forwarded-for');
+    return forwarded ? { 'X-Forwarded-For': forwarded } : {};
+  } catch {
+    return {};
+  }
+}
+
 export class ApiUnavailableError extends Error {}
 
 /** 402 : contenu payant (leçon d'un cours vendu sur la marketplace). */
@@ -30,7 +45,11 @@ export async function apiGet<T>(path: string, accessToken?: string): Promise<T |
   try {
     res = await fetch(`${serverBase}${path}`, {
       cache: 'no-store',
-      headers: { 'Accept-Language': await pageLocale(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+      headers: {
+        'Accept-Language': await pageLocale(),
+        ...(await visitorAddress()),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
     });
   } catch {
     throw new ApiUnavailableError(`API injoignable (${serverBase})`);

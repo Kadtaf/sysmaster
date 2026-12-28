@@ -1,16 +1,19 @@
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { CERTIFICATE_LOCALES, CERTIFICATE_PAPERS, certificationTier, type CertificateDto, type Difficulty } from '@sysmaster/contracts';
+import { CERTIFICATE_LOCALES, CERTIFICATE_PAPERS, certificationTier, type Difficulty } from '@sysmaster/contracts';
 import type { CertificatePdfInput } from '../application/certification-ports';
 import {
   type Block, CONTENT_MARGIN, layoutCertificate, loadFonts, type Measure, PALETTES, PAPER_SIZES, printable, renderCertificatePdf, wrap, wrapUrl,
 } from './certificate-pdf';
 import { CERTIFICATE_TEXTS } from './certificate-pdf.texts';
 
-const cert = (level: Difficulty = 'intermediate', over: Partial<CertificateDto> = {}): CertificateDto => ({
+type PdfCertificate = CertificatePdfInput['certificate'];
+const cert = (level: Difficulty = 'intermediate', over: Partial<PdfCertificate> = {}): PdfCertificate => ({
   serial: 'SM-2026-ABCD-1234',
   holderName: 'Zoë Łukasiewicz-Ñúñez',
-  certification: { code: 'LINUX-ADMIN', title: 'Linux Administrator', level, tier: certificationTier(level) },
+  holderNamePublic: true,
+  evaluation: { passScore: 70, labs: [], labsSigned: true },
+  certification: { code: 'LINUX-ADMIN', title: 'Linux Administrator', level, tier: certificationTier(level), description: '' },
   issuedAt: '2026-11-20T10:00:00.000Z',
   expiresAt: '2029-11-20T10:00:00.000Z',
   status: 'valid',
@@ -86,7 +89,7 @@ describe('certificat PDF : mise en page', () => {
       locale: 'en',
       certificate: cert('expert', {
         holderName: 'Maria-Fernanda Alejandra de los Ángeles Rodríguez-Villanueva y Castillo-Montenegro de la Santísima Trinidad Ñúñez',
-        certification: { code: 'SYSMASTER-EXPERT', title: 'SysMaster Cross-Platform Infrastructure and Security Operations Expert', level: 'expert', tier: 'expert' },
+        certification: { code: 'SYSMASTER-EXPERT', title: 'SysMaster Cross-Platform Infrastructure and Security Operations Expert', level: 'expert', tier: 'expert', description: '' },
         expiresAt: null,
       }),
       description: 'High availability, performance tuning, kernel and service hardening, configuration management, automation at scale, observability, incident response and capacity planning across Linux, Windows and network estates.',

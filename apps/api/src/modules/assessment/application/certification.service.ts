@@ -2,13 +2,13 @@ import { ConflictException, ForbiddenException, GoneException, Injectable, Logge
 import {
   certificationTier,
   type CertificateDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto,
-  type ExamResultDto, type ExamSessionDto, type ExamSubmissionInput, type RedirectDto,
+  type ConfirmHolderDto, type ExamResultDto, type ExamSessionDto, type ExamSubmissionInput, type RedirectDto,
 } from '@sysmaster/contracts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BillingService } from '../../billing/application/billing.service';
 import type { AuthenticatedUser } from '../../iam/domain/identity';
 import {
-  canonical, canonicalV2, certificateStatus, eligibility, expiry, FORMAT_V1, isLate, missingLabs, serialFor,
+  canonical, canonicalV2, certificateStatus, eligibility, expiry, FORMAT_V1, isLate, isSerial, missingLabs, sameHolderName, serialFor,
 } from '../domain/certification';
 import { score } from '../domain/scoring';
 import { certificatePublicUrl, PublicUrl, verifyUrl } from '../../../shared/web/public-url';
@@ -162,32 +162,41 @@ export class CertificationService {
     };
   }
 
-  async verify(serial: string): Promise<CertificateDto> {
-    const c = await this.repo.certificate(serial.toUpperCase());
+  /** Certificat enregistré ; 404 pour un numéro inconnu ou une saisie qui n'est pas un numéro (sans requête en base). */
+  private async stored(serial: string, locale: CertificateLocale = 'fr'): Promise<StoredCertificate> {
+    const s = serial.trim().toUpperCase();
+    const c = isSerial(s) ? await this.repo.certificate(s, locale) : null;
     if (!c) throw new NotFoundException('Aucun certificat ne porte ce numéro.');
-    return this.certificateDto(c);
+    return c;
+  }
+
+  /** Vérification publique : le nom n'apparaît que si le titulaire l'accepte ; la signature est vérifiée dans tous les cas. */
+  async verify(serial: string, locale: CertificateLocale = 'fr'): Promise<CertificateDto> {
+    const c = await this.stored(serial, locale);
+    return this.certificateDto(c, c.holderNamePublic);
   }
 
   /**
    * Certificat en PDF, seulement s'il est valide et que sa signature est bonne : on ne fabrique pas
    * un document propre pour un certificat révoqué, expiré ou falsifié, ni un QR code qui ne mène nulle part.
+   * Le PDF porte le nom du titulaire : s'il l'a masqué, seul le titulaire connecté le télécharge.
    */
-  async pdf(serial: string, locale: CertificateLocale, paper: CertificatePaper): Promise<{ serial: string; bytes: Uint8Array }> {
-    const stored = await this.repo.certificate(serial.toUpperCase());
-    if (!stored) throw new NotFoundException('Aucun certificat ne porte ce numéro.');
-    const c = await this.certificateDto(stored);
+  async pdf(serial: string, locale: CertificateLocale, paper: CertificatePaper, requester: AuthenticatedUser | null = null): Promise<{ serial: string; bytes: Uint8Array }> {
+    const stored = await this.stored(serial, locale);
+    if (!stored.holderNamePublic && requester?.id !== stored.userId) {
+      throw new ForbiddenException('Le titulaire a choisi de ne pas publier son nom : seul lui peut télécharger ce certificat.');
+    }
+    const c = await this.certificateDto(stored, true);
     if (!c.signatureValid) throw new ConflictException('La signature de ce certificat est invalide : aucun PDF n’est délivré.');
     if (c.status !== 'valid') {
       throw new ConflictException(c.status === 'revoked' ? 'Ce certificat est révoqué : aucun PDF n’est délivré.' : 'Ce certificat est expiré : aucun PDF n’est délivré.');
     }
     if (this.publicUrl.problem) throw new ServiceUnavailableException('L’adresse publique de vérification n’est pas configurée : aucun PDF n’est délivré.');
-    const row = await this.repo.find(c.certification.code, locale);
-    const certificate = row ? { ...c, certification: { ...c.certification, title: row.title } } : c;
     const bytes = await this.renderer.pdf({
-      certificate,
-      description: row?.description ?? '',
+      certificate: { ...c, holderName: stored.holderName },
+      description: stored.description,
       // Labs validés et signés (v2) ; pour un ancien certificat, ceux qu'exige la certification.
-      withLabs: (stored.validatedLabs ?? row?.labs.map((l) => l.slug) ?? []).length > 0,
+      withLabs: stored.evaluatedLabs.length > 0,
       verifyUrl: verifyUrl(this.publicUrl.base, c.serial),
       locale,
       paper,
@@ -195,13 +204,33 @@ export class CertificationService {
     return { serial: c.serial, bytes };
   }
 
-  async mine(user: AuthenticatedUser): Promise<CertificateDto[]> {
-    return Promise.all((await this.repo.mine(user.id)).map((c) => this.certificateDto(c)));
+  /** Mes certificats : le titulaire voit toujours son nom, et son choix d'affichage public. */
+  async mine(user: AuthenticatedUser, locale: CertificateLocale = 'fr'): Promise<CertificateDto[]> {
+    return Promise.all((await this.repo.mine(user.id, locale)).map((c) => this.certificateDto(c, true)));
+  }
+
+  /** Le titulaire affiche ou masque son nom sur la page publique ; 404 si le certificat n'est pas le sien. */
+  async setHolderNamePublic(user: AuthenticatedUser, serial: string, holderNamePublic: boolean): Promise<void> {
+    const s = serial.trim().toUpperCase();
+    if (!isSerial(s) || !(await this.repo.setHolderNamePublic(s, user.id, holderNamePublic))) {
+      throw new NotFoundException('Aucun certificat à votre nom ne porte ce numéro.');
+    }
+  }
+
+  /**
+   * Un tiers confirme le nom qu'on lui a donné (CV, candidature) : la réponse est oui ou non, le
+   * nom enregistré n'est jamais renvoyé. Débit limité : on ne devine pas un nom par essais.
+   */
+  async confirmHolder(serial: string, name: string): Promise<ConfirmHolderDto> {
+    const c = await this.stored(serial);
+    return { matches: sameHolderName(name, c.holderName) };
   }
 
   async revoke(serial: string, by: AuthenticatedUser, reason: string): Promise<CertificateDto> {
-    if (!(await this.repo.revoke(serial.toUpperCase(), by.id, reason))) throw new NotFoundException('Certificat introuvable ou déjà révoqué.');
-    return this.verify(serial);
+    const s = serial.trim().toUpperCase();
+    if (!isSerial(s) || !(await this.repo.revoke(s, by.id, reason))) throw new NotFoundException('Certificat introuvable ou déjà révoqué.');
+    // Réponse à l'administrateur : le certificat complet, nom compris.
+    return this.certificateDto(await this.stored(s), true);
   }
 
   publicKey(): string {
@@ -269,10 +298,13 @@ export class CertificationService {
     };
   }
 
-  private async certificateDto(c: StoredCertificate): Promise<CertificateDto> {
+  /** `revealName` : afficher le nom du titulaire (lui-même, un administrateur, ou s'il l'a rendu public). */
+  private async certificateDto(c: StoredCertificate, revealName: boolean): Promise<CertificateDto> {
     const check = await this.signer.verify(signedPayload(c), c.signature, c.keyId);
     return {
-      serial: c.serial, holderName: c.holderName, certification: { code: c.code, title: c.title, level: c.level, tier: certificationTier(c.level) },
+      serial: c.serial, holderName: revealName ? c.holderName : null, holderNamePublic: c.holderNamePublic,
+      certification: { code: c.code, title: c.title, level: c.level, tier: certificationTier(c.level), description: c.description },
+      evaluation: { passScore: c.passScore, labs: c.evaluatedLabs, labsSigned: c.validatedLabs !== null },
       issuedAt: c.issuedAt.toISOString(), expiresAt: c.expiresAt?.toISOString() ?? null,
       status: certificateStatus(c, new Date()), revokedAt: c.revokedAt?.toISOString() ?? null, revokeReason: c.revokeReason,
       signatureValid: check.valid, signatureFormat: c.signatureFormat, signatureKeyId: check.keyId ?? c.keyId,

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { signIn, signOut, useSession } from 'next-auth/react';
 import { useEffect } from 'react';
-import { LayoutDashboard, LogIn, LogOut, PenLine, ShieldCheck, UserRound } from 'lucide-react';
+import { Award, LayoutDashboard, LogIn, LogOut, PenLine, ShieldCheck, UserRound } from 'lucide-react';
 import { EDITORIAL_ROLES, MODERATOR_ROLES } from '@/lib/labels';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { NotificationBell } from '@/components/notification-bell';
@@ -50,6 +50,9 @@ export function AuthButton() {
       <NotificationBell />
       <Link href="/tableau-de-bord" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
         <LayoutDashboard className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">{t.auth.dashboard}</span>
+      </Link>
+      <Link href="/mes-certifications" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+        <Award className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">{t.auth.myCertificates}</span>
       </Link>
       <Link href="/compte" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
         <UserRound className="size-4" aria-hidden /> {session.user?.name ?? t.auth.myAccount}

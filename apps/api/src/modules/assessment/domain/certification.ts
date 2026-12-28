@@ -117,3 +117,31 @@ export function canonicalV2(c: SignedContentV2): string {
 export function missingLabs(required: string[], solved: Set<string>): string[] {
   return required.filter((slug) => !solved.has(slug));
 }
+
+/**
+ * Numéro de certificat plausible (après passage en majuscules) : lettres, chiffres et tirets.
+ * Une saisie qui n'en est pas un est refusée sans interroger la base.
+ */
+export function isSerial(serial: string): boolean {
+  return /^[A-Z0-9][A-Z0-9-]{4,47}$/.test(serial);
+}
+
+/** Nom ramené à une forme comparable : sans accents, casse, ponctuation ni espaces multiples. */
+function comparableName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * Le nom saisi par un tiers est-il celui du titulaire ? Accents, casse, ponctuation et ordre des
+ * mots sont ignorés (« Jean-Pierre Dupont » = « dupont jean pierre ») ; rien d'autre.
+ */
+export function sameHolderName(given: string, holder: string): boolean {
+  const words = (n: string) => comparableName(n).split(' ').filter(Boolean).sort().join(' ');
+  const a = words(given);
+  return a.length > 0 && a === words(holder);
+}
