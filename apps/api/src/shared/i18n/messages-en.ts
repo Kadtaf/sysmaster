@@ -83,6 +83,16 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'Le titulaire a choisi de ne pas publier son nom : seul lui peut télécharger ce certificat.':
     'The holder has chosen not to publish their name: only they can download this certificate.',
   'Aucun certificat à votre nom ne porte ce numéro.': 'None of your certificates has this number.',
+  'Cette certification n’a aucun référentiel à reprendre.': 'This certification has no framework to start from.',
+  'Un brouillon existe déjà pour cette certification.': 'This certification already has a draft.',
+  'Ce brouillon a changé depuis que vous l’avez ouvert : rechargez la page.': 'This draft has changed since you opened it: reload the page.',
+  'Ce référentiel ne correspond pas encore à ce qui est évalué.': 'This framework does not match what is assessed yet.',
+  'Confirmez avoir relu le référentiel.': 'Confirm that you have reviewed the framework.',
+  'Code de domaine : trois lettres majuscules.': 'Domain code: three capital letters.',
+  'Code de compétence : par exemple SVC-1.': 'Skill code: for example SVC-1.',
+  'Deux domaines portent le même code.': 'Two domains have the same code.',
+  'Deux compétences portent le même code.': 'Two skills have the same code.',
+  'Filtre du journal invalide.': 'Invalid audit log filter.',
   'Saisissez le nom à vérifier.': 'Enter the name to check.',
 
   // Diagnostic et assistant

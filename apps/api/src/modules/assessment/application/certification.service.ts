@@ -10,10 +10,11 @@ import type { AuthenticatedUser } from '../../iam/domain/identity';
 import {
   canonical, canonicalV2, certificateStatus, eligibility, expiry, FORMAT_V1, isLate, isSerial, missingLabs, sameHolderName, serialFor,
 } from '../domain/certification';
+import { publicFramework } from '../domain/framework';
 import { score } from '../domain/scoring';
 import { certificatePublicUrl, PublicUrl, verifyUrl } from '../../../shared/web/public-url';
 import { examPaymentRequired, examPrice } from '../../billing/domain/billing';
-import { CertificateRenderer, CertificateSigner, CertificationRepository, CertificationRow, StoredCertificate, UserCertState } from './certification-ports';
+import { CertificateRenderer, CertificateSigner, CertificationRepository, CertificationRow, ExamSession, StoredCertificate, UserCertState } from './certification-ports';
 
 const CLOSED = 'Les certifications ne sont pas encore ouvertes sur cette plateforme.';
 
@@ -56,7 +57,7 @@ export class CertificationService {
     const c = await this.repo.find(code, locale);
     if (!c) throw new NotFoundException('Certification introuvable');
     const [state, pay] = await Promise.all([user ? this.repo.userState(user.id) : null, this.billing.examContext(user?.id ?? null)]);
-    return this.toDto(c, state, pay);
+    return { ...this.toDto(c, state, pay), framework: publicFramework(c.framework, locale, c.labs) };
   }
 
   /** Paiement d'une tentative : seulement si l'examen pourrait être passé tout de suite (pas de paiement pour rien). */
@@ -119,7 +120,7 @@ export class CertificationService {
 
     let certificate: StoredCertificate | null = null;
     let issued = null;
-    if (r.passed) issued = await this.issue(user, s.id, c, r.score, now);
+    if (r.passed) issued = await this.issue(user, s, c, r.score, now);
     const closed = await this.repo.submit(s, { answers, integrity: { ...input.integrity }, score: r.score, passed: r.passed }, issued);
     if (!closed) throw new GoneException('Cet examen a déjà été remis.');
     if (issued) certificate = await this.repo.certificate(issued.serial);
@@ -134,7 +135,8 @@ export class CertificationService {
    * Certificat d'un examen réussi, signé en v2. Les conditions sont revérifiées au moment de la
    * délivrance : un lab exigé non réussi, ou un prérequis révoqué entre-temps, et aucun certificat.
    */
-  private async issue(user: AuthenticatedUser, examSessionId: string, c: CertificationRow, examScore: number, now: Date) {
+  private async issue(user: AuthenticatedUser, session: ExamSession, c: CertificationRow, examScore: number, now: Date) {
+    const { id: examSessionId, frameworkVersion } = session;
     const state = await this.repo.userState(user.id);
     const labs = c.labs.map((l) => l.slug);
     const missing = missingLabs(labs, state.solvedLabs);
@@ -151,13 +153,13 @@ export class CertificationService {
     const keyId = this.signer.activeKeyId;
     if (!keyId) throw new ServiceUnavailableException(CLOSED);
     const content = {
-      keyId, id: randomUUID(), serial: serialFor(c.code, now, randomBytes(6)), code: c.code, frameworkVersion: null,
+      keyId, id: randomUUID(), serial: serialFor(c.code, now, randomBytes(6)), code: c.code, frameworkVersion,
       userId: user.id, holderName: user.displayName, issuedAt: now, expiresAt: expiry(now, c.validityMonths),
       examSessionId, score: examScore, passScore: c.passScore, labs,
     };
     return {
       id: content.id, serial: content.serial, holderName: content.holderName, issuedAt: content.issuedAt, expiresAt: content.expiresAt,
-      keyId, score: examScore, passScore: c.passScore, validatedLabs: labs, frameworkVersion: null,
+      keyId, score: examScore, passScore: c.passScore, validatedLabs: labs, frameworkVersion,
       signature: this.signer.sign(canonicalV2(content)),
     };
   }
@@ -173,7 +175,7 @@ export class CertificationService {
   /** Vérification publique : le nom n'apparaît que si le titulaire l'accepte ; la signature est vérifiée dans tous les cas. */
   async verify(serial: string, locale: CertificateLocale = 'fr'): Promise<CertificateDto> {
     const c = await this.stored(serial, locale);
-    return this.certificateDto(c, c.holderNamePublic);
+    return this.certificateDto(c, c.holderNamePublic, locale);
   }
 
   /**
@@ -186,7 +188,7 @@ export class CertificationService {
     if (!stored.holderNamePublic && requester?.id !== stored.userId) {
       throw new ForbiddenException('Le titulaire a choisi de ne pas publier son nom : seul lui peut télécharger ce certificat.');
     }
-    const c = await this.certificateDto(stored, true);
+    const c = await this.certificateDto(stored, true, locale);
     if (!c.signatureValid) throw new ConflictException('La signature de ce certificat est invalide : aucun PDF n’est délivré.');
     if (c.status !== 'valid') {
       throw new ConflictException(c.status === 'revoked' ? 'Ce certificat est révoqué : aucun PDF n’est délivré.' : 'Ce certificat est expiré : aucun PDF n’est délivré.');
@@ -206,7 +208,7 @@ export class CertificationService {
 
   /** Mes certificats : le titulaire voit toujours son nom, et son choix d'affichage public. */
   async mine(user: AuthenticatedUser, locale: CertificateLocale = 'fr'): Promise<CertificateDto[]> {
-    return Promise.all((await this.repo.mine(user.id, locale)).map((c) => this.certificateDto(c, true)));
+    return Promise.all((await this.repo.mine(user.id, locale)).map((c) => this.certificateDto(c, true, locale)));
   }
 
   /** Le titulaire affiche ou masque son nom sur la page publique ; 404 si le certificat n'est pas le sien. */
@@ -230,7 +232,7 @@ export class CertificationService {
     const s = serial.trim().toUpperCase();
     if (!isSerial(s) || !(await this.repo.revoke(s, by.id, reason))) throw new NotFoundException('Certificat introuvable ou déjà révoqué.');
     // Réponse à l'administrateur : le certificat complet, nom compris.
-    return this.certificateDto(await this.stored(s), true);
+    return this.certificateDto(await this.stored(s), true, 'fr');
   }
 
   publicKey(): string {
@@ -299,12 +301,13 @@ export class CertificationService {
   }
 
   /** `revealName` : afficher le nom du titulaire (lui-même, un administrateur, ou s'il l'a rendu public). */
-  private async certificateDto(c: StoredCertificate, revealName: boolean): Promise<CertificateDto> {
+  private async certificateDto(c: StoredCertificate, revealName: boolean, locale: CertificateLocale): Promise<CertificateDto> {
     const check = await this.signer.verify(signedPayload(c), c.signature, c.keyId);
     return {
       serial: c.serial, holderName: revealName ? c.holderName : null, holderNamePublic: c.holderNamePublic,
       certification: { code: c.code, title: c.title, level: c.level, tier: certificationTier(c.level), description: c.description },
       evaluation: { passScore: c.passScore, labs: c.evaluatedLabs, labsSigned: c.validatedLabs !== null },
+      framework: publicFramework(c.framework, locale, c.evaluatedLabs),
       issuedAt: c.issuedAt.toISOString(), expiresAt: c.expiresAt?.toISOString() ?? null,
       status: certificateStatus(c, new Date()), revokedAt: c.revokedAt?.toISOString() ?? null, revokeReason: c.revokeReason,
       signatureValid: check.valid, signatureFormat: c.signatureFormat, signatureKeyId: check.keyId ?? c.keyId,

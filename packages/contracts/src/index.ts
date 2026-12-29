@@ -922,6 +922,100 @@ export function verificationStatus(c: { status: CertificateStatus } | null): Ver
   return c.status === 'valid' ? 'VALID' : c.status === 'expired' ? 'EXPIRED' : 'REVOKED';
 }
 
+// Référentiels de compétences : brouillon relu puis publié par une personne ; une version publiée ne change plus.
+export const FRAMEWORK_STATUSES = ['draft', 'published', 'retired'] as const;
+export type FrameworkStatus = (typeof FRAMEWORK_STATUSES)[number];
+const frameworkText = z.object({ fr: z.string().trim().min(3).max(300), en: z.string().trim().min(3).max(300) }).strict();
+const unique = (codes: string[]) => new Set(codes).size === codes.length;
+export const FrameworkContentSchema = z.object({
+  domains: z.array(z.object({
+    code: z.string().regex(/^[A-Z]{3}$/, 'Code de domaine : trois lettres majuscules.'),
+    title: frameworkText,
+    skills: z.array(z.object({
+      code: z.string().regex(/^[A-Z]{3}-\d{1,2}$/, 'Code de compétence : par exemple SVC-1.'),
+      statement: frameworkText,
+      /** Évaluée par des questions de l'examen. */
+      exam: z.boolean(),
+      /** Labs exigés qui l'évaluent (slugs). */
+      labs: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(10),
+    }).strict()).min(1).max(20),
+  }).strict()).min(1).max(15),
+}).strict()
+  .refine((c) => unique(c.domains.map((d) => d.code)), 'Deux domaines portent le même code.')
+  .refine((c) => unique(c.domains.flatMap((d) => d.skills.map((s) => s.code))), 'Deux compétences portent le même code.');
+export type FrameworkContent = z.infer<typeof FrameworkContentSchema>;
+/** `revision` : celle qu'on a lue ; refus (409) si quelqu'un a enregistré entre-temps. */
+export const SaveFrameworkDraftSchema = z.object({ revision: z.number().int().min(1), content: FrameworkContentSchema }).strict();
+export const PublishFrameworkSchema = z.object({
+  revision: z.number().int().min(1),
+  /** La personne confirme avoir relu le référentiel : publier ne se fait jamais par défaut. */
+  reviewed: z.literal(true, 'Confirmez avoir relu le référentiel.'),
+}).strict();
+/** Ce qui empêche de publier : compétence sans preuve, lab non exigé, lab exigé sans compétence. */
+export interface FrameworkProblem { kind: 'no_proof' | 'unknown_lab' | 'uncovered_lab'; ref: string }
+export interface CertificationFrameworkDto {
+  /** Désignation signée sur les certificats, ex. LINUX-ADMIN@1. */
+  label: string;
+  version: number;
+  status: FrameworkStatus;
+  revision: number;
+  content: FrameworkContent;
+  problems: FrameworkProblem[];
+  updatedAt: string;
+  /** null : brouillon fourni avec le dépôt, que personne n'a encore modifié. */
+  updatedBy: string | null;
+  publishedAt: string | null;
+  publishedBy: string | null;
+}
+export interface AdminCertificationDto {
+  code: string;
+  title: string;
+  tier: CertificationTier;
+  draftVersion: number | null;
+  published: { version: number; publishedAt: string } | null;
+  certificates: number;
+}
+export interface AdminCertificationDetailDto {
+  code: string;
+  title: string;
+  requiredLabs: { slug: string; title: string }[];
+  /** De la version la plus récente à la plus ancienne. */
+  frameworks: CertificationFrameworkDto[];
+}
+export interface AdminCertificateDto {
+  serial: string;
+  holderName: string;
+  certification: { code: string; title: string };
+  issuedAt: string;
+  expiresAt: string | null;
+  status: CertificateStatus;
+  revokeReason: string | null;
+  frameworkVersion: string | null;
+}
+export interface AdminCertificatePageDto { items: AdminCertificateDto[]; page: number; hasMore: boolean }
+/** Référentiel publié, dans la langue demandée. Un brouillon n'est jamais servi ici. */
+export interface PublicFrameworkDto {
+  label: string;
+  version: number;
+  domains: { title: string; skills: { statement: string; exam: boolean; labs: string[] }[] }[];
+}
+export interface AuditEntryDto {
+  id: string;
+  at: string;
+  /** null : action automatique, ou compte supprimé depuis. */
+  actor: { id: string; name: string } | null;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+}
+export interface AuditPageDto {
+  items: AuditEntryDto[];
+  nextBefore: string | null;
+  /** Domaines présents dans le journal (préfixe des actions), pour le filtre. */
+  areas: string[];
+}
+
 export interface CertificationRequirementDto {
   kind: 'lab' | 'prerequisite';
   /** Identifiant du lab ou code de la certification exigée. */
@@ -952,6 +1046,8 @@ export interface CertificationDto {
    */
   payment: { required: boolean; amountCents: number; discountPct: number };
   requirements: CertificationRequirementDto[];
+  /** Référentiel publié ; null s'il n'y en a pas. Absent de la liste des certifications. */
+  framework?: PublicFrameworkDto | null;
   /** Situation de l'utilisateur connecté ; null pour un visiteur. */
   me: {
     eligible: boolean;
@@ -1019,6 +1115,8 @@ export interface CertificateDto {
      */
     labsSigned: boolean;
   };
+  /** Référentiel en vigueur le jour de l'examen, désigné par la signature ; null s'il n'y en avait pas. */
+  framework: PublicFrameworkDto | null;
   issuedAt: string;
   expiresAt: string | null;
   status: CertificateStatus;

@@ -10,6 +10,9 @@ import { NOT_SOLD } from './bank.sql';
 const BANK = `x.reviewed AND x.type IN ('single', 'multiple') AND x.platform = ANY(c.exam_platforms)
   AND (cardinality(c.exam_difficulties) = 0 OR x.difficulty = ANY(c.exam_difficulties)) AND ${NOT_SOLD}`;
 
+/** Référentiel joint sous l'alias f, ou NULL. */
+const FRAMEWORK = `CASE WHEN f.label IS NULL THEN NULL ELSE json_build_object('label', f.label, 'version', f.version, 'content', f.content) END AS framework`;
+
 /**
  * Certificats avec leur certification. `locale` : expression SQL de la langue de l'intitulé et de
  * la description (traduits s'ils existent, sinon en français). Labs évalués : ceux signés avec le
@@ -23,9 +26,11 @@ function certSelect(locale: string): string {
          k.signature_format, k.key_id, k.exam_session_id, k.score, k.pass_score, k.validated_labs, k.framework_version,
          coalesce((SELECT json_agg(json_build_object('slug', s.slug, 'title', coalesce(t.title, s.slug)) ORDER BY s.n)
                      FROM unnest(coalesce(k.validated_labs, c.required_labs)) WITH ORDINALITY s(slug, n)
-                     LEFT JOIN labs.lab_templates t ON t.slug = s.slug), '[]') AS evaluated_labs
+                     LEFT JOIN labs.lab_templates t ON t.slug = s.slug), '[]') AS evaluated_labs,
+         ${FRAMEWORK}
     FROM assessment.certificates k JOIN assessment.certifications c ON c.code = k.certification_code
-    LEFT JOIN assessment.certification_translations tr ON tr.certification_code = c.code AND tr.locale = ${locale}`;
+    LEFT JOIN assessment.certification_translations tr ON tr.certification_code = c.code AND tr.locale = ${locale}
+    LEFT JOIN assessment.certification_frameworks f ON f.label = k.framework_version`;
 }
 const CERT_SELECT = certSelect(`'fr'`);
 
@@ -35,14 +40,14 @@ function toCertificate(r: Record<string, any>): StoredCertificate {
     holderName: r.holder_name, holderNamePublic: r.holder_name_public,
     issuedAt: r.issued_at, expiresAt: r.expires_at, revokedAt: r.revoked_at, revokeReason: r.revoke_reason, signature: r.signature,
     signatureFormat: r.signature_format, keyId: r.key_id, examSessionId: r.exam_session_id, score: r.score, passScore: r.pass_score,
-    validatedLabs: r.validated_labs, frameworkVersion: r.framework_version, evaluatedLabs: r.evaluated_labs,
+    validatedLabs: r.validated_labs, frameworkVersion: r.framework_version, evaluatedLabs: r.evaluated_labs, framework: r.framework,
   };
 }
 
 function toSession(r: Record<string, any>): ExamSession {
   return {
     id: r.id, code: r.certification_code, userId: r.user_id, questionIds: r.question_ids,
-    startedAt: r.started_at, deadlineAt: r.deadline_at, submittedAt: r.submitted_at,
+    startedAt: r.started_at, deadlineAt: r.deadline_at, submittedAt: r.submitted_at, frameworkVersion: r.framework_version,
   };
 }
 
@@ -63,9 +68,11 @@ export class PgCertificationRepository extends CertificationRepository {
                           LEFT JOIN labs.lab_templates t ON t.slug = s.slug), '[]') AS labs,
               coalesce((SELECT json_agg(json_build_object('code', p.code, 'title', p.title) ORDER BY s.n)
                           FROM unnest(c.prerequisites) WITH ORDINALITY s(code, n)
-                          JOIN assessment.certifications p ON p.code = s.code), '[]') AS prerequisites
+                          JOIN assessment.certifications p ON p.code = s.code), '[]') AS prerequisites,
+              ${FRAMEWORK}
          FROM assessment.certifications c
          LEFT JOIN assessment.certification_translations tr ON tr.certification_code = c.code AND tr.locale = $2
+         LEFT JOIN assessment.certification_frameworks f ON f.certification_code = c.code AND f.status = 'published'
         WHERE $1::text IS NULL OR c.code = $1
         ORDER BY array_position(ARRAY['beginner','intermediate','advanced','expert'], c.level::text), c.code`,
       [code, locale],
@@ -73,7 +80,7 @@ export class PgCertificationRepository extends CertificationRepository {
     return rows.map((r) => ({
       code: r.code, title: r.title, description: r.description, level: r.level, validityMonths: r.validity_months, priceCents: r.price_cents,
       questionCount: r.exam_question_count, timeLimitS: r.exam_time_limit_s, passScore: r.pass_score, retryAfterHours: r.retry_after_hours,
-      bankSize: r.bank_size, labs: r.labs, prerequisites: r.prerequisites,
+      bankSize: r.bank_size, labs: r.labs, prerequisites: r.prerequisites, framework: r.framework,
     }));
   }
 
@@ -114,9 +121,10 @@ export class PgCertificationRepository extends CertificationRepository {
   async startSession(userId: string, c: CertificationRow): Promise<ExamSession | null> {
     try {
       const { rows } = await this.db.query<Record<string, any>>(
-        `INSERT INTO assessment.exam_sessions (certification_code, user_id, question_ids, deadline_at)
+        `INSERT INTO assessment.exam_sessions (certification_code, user_id, question_ids, deadline_at, framework_version)
          SELECT c.code, $2, ARRAY(SELECT x.id FROM assessment.questions x WHERE ${BANK} ORDER BY random() LIMIT c.exam_question_count),
-                now() + make_interval(secs => c.exam_time_limit_s)
+                now() + make_interval(secs => c.exam_time_limit_s),
+                (SELECT f.label FROM assessment.certification_frameworks f WHERE f.certification_code = c.code AND f.status = 'published')
            FROM assessment.certifications c WHERE c.code = $1
          RETURNING *`,
         [c.code, userId],

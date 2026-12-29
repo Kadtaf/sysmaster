@@ -1,4 +1,4 @@
-import type { CertificateDto, CertificateLocale, CertificatePaper, Difficulty } from '@sysmaster/contracts';
+import type { CertificateDto, CertificateLocale, CertificatePaper, Difficulty, FrameworkContent } from '@sysmaster/contracts';
 import type { SignatureFormat } from '../domain/certification';
 import type { KeyedQuestion } from '../domain/scoring';
 
@@ -73,6 +73,8 @@ export interface CertificationRow {
   retryAfterHours: number;
   /** Questions relues (choix unique ou multiple) disponibles pour l'examen. */
   bankSize: number;
+  /** Référentiel publié, s'il y en a un (jamais un brouillon). */
+  framework: PublishedFramework | null;
   labs: { slug: string; title: string }[];
   prerequisites: { code: string; title: string }[];
 }
@@ -104,6 +106,15 @@ export interface StoredCertificate {
   frameworkVersion: string | null;
   /** Labs évalués, avec leur intitulé : les labs signés (v2), sinon ceux qu'exige la certification. */
   evaluatedLabs: { slug: string; title: string }[];
+  /** Contenu du référentiel que désigne frameworkVersion. */
+  framework: PublishedFramework | null;
+}
+
+/** Version publiée (ou retirée depuis) d'un référentiel. */
+export interface PublishedFramework {
+  label: string;
+  version: number;
+  content: FrameworkContent;
 }
 
 export interface UserCertState {
@@ -123,6 +134,8 @@ export interface ExamSession {
   startedAt: Date;
   deadlineAt: Date;
   submittedAt: Date | null;
+  /** Référentiel en vigueur à l'ouverture de l'examen. */
+  frameworkVersion: string | null;
 }
 
 /** Certificat à émettre, toujours au format v2 (voir canonicalV2). */

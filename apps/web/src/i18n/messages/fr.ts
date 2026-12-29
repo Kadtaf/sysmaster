@@ -418,6 +418,8 @@ export const fr = {
     adminPlans: 'Plafonds des offres',
     adminAffiliation: 'Affiliation',
     adminMarketplace: 'Marketplace',
+    adminCertifications: 'Certifications et certificats',
+    adminAudit: 'Journal d’audit',
     affiliation: 'Affiliation',
     affiliationLead: 'Recommandez SysMaster avec votre lien d’invitation et touchez une commission sur les abonnements de vos filleuls.',
     myAffiliation: 'Mon affiliation',
@@ -1155,6 +1157,13 @@ export const fr = {
     copyFailed: 'Copie impossible : sélectionnez le lien ci-dessus.',
     shareOther: 'Autres réseaux',
     shareText: (title: string) => `Certification ${title} délivrée par SysMaster, vérifiable en ligne :`,
+  },
+  framework: {
+    title: 'Compétences attestées',
+    version: (n: number) => `Référentiel, version ${n}`,
+    byExam: 'Évaluée à l’examen',
+    byLabs: (titles: string) => `Lab pratique : ${titles}`,
+    drawNote: 'L’examen tire ses questions au sort : il ne porte pas sur toutes les compétences à chaque passage.',
   },
   myCerts: {
     title: 'Mes certifications',
