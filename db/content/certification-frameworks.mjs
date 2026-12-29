@@ -5,6 +5,8 @@
 //   fr, en      énoncé dans les deux langues
 //   questions   clés des questions de la banque (exam-banks) qui l'évaluent
 //   labs        labs exigés par la certification (seed 008) qui l'évaluent
+// Verbe d'action (dépanner, corriger…) seulement si un lab ou un cas concret le prouve ; pour un QCM, dire
+// ce qu'il montre : choisir, expliquer, reconnaître, prévoir. Un employeur lit l'énoncé au pied de la lettre.
 // Le générateur refuse une compétence sans preuve, une question de l'examen rattachée à aucune
 // compétence (ou à deux), et un lab exigé oublié : le référentiel décrit ce qui est réellement évalué.
 const pad = (n) => String(n).padStart(2, '0');
@@ -44,7 +46,7 @@ export const frameworks = {
       s('Appliquer le moindre privilège et distinguer compte local et compte de domaine', 'Apply least privilege and tell local accounts from domain accounts', tech(12, 20)),
       s('Expliquer BitLocker et retrouver une clé de récupération', 'Explain BitLocker and locate a recovery key', tech(13, 14)),
       s('Traiter un poste infecté par un logiciel indésirable', 'Handle a workstation infected with unwanted software', tech(17)),
-      s('Rétablir la relation d’approbation d’un poste avec son domaine', 'Restore the trust relationship between a workstation and its domain', tech(22)),
+      s('Reconnaître une relation d’approbation rompue entre un poste et son domaine, et savoir la rétablir', 'Recognise a broken trust relationship between a workstation and its domain, and know how to restore it', tech(22)),
     ]),
     d('SUP', 'Pratique du support', 'Support practice', [
       s('Exploiter l’Observateur d’événements pour dater et comprendre une erreur', 'Use Event Viewer to date and understand an error', tech(7)),
@@ -57,7 +59,7 @@ export const frameworks = {
     d('ADS', 'Active Directory', 'Active Directory', [
       s('Dépanner l’ouverture de session : DNS, horloge et relation d’approbation', 'Troubleshoot sign-in: DNS, clock and trust relationship', [...adm(1, 2, 25), ...tech(22)]),
       s('Contrôler la réplication et la redondance des contrôleurs de domaine', 'Check domain controller replication and redundancy', adm(10, 11, 12, 31)),
-      s('Restaurer un objet ou un contrôleur de domaine sans casser la réplication', 'Restore an object or a domain controller without breaking replication', adm(9, 20, 21)),
+      s('Choisir comment restaurer un objet ou un contrôleur de domaine sans casser la réplication', 'Choose how to restore an object or a domain controller without breaking replication', adm(9, 20, 21)),
       s('Organiser l’annuaire en unités d’organisation et déléguer des droits précis', 'Organise the directory into organizational units and delegate precise rights', adm(24, 33)),
     ]),
     d('GPO', 'Stratégies de groupe', 'Group Policy', [
@@ -69,17 +71,17 @@ export const frameworks = {
     ]),
     d('SEC', 'Sécurité de l’administration', 'Administration security', [
       s('Protéger les comptes d’administration : séparation, LAPS, niveaux', 'Protect administrative accounts: separation, LAPS, tiering', adm(6, 17, 27, 34, 35)),
-      s('Réagir à la compromission d’un compte ou du domaine', 'Respond to a compromised account or domain', adm(23, 26, 29)),
+      s('Choisir les mesures à prendre après la compromission d’un compte ou du domaine', 'Choose the measures to take after an account or domain compromise', adm(23, 26, 29)),
       s('Préparer le retrait d’un protocole ancien comme NTLMv1', 'Prepare the removal of a legacy protocol such as NTLMv1', adm(32)),
     ]),
     d('SRV', 'Serveurs et services', 'Servers and services', [
-      s('Exploiter Hyper-V : réseaux virtuels, points de contrôle et sauvegardes', 'Operate Hyper-V: virtual networks, checkpoints and backups', adm(13, 14)),
-      s('Administrer à distance et en nombre avec PowerShell', 'Administer remotely and at scale with PowerShell', adm(15, 16)),
+      s('Choisir un réseau virtuel Hyper-V et distinguer point de contrôle et sauvegarde', 'Choose a Hyper-V virtual network and tell a checkpoint from a backup', adm(13, 14)),
+      s('Choisir et interpréter une commande PowerShell visant de nombreux serveurs ou comptes', 'Choose and interpret a PowerShell command that targets many servers or accounts', adm(15, 16)),
       s('Dépanner un serveur DHCP qui ne sert pas un VLAN', 'Troubleshoot a DHCP server that does not serve a VLAN', adm(18)),
       s('Déployer des mises à jour par étapes et choisir le mode d’installation d’un serveur', 'Roll out updates in stages and choose a server installation mode', adm(19, 22)),
     ]),
     d('POS', 'Support avancé du poste', 'Advanced workstation support', [
-      s('Réparer un système, un pilote ou une mise à jour en échec', 'Repair a system, a driver or a failing update', tech(3, 6, 8, 19, 24)),
+      s('Choisir la réparation adaptée à un système, un pilote ou une mise à jour en échec', 'Choose the right repair for a failing system, driver or update', tech(3, 6, 8, 19, 24)),
       s('Diagnostiquer la résolution de noms d’un poste', 'Diagnose name resolution on a workstation', tech(10, 11)),
       s('Gérer BitLocker et ses clés de récupération', 'Manage BitLocker and its recovery keys', tech(13, 14)),
       s('Traiter impression bloquée, logiciel indésirable et fichier perdu', 'Handle stuck printing, unwanted software and lost files', tech(16, 17, 21)),
@@ -89,7 +91,7 @@ export const frameworks = {
   'LINUX-ADMIN': [
     d('SVC', 'Services et journaux', 'Services and logs', [
       s('Diagnostiquer un service qui ne démarre pas à partir de son état et du journal', 'Diagnose a service that fails to start from its status and the journal', lin(3, 8, 12), ['linux-port-80-occupe']),
-      s('Démarrer un service et l’activer au démarrage du serveur', 'Start a service and enable it at boot', lin(4)),
+      s('Distinguer le démarrage immédiat d’un service de son activation au démarrage du serveur', 'Tell starting a service now from enabling it at boot', lin(4)),
       s('Suivre un journal en direct et dépanner une tâche planifiée', 'Follow a log live and troubleshoot a scheduled task', lin(17, 18)),
     ]),
     d('STO', 'Stockage', 'Storage', [
@@ -98,14 +100,14 @@ export const frameworks = {
     ]),
     d('DRO', 'Droits et comptes', 'Permissions and accounts', [
       s('Lire et régler les droits d’un fichier au plus juste', 'Read file permissions and set them as tightly as possible', lin(5, 6, 11, 14)),
-      s('Gérer l’appartenance d’un compte à un groupe', 'Manage an account’s group membership', lin(15)),
+      s('Expliquer quand l’ajout d’un compte à un groupe prend effet', 'Explain when adding an account to a group takes effect', lin(15)),
     ]),
     d('RES', 'Réseau et accès distant', 'Networking and remote access', [
       s('Distinguer une panne de routage d’une panne de résolution de noms', 'Tell a routing failure from a name resolution failure', lin(7, 10)),
       s('Réagir au changement de clé d’un serveur SSH', 'React to a changed SSH host key', lin(20)),
     ]),
     d('EXP', 'Exploitation prudente', 'Careful operations', [
-      s('Modifier une configuration de production avec un retour arrière', 'Change a production configuration with a way back', lin(9)),
+      s('Choisir une démarche sûre, avec retour arrière, pour modifier une configuration de production', 'Choose a safe approach, with a way back, to change a production configuration', lin(9)),
       s('Identifier le paquet à l’origine d’un fichier', 'Identify which package owns a file', lin(16)),
       s('Préparer le redémarrage d’un serveur de production', 'Prepare the reboot of a production server', lin(19)),
     ]),
@@ -131,18 +133,18 @@ export const frameworks = {
     ]),
     d('HAD', 'Disponibilité et reprise', 'Availability and recovery', [
       s('Éviter la double activité d’un cluster : isolation et quorum', 'Prevent split-brain in a cluster: fencing and quorum', exp(10, 45)),
-      s('Répartir la charge et basculer une adresse de service', 'Balance load and fail over a service address', exp(11, 46)),
-      s('Concevoir une sauvegarde cohérente et son objectif de perte de données', 'Design a consistent backup and its recovery point objective', exp(9, 22, 33, 44)),
-      s('Planifier la migration d’un service critique', 'Plan the migration of a critical service', exp(23)),
+      s('Expliquer la répartition de charge et la bascule d’une adresse de service', 'Explain load balancing and the failover of a service address', exp(11, 46)),
+      s('Choisir une méthode de sauvegarde cohérente et expliquer l’objectif de perte de données', 'Choose a consistent backup method and explain the recovery point objective', exp(9, 22, 33, 44)),
+      s('Reconnaître les éléments indispensables d’un plan de migration de service critique', 'Recognise the essential elements of a critical service migration plan', exp(23)),
     ]),
     d('SEC', 'Durcissement', 'Hardening', [
       s('Corriger un refus SELinux sans désactiver la protection', 'Fix a SELinux denial without disabling protection', exp(14, 42)),
-      s('Restreindre SSH, sudo et le pare-feu au strict nécessaire', 'Restrict SSH, sudo and the firewall to what is needed', exp(15, 39, 40)),
+      s('Choisir les réglages qui limitent SSH, sudo et le pare-feu au strict nécessaire', 'Choose the settings that restrict SSH, sudo and the firewall to what is needed', exp(15, 39, 40)),
       s('Tracer les actions sensibles et préserver les preuves d’une compromission', 'Trace sensitive actions and preserve evidence of a compromise', exp(16, 38)),
       s('Gérer une faille du noyau, la signature des paquets et l’échéance d’un certificat TLS', 'Manage a kernel vulnerability, package signing and TLS certificate expiry', exp(17, 48, 50)),
     ]),
     d('AUT', 'Automatisation et changements', 'Automation and change', [
-      s('Écrire et déployer des playbooks Ansible idempotents, par lots', 'Write idempotent Ansible playbooks and roll them out in batches', exp(12, 13, 47)),
+      s('Expliquer l’idempotence d’un playbook Ansible et choisir comment le déployer par lots', 'Explain why an Ansible playbook is idempotent and choose how to roll it out in batches', exp(12, 13, 47)),
       s('Retrouver ce qu’une mise à jour a changé et prévoir le retour arrière', 'Find out what an update changed and plan the rollback', exp(36, 37)),
     ]),
   ],
@@ -163,7 +165,7 @@ export const frameworks = {
       s('Choisir les enregistrements de messagerie et d’autorité de certification', 'Choose mail and certification authority records', net(9, 28, 29)),
     ]),
     d('COM', 'Commutation', 'Switching', [
-      s('Segmenter un réseau en VLAN et configurer un lien entre commutateurs', 'Segment a network into VLANs and configure a link between switches', net(13, 14)),
+      s('Expliquer le rôle des VLAN et choisir la configuration d’un lien entre commutateurs', 'Explain the purpose of VLANs and choose the configuration of a link between switches', net(13, 14)),
       s('Prévenir les boucles, les serveurs DHCP pirates et l’usurpation ARP', 'Prevent loops, rogue DHCP servers and ARP spoofing', net(27, 36)),
     ]),
     d('VPN', 'Réseaux privés virtuels', 'Virtual private networks', [
@@ -171,7 +173,7 @@ export const frameworks = {
       s('Reconnaître un problème de MTU dans un tunnel', 'Recognise an MTU problem in a tunnel', net(12, 25)),
     ]),
     d('FIL', 'Filtrage et protection', 'Filtering and protection', [
-      s('Ouvrir un service sur un pare-feu sans perdre l’accès à distance', 'Open a service on a firewall without losing remote access', net(16, 17)),
+      s('Trouver pourquoi un service est injoignable et choisir les précautions avant d’ouvrir un port à distance', 'Find out why a service is unreachable and choose the precautions before opening a port remotely', net(16, 17)),
       s('Expliquer l’effet d’un routage asymétrique sur un pare-feu à états', 'Explain the effect of asymmetric routing on a stateful firewall', net(30)),
       s('Choisir une protection contre une attaque qui sature le lien', 'Choose protection against an attack that saturates the link', net(35)),
     ]),
@@ -185,7 +187,7 @@ export const frameworks = {
   'DOCKER-SPEC': [
     d('IMG', 'Images', 'Images', [
       s('Expliquer ce qui distingue une image d’un conteneur et ce qui isole un conteneur', 'Explain how an image differs from a container and what isolates a container', dock(1, 24)),
-      s('Écrire un Dockerfile rapide à reconstruire et léger', 'Write a Dockerfile that rebuilds fast and stays small', dock(9, 10, 20, 21)),
+      s('Expliquer les choix d’un Dockerfile : cache, taille de l’image, commande de démarrage', 'Explain the choices made in a Dockerfile: cache, image size, startup command', dock(9, 10, 20, 21)),
     ]),
     d('EXE', 'Exécution et dépannage', 'Running and troubleshooting', [
       s('Trouver pourquoi un conteneur s’arrête ou redémarre en boucle', 'Find out why a container stops or keeps restarting', dock(2, 5, 17, 19), ['docker-variable-renommee']),
@@ -203,7 +205,7 @@ export const frameworks = {
     ]),
     d('PRO', 'Production', 'Production', [
       s('Mettre à jour un service avec une version précise et un retour arrière', 'Update a service with a pinned version and a way back', dock(11, 23)),
-      s('Configurer la politique de redémarrage et le contrôle de santé', 'Configure the restart policy and the health check', dock(14, 15)),
+      s('Expliquer la politique de redémarrage et le contrôle de santé d’un conteneur', 'Explain a container’s restart policy and health check', dock(14, 15)),
       s('Récupérer l’espace disque occupé par Docker sans perdre de données', 'Reclaim disk space used by Docker without losing data', dock(18)),
     ]),
   ],
@@ -211,7 +213,7 @@ export const frameworks = {
   'CYBER-SPEC': [
     d('DUR', 'Durcissement', 'Hardening', [
       s('Protéger un accès SSH contre les essais de mots de passe', 'Protect SSH access against password guessing', cyb(1, 2, 6), ['cyber-ssh-force-brute']),
-      s('Appliquer le moindre privilège et durcir un serveur web exposé', 'Apply least privilege and harden an exposed web server', cyb(3, 15)),
+      s('Expliquer le moindre privilège et choisir les mesures de durcissement d’un serveur web exposé', 'Explain least privilege and choose hardening measures for an exposed web server', cyb(3, 15)),
       s('Limiter la portée d’une intrusion par la segmentation du réseau', 'Limit the reach of an intrusion through network segmentation', cyb(21)),
       s('Réduire le risque d’une faille avant la sortie du correctif', 'Reduce the risk of a vulnerability before a patch is available', cyb(18)),
     ]),
@@ -220,33 +222,33 @@ export const frameworks = {
       s('Choisir un stockage sûr des mots de passe et une authentification forte', 'Choose safe password storage and strong authentication', cyb(7, 8, 22)),
     ]),
     d('APP', 'Applications web', 'Web applications', [
-      s('Reconnaître et corriger injection SQL, traversée de répertoires et fuite d’information', 'Recognise and fix SQL injection, path traversal and information leaks', cyb(11, 12, 23)),
+      s('Reconnaître une traversée de répertoires ou une fuite d’information, et savoir prévenir une injection SQL', 'Recognise path traversal or an information leak, and know how to prevent SQL injection', cyb(11, 12, 23)),
       s('Expliquer ce que TLS protège et ce qu’il ne protège pas', 'Explain what TLS protects and what it does not', cyb(13)),
     ]),
     d('DET', 'Détection', 'Detection', [
-      s('Contrôler l’intégrité des fichiers et centraliser les journaux', 'Check file integrity and centralise logs', cyb(9, 14)),
-      s('Enquêter sur un processus inconnu sans le perturber', 'Investigate an unknown process without disturbing it', cyb(20)),
+      s('Choisir un outil de contrôle d’intégrité et expliquer l’intérêt de centraliser les journaux', 'Choose a file integrity tool and explain why logs are centralised', cyb(9, 14)),
+      s('Choisir une démarche pour identifier un processus inconnu sans le perturber', 'Choose an approach to identify an unknown process without disturbing it', cyb(20)),
     ]),
     d('INC', 'Réponse à incident', 'Incident response', [
-      s('Contenir une compromission, préserver les preuves et rédiger le compte rendu', 'Contain a compromise, preserve evidence and write the report', cyb(5, 19, 24)),
-      s('Mettre les sauvegardes hors de portée d’un rançongiciel', 'Keep backups out of reach of ransomware', cyb(16)),
-      s('Apprendre aux utilisateurs à réagir à l’hameçonnage', 'Teach users how to react to phishing', cyb(17)),
+      s('Choisir les premières mesures face à une compromission et le contenu du compte rendu', 'Choose the first measures after a compromise and what the report must contain', cyb(5, 19, 24)),
+      s('Expliquer comment garder les sauvegardes hors de portée d’un rançongiciel', 'Explain how to keep backups out of reach of ransomware', cyb(16)),
+      s('Connaître le réflexe à enseigner aux utilisateurs face à l’hameçonnage', 'Know which reflex to teach users when faced with phishing', cyb(17)),
     ]),
   ],
 
   'DEVOPS-SPEC': [
     d('INT', 'Intégration continue', 'Continuous integration', [
-      s('Construire un pipeline fiable et rapide', 'Build a reliable and fast pipeline', dev(1, 2, 15)),
-      s('Promouvoir un artefact unique et vérifiable jusqu’en production', 'Promote a single verifiable artifact through to production', dev(4, 16, 27)),
+      s('Choisir ce qui rend un pipeline fiable et rapide', 'Choose what makes a pipeline reliable and fast', dev(1, 2, 15)),
+      s('Expliquer la promotion d’un artefact unique et vérifiable jusqu’en production', 'Explain the promotion of a single verifiable artifact through to production', dev(4, 16, 27)),
       s('Gérer les secrets d’un pipeline et réagir à leur fuite', 'Manage pipeline secrets and react when they leak', dev(3, 19, 20)),
     ]),
     d('LIV', 'Livraison', 'Delivery', [
       s('Réduire le risque d’une mise en production : canari, interrupteur de fonctionnalité', 'Reduce release risk: canary deployments, feature flags', dev(5, 21)),
-      s('Faire évoluer une base de données en gardant le retour arrière possible', 'Evolve a database while keeping rollback possible', dev(6, 26)),
-      s('Synchroniser un cluster avec un dépôt Git', 'Keep a cluster in sync with a Git repository', dev(17)),
+      s('Choisir une stratégie de migration de base de données qui garde le retour arrière possible', 'Choose a database migration strategy that keeps rollback possible', dev(6, 26)),
+      s('Reconnaître l’approche GitOps, qui aligne en continu un cluster sur un dépôt Git', 'Recognise the GitOps approach, which continuously aligns a cluster with a Git repository', dev(17)),
     ]),
     d('IAC', 'Infrastructure déclarative', 'Infrastructure as code', [
-      s('Relire un plan Terraform, protéger l’état et traiter une dérive', 'Review a Terraform plan, protect the state and handle drift', dev(7, 8, 9)),
+      s('Expliquer le plan et l’état Terraform, et prévoir l’effet d’une dérive', 'Explain the Terraform plan and state, and predict the effect of drift', dev(7, 8, 9)),
       s('Organiser plusieurs environnements et protéger les ressources critiques', 'Organise several environments and protect critical resources', dev(10, 18)),
     ]),
     d('KUB', 'Kubernetes', 'Kubernetes', [
@@ -260,8 +262,8 @@ export const frameworks = {
     ]),
     d('OBS', 'Observabilité et fiabilité', 'Observability and reliability', [
       s('Choisir métriques, journaux et traces, et des alertes utiles', 'Choose metrics, logs and traces, and useful alerts', dev(11, 12, 22, 23, 25)),
-      s('Calculer et utiliser un budget d’erreur', 'Calculate and use an error budget', dev(13, 24)),
-      s('Mener une analyse après incident sans chercher de coupable', 'Run a blameless post-incident review', dev(14)),
+      s('Interpréter un budget d’erreur et la décision qu’il entraîne', 'Interpret an error budget and the decision it leads to', dev(13, 24)),
+      s('Expliquer le but d’une analyse après incident sans recherche de coupable', 'Explain the purpose of a blameless post-incident review', dev(14)),
     ]),
   ],
 
@@ -279,11 +281,11 @@ export const frameworks = {
     ]),
     d('CON', 'Concurrence et connexions', 'Concurrency and connections', [
       s('Trouver qui bloque qui et traiter interblocages et transactions oubliées', 'Find who blocks whom and handle deadlocks and forgotten transactions', pg(19, 20, 31, 32, 33)),
-      s('Mettre les connexions en commun avec PgBouncer', 'Pool connections with PgBouncer', pg(14, 41)),
+      s('Expliquer la mise en commun des connexions et choisir un mode PgBouncer', 'Explain connection pooling and choose a PgBouncer mode', pg(14, 41)),
     ]),
     d('SAV', 'Sauvegarde et restauration', 'Backup and restore', [
-      s('Choisir un type de sauvegarde et prouver qu’elle se restaure', 'Choose a type of backup and prove that it restores', pg(8, 10, 37, 50)),
-      s('Restaurer une base à un instant précis', 'Restore a database to a point in time', pg(9, 36)),
+      s('Choisir un type de sauvegarde et les contrôles qui prouvent qu’elle se restaure', 'Choose a type of backup and the checks that prove it restores', pg(8, 10, 37, 50)),
+      s('Choisir la démarche pour restaurer une base à un instant précis', 'Choose how to restore a database to a point in time', pg(9, 36)),
     ]),
     d('REP', 'Réplication', 'Replication', [
       s('Surveiller un secondaire et choisir entre réplication synchrone et asynchrone', 'Monitor a standby and choose between synchronous and asynchronous replication', pg(11, 12, 39, 40)),
@@ -295,7 +297,7 @@ export const frameworks = {
     ]),
     d('EVO', 'Évolutions sans coupure', 'Changes without downtime', [
       s('Modifier une grande table en limitant les blocages', 'Alter a large table while limiting locks', pg(7, 45, 46)),
-      s('Changer de version majeure ou de serveur avec une coupure courte', 'Move to a new major version or server with a short outage', pg(21, 49)),
+      s('Choisir une démarche de changement de version majeure ou de serveur à coupure courte', 'Choose how to move to a new major version or server with a short outage', pg(21, 49)),
     ]),
   ],
 
@@ -306,30 +308,30 @@ export const frameworks = {
       s('Faire évoluer et dépanner le stockage', 'Evolve and troubleshoot storage', exp(6, 7, 8, 30, 31, 32, 49)),
     ]),
     d('WIN', 'Administration Windows Server', 'Windows Server administration', [
-      s('Maintenir la santé d’un domaine Active Directory', 'Keep an Active Directory domain healthy', adm(1, 2, 10, 11, 12, 25, 31)),
-      s('Concevoir et dépanner des stratégies de groupe', 'Design and troubleshoot Group Policy', adm(3, 4, 5, 28, 30)),
-      s('Organiser l’annuaire, les délégations et les accès aux partages', 'Organise the directory, delegations and access to shares', adm(7, 8, 24, 33)),
-      s('Exploiter les services d’infrastructure : Hyper-V, DHCP, mode Core', 'Operate infrastructure services: Hyper-V, DHCP, Core mode', adm(14, 18, 22)),
+      s('Diagnostiquer un domaine Active Directory : DNS, horloge, réplication, rôles', 'Diagnose an Active Directory domain: DNS, clock, replication, roles', adm(1, 2, 10, 11, 12, 25, 31)),
+      s('Prévoir l’effet des stratégies de groupe et expliquer pourquoi l’une ne s’applique pas', 'Predict the effect of Group Policy and explain why a policy does not apply', adm(3, 4, 5, 28, 30)),
+      s('Choisir une organisation de l’annuaire, des délégations et des accès aux partages', 'Choose how to organise the directory, delegations and access to shares', adm(7, 8, 24, 33)),
+      s('Choisir un réseau Hyper-V, dépanner un DHCP et expliquer l’intérêt du mode Core', 'Choose a Hyper-V network, troubleshoot DHCP and explain the benefit of Core mode', adm(14, 18, 22)),
     ]),
     d('RES', 'Réseaux', 'Networks', [
       s('Dépanner routage et VPN entre sites', 'Troubleshoot routing and VPNs between sites', net(23, 25, 26, 31, 34)),
-      s('Concevoir la commutation et l’adressage', 'Design switching and addressing', net(14, 27, 33)),
+      s('Choisir la configuration d’un lien entre commutateurs, prévenir les boucles et expliquer les adresses IPv6 temporaires', 'Choose the configuration of a link between switches, prevent loops and explain temporary IPv6 addresses', net(14, 27, 33)),
       s('Interpréter une capture de trames et un filtrage à états', 'Interpret a packet capture and stateful filtering', net(20, 30, 32)),
-      s('Publier les enregistrements DNS qui protègent un domaine', 'Publish the DNS records that protect a domain', net(28, 29)),
+      s('Choisir les enregistrements DNS qui protègent un domaine', 'Choose the DNS records that protect a domain', net(28, 29)),
     ]),
     d('CNT', 'Continuité de service', 'Service continuity', [
-      s('Assurer la haute disponibilité d’un service', 'Provide high availability for a service', exp(10, 11, 45, 46)),
-      s('Sauvegarder et restaurer sous Linux et Windows', 'Back up and restore on Linux and Windows', [...exp(9, 22, 33, 44), ...adm(9, 13, 20, 21)]),
-      s('Planifier la migration d’un service critique', 'Plan the migration of a critical service', exp(23)),
+      s('Expliquer la haute disponibilité : isolation, quorum, adresse virtuelle, répartition de charge', 'Explain high availability: fencing, quorum, virtual address, load balancing', exp(10, 11, 45, 46)),
+      s('Choisir une méthode de sauvegarde et de restauration sous Linux et Windows', 'Choose a backup and restore method on Linux and Windows', [...exp(9, 22, 33, 44), ...adm(9, 13, 20, 21)]),
+      s('Reconnaître les éléments indispensables d’un plan de migration de service critique', 'Recognise the essential elements of a critical service migration plan', exp(23)),
     ]),
     d('SEC', 'Sécurité', 'Security', [
-      s('Durcir des serveurs Linux', 'Harden Linux servers', exp(14, 15, 17, 39, 40, 42, 48, 50)),
+      s('Choisir les mesures de durcissement de serveurs Linux', 'Choose hardening measures for Linux servers', exp(14, 15, 17, 39, 40, 42, 48, 50)),
       s('Protéger les comptes d’administration Windows', 'Protect Windows administrative accounts', adm(6, 17, 27, 32, 34, 35)),
       s('Protéger le réseau contre la saturation et l’usurpation', 'Protect the network against saturation and spoofing', net(35, 36)),
       s('Réagir à une compromission en préservant les preuves', 'Respond to a compromise while preserving evidence', [...exp(16, 38), ...adm(23, 26, 29)]),
     ]),
     d('AUT', 'Automatisation et changements', 'Automation and change', [
-      s('Automatiser et déployer par étapes sur un grand parc', 'Automate and roll out in stages across a large fleet', [...exp(12, 13, 47), ...adm(15, 16, 19)]),
+      s('Choisir comment automatiser et déployer par étapes sur un grand parc', 'Choose how to automate and roll out in stages across a large fleet', [...exp(12, 13, 47), ...adm(15, 16, 19)]),
       s('Retrouver ce qu’une mise à jour a changé et prévoir le retour arrière', 'Find out what an update changed and plan the rollback', exp(36, 37)),
     ]),
   ],
