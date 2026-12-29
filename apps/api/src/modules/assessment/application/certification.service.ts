@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, GoneException, Injectable, Logge
 import {
   certificationTier,
   type CertificateDto, type CertificateLocale, type CertificatePaper, type CertificateSigningKeyDto, type CertificationDto,
-  type ConfirmHolderDto, type ExamResultDto, type ExamSessionDto, type ExamSubmissionInput, type RedirectDto,
+  type ConfirmHolderDto, type ExamResultDto, type ExamSessionDto, type ExamSubmissionInput, type MySkillPassportDto, type RedirectDto, type SkillPassportDto,
 } from '@sysmaster/contracts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BillingService } from '../../billing/application/billing.service';
@@ -11,6 +11,7 @@ import {
   canonical, canonicalV2, certificateStatus, eligibility, expiry, FORMAT_V1, isLate, isSerial, missingLabs, sameHolderName, serialFor,
 } from '../domain/certification';
 import { publicFramework } from '../domain/framework';
+import { isPassportToken, publicPassport } from '../domain/passport';
 import { score } from '../domain/scoring';
 import { certificatePublicUrl, PublicUrl, verifyUrl } from '../../../shared/web/public-url';
 import { examPaymentRequired, examPrice } from '../../billing/domain/billing';
@@ -226,6 +227,22 @@ export class CertificationService {
   async confirmHolder(serial: string, name: string): Promise<ConfirmHolderDto> {
     const c = await this.stored(serial);
     return { matches: sameHolderName(name, c.holderName) };
+  }
+
+  async myPassport(user: AuthenticatedUser): Promise<MySkillPassportDto> {
+    return { token: await this.repo.passportToken(user.id) };
+  }
+
+  /** Active ou désactive le passeport public. Désactiver efface l'adresse : la réactivation en donne une nouvelle. */
+  async setPassport(user: AuthenticatedUser, enabled: boolean): Promise<MySkillPassportDto> {
+    return { token: await this.repo.setPassport(user.id, enabled ? randomBytes(16).toString('base64url') : null) };
+  }
+
+  /** Page publique : les certificats sont relus et leur signature vérifiée à chaque visite. */
+  async passport(token: string, locale: CertificateLocale = 'fr'): Promise<SkillPassportDto> {
+    const owner = isPassportToken(token) ? await this.repo.passportOwner(token) : null;
+    if (!owner) throw new NotFoundException('Ce passeport n’existe pas ou n’est plus public.');
+    return publicPassport(await Promise.all((await this.repo.mine(owner, locale)).map((c) => this.certificateDto(c, c.holderNamePublic, locale))));
   }
 
   async revoke(serial: string, by: AuthenticatedUser, reason: string): Promise<CertificateDto> {

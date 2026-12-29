@@ -30,6 +30,8 @@ export const LIMITS = {
   aiAuthoring: { bucket: 'ai-authoring', limit: 10, windowS: 300 },
   /** Vérification publique d'un certificat : empêche de parcourir les numéros de série. */
   certificateLookup: { bucket: 'certificate-lookup', limit: 30, windowS: 60 },
+  /** Passeport public : compté à part, pour que l'ouvrir n'empêche pas de vérifier ensuite ses certificats. */
+  skillPassport: { bucket: 'skill-passport', limit: 30, windowS: 60 },
   /** Confirmer le nom masqué d'un titulaire : assez pour une faute de frappe, trop peu pour deviner un nom. */
   certificateHolderCheck: { bucket: 'certificate-holder-check', limit: 10, windowS: 600 },
   /** Rejoindre un groupe privé par son code : empêche de deviner les codes d'invitation. */

@@ -238,12 +238,46 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     expect((await http().get(`/api/v1/certificates/${serial}`).expect(200)).body.holderName).toBe('Test Utilisateur');
     await http().get(`/api/v1/certificates/${serial}/pdf`).expect(200);
 
+    // Passeport public : désactivé par défaut, seul son titulaire l'active, l'adresse est un jeton.
+    const setPassport = (enabled: unknown) => u.as(http().put('/api/v1/me/skill-passport').send({ enabled }));
+    expect((await u.as(http().get('/api/v1/me/skill-passport')).expect(200)).body).toEqual({ token: null });
+    await http().put('/api/v1/me/skill-passport').send({ enabled: true }).expect(401);
+    await setPassport('oui').expect(400);
+    const first = (await setPassport(true).expect(200)).body.token as string;
+    expect(first).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect((await setPassport(true).expect(200)).body.token).toBe(first);
+    const passport = (await http().get(`/api/v1/skill-passports/${first}`).expect(200)).body;
+    expect(passport).toMatchObject({ holderName: 'Test Utilisateur', certificates: [{ serial, certification: { code: CODE } }] });
+    expect(passport.certificates[0].labs).toHaveLength(2);
+    expect(JSON.stringify(passport)).not.toMatch(/score|userId|examSession|@/i);
+    expect(JSON.stringify(passport)).not.toContain(u.id);
+    // Nom masqué : le certificat quitte le passeport, qui ne montre plus aucun nom.
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: false })).expect(204);
+    expect((await http().get(`/api/v1/skill-passports/${first}`).expect(200)).body).toEqual({ holderName: null, certificates: [] });
+    await u.as(http().put(`/api/v1/certificates/${serial}/visibility`).send({ holderNamePublic: true })).expect(204);
+    // Désactivé : l'ancien lien meurt, et réactiver en crée un autre. L'export contient le lien en vigueur.
+    expect((await setPassport(false).expect(200)).body).toEqual({ token: null });
+    expect((await http().get(`/api/v1/skill-passports/${first}`).set('Accept-Language', 'en').expect(404)).body.message).toMatch(/no longer public/);
+    const second = (await setPassport(true).expect(200)).body.token as string;
+    expect(second).not.toBe(first);
+    await http().get(`/api/v1/skill-passports/${first}`).expect(404);
+    await http().get('/api/v1/skill-passports/x').expect(404);
+    expect((await u.as(http().get('/api/v1/me/privacy/export')).expect(200)).body.data.passeportCompetences).toMatchObject([{ token: second }]);
+    // Tracé, une ligne par changement réel, sans le jeton.
+    const passAudit = await pool.query(`SELECT metadata FROM platform.audit_log WHERE action = 'assessment.skill_passport_visibility' AND actor_id = $1 ORDER BY id`, [u.id]);
+    expect(passAudit.rows.map((r) => r.metadata)).toEqual([{ enabled: true }, { enabled: false }, { enabled: true }]);
+    // Compte suspendu : la page n'est plus servie.
+    await pool.query(`UPDATE iam.users SET status = 'suspended' WHERE id = $1`, [u.id]);
+    await http().get(`/api/v1/skill-passports/${second}`).expect(404);
+    await pool.query(`UPDATE iam.users SET status = 'active' WHERE id = $1`, [u.id]);
+
     await u.as(http().post(`/api/v1/certificates/${serial}/revoke`).send({ reason: 'Fraude constatée' })).expect(403);
     const admin = await learner(false, ['admin']);
     await admin.as(http().post(`/api/v1/certificates/${serial}/revoke`).send({ reason: 'Fraude constatée à l’examen' })).expect(200);
     const revoked = await http().get(`/api/v1/certificates/${serial}`).expect(200);
     expect(revoked.body).toMatchObject({ status: 'revoked', revokeReason: 'Fraude constatée à l’examen' });
     expect((await http().get(`/api/v1/certificates/${serial}/pdf`).expect(409)).body.message).toMatch(/révoqué/);
+    expect((await http().get(`/api/v1/skill-passports/${second}`).expect(200)).body.certificates).toEqual([]);
     // Révocation tracée : qui, quoi, pourquoi.
     const audit = await pool.query(
       `SELECT actor_id, metadata FROM platform.audit_log WHERE action = 'assessment.certificate_revoked' AND target_id = $1`,

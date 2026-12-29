@@ -178,6 +178,12 @@ export abstract class CertificationRepository {
   abstract mine(userId: string, locale?: CertificateLocale): Promise<StoredCertificate[]>;
   /** Le titulaire affiche ou masque son nom (tracé) ; false si le certificat n'est pas le sien. */
   abstract setHolderNamePublic(serial: string, userId: string, holderNamePublic: boolean): Promise<boolean>;
+  /** Jeton du passeport public de cette personne, null s'il est désactivé. */
+  abstract passportToken(userId: string): Promise<string | null>;
+  /** Active le passeport avec ce jeton (sans effet s'il l'est déjà) ou le supprime (null) ; tracé. Rend le jeton en vigueur. */
+  abstract setPassport(userId: string, token: string | null): Promise<string | null>;
+  /** Titulaire (compte actif) du passeport qui porte ce jeton. */
+  abstract passportOwner(token: string): Promise<string | null>;
   /** Révoque et inscrit l'action dans platform.audit_log, dans la même transaction. */
   abstract revoke(serial: string, by: string, reason: string): Promise<boolean>;
 }

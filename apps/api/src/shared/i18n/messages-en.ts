@@ -82,6 +82,7 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'Aucune clé de signature configurée.': 'No signing key configured.',
   'Le titulaire a choisi de ne pas publier son nom : seul lui peut télécharger ce certificat.':
     'The holder has chosen not to publish their name: only they can download this certificate.',
+  'Ce passeport n’existe pas ou n’est plus public.': 'This passport does not exist or is no longer public.',
   'Aucun certificat à votre nom ne porte ce numéro.': 'None of your certificates has this number.',
   'Cette certification n’a aucun référentiel à reprendre.': 'This certification has no framework to start from.',
   'Un brouillon existe déjà pour cette certification.': 'This certification already has a draft.',

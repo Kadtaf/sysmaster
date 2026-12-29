@@ -57,6 +57,7 @@ test.describe('visiteur', () => {
   for (const url of PUBLIC) test(url, async ({ page }) => auditPage(page, url));
 
   // Numéro inconnu : la page « introuvable » doit être accessible elle aussi.
+  test('/passeport (introuvable ou désactivé)', async ({ page }) => auditPage(page, '/passeport/inconnu', 404));
   test('/verify (certificat introuvable)', async ({ page }) => auditPage(page, '/verify/SM-INCONNU', 404));
 
   test('pages de contenu', async ({ page }) => {
