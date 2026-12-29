@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { verificationStatus, type CertificateDto } from '@sysmaster/contracts';
+import { verificationStatus, type CertificateDto, type MySkillPassportDto } from '@sysmaster/contracts';
 import { ExternalLink } from 'lucide-react';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { ShareActions } from '@/components/certificates/share-actions';
@@ -14,6 +14,7 @@ import { INTL_LOCALE } from '@/i18n/config';
 import { getI18n } from '@/i18n/server';
 import { NameVisibility } from './name-visibility';
 import { OwnerPdf } from './owner-pdf';
+import { PassportSettings } from './passport-settings';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,14 +25,19 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Mes certifications : chaque certificat, son statut vérifié (signature comprise), ses compétences,
  * ses PDF en français et en anglais, son lien de vérification à partager, et le choix d'afficher ou
- * non le nom du titulaire sur la page publique. Rien n'est publié d'autre que la page de chaque certificat.
+ * non le nom du titulaire sur la page publique. Rien n'est publié d'autre que la page de chaque certificat,
+ * sauf si la personne active son passeport.
  */
 export default async function MyCertificationsPage() {
   const token = await serverAccessToken();
   if (!token) redirect('/connexion?callbackUrl=/mes-certifications');
   let certs: CertificateDto[] | null;
+  let passport: MySkillPassportDto | null;
   try {
-    certs = await apiGet<CertificateDto[]>('/certificates/mine', token);
+    [certs, passport] = await Promise.all([
+      apiGet<CertificateDto[]>('/certificates/mine', token),
+      apiGet<MySkillPassportDto>('/me/skill-passport', token),
+    ]);
   } catch (e) {
     if (e instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw e;
@@ -49,6 +55,8 @@ export default async function MyCertificationsPage() {
         <h1 className="text-3xl font-bold">{t.title}</h1>
         <p className="max-w-3xl text-muted-foreground">{t.lead}</p>
       </div>
+
+      {(certs.length > 0 || passport?.token) && <PassportSettings site={site} initial={passport?.token ?? null} />}
 
       {certs.length === 0 ? (
         <Card>

@@ -220,6 +220,37 @@ export class PgCertificationRepository extends CertificationRepository {
     });
   }
 
+  async passportToken(userId: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ token: string }>(`SELECT token FROM assessment.skill_passports WHERE user_id = $1`, [userId]);
+    return rows[0]?.token ?? null;
+  }
+
+  setPassport(userId: string, token: string | null): Promise<string | null> {
+    return this.db.transaction(async (tx) => {
+      const { rowCount } = token
+        ? await tx.query(`INSERT INTO assessment.skill_passports (user_id, token) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`, [userId, token])
+        : await tx.query(`DELETE FROM assessment.skill_passports WHERE user_id = $1`, [userId]);
+      if (rowCount) {
+        // Le jeton n'est pas recopié dans le journal : il donne accès à la page.
+        await tx.query(
+          `INSERT INTO platform.audit_log (actor_id, action, target_type, target_id, metadata)
+           VALUES ($1::uuid, 'assessment.skill_passport_visibility', 'skill_passport', $1::text, $2)`,
+          [userId, JSON.stringify({ enabled: token !== null })],
+        );
+      }
+      const { rows } = await tx.query<{ token: string }>(`SELECT token FROM assessment.skill_passports WHERE user_id = $1`, [userId]);
+      return rows[0]?.token ?? null;
+    });
+  }
+
+  async passportOwner(token: string): Promise<string | null> {
+    const { rows } = await this.db.query<{ user_id: string }>(
+      `SELECT p.user_id FROM assessment.skill_passports p JOIN iam.users u ON u.id = p.user_id WHERE p.token = $1 AND u.status = 'active'`,
+      [token],
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
   revoke(serial: string, by: string, reason: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<{ id: string; certification_code: string }>(

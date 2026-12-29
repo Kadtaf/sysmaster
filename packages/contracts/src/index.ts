@@ -1152,6 +1152,24 @@ export type CertificateVisibilityInput = z.infer<typeof CertificateVisibilitySch
 export const ConfirmHolderSchema = z.object({ name: z.string().trim().min(2, 'Saisissez le nom à vérifier.').max(200) }).strict();
 export type ConfirmHolderInput = z.infer<typeof ConfirmHolderSchema>;
 export interface ConfirmHolderDto { matches: boolean }
+/** Mon passeport public de compétences : jeton de son adresse (/passeport/<jeton>), null s'il est désactivé. */
+export interface MySkillPassportDto { token: string | null }
+export const SetSkillPassportSchema = z.object({ enabled: z.boolean() }).strict();
+export type SetSkillPassportInput = z.infer<typeof SetSkillPassportSchema>;
+/** Passeport public : seulement des certificats valides, bien signés et au nom public. Ni score, ni échec, ni adresse. */
+export interface SkillPassportDto {
+  /** Nom porté par le certificat montré le plus récent ; null s'il n'y a aucun certificat à montrer. */
+  holderName: string | null;
+  certificates: {
+    serial: string;
+    certification: CertificateDto['certification'];
+    /** Intitulés des labs pratiques validés. */
+    labs: string[];
+    framework: PublicFrameworkDto | null;
+    issuedAt: string;
+    expiresAt: string | null;
+  }[];
+}
 export const RevokeCertificateSchema = z.object({ reason: z.string().trim().min(5, 'Précisez le motif.').max(500) });
 export type RevokeCertificateInput = z.infer<typeof RevokeCertificateSchema>;
 

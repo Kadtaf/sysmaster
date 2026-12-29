@@ -118,6 +118,8 @@ Tous vos certificats au même endroit : statut (valide, expiré ou révoqué), c
 
 Votre nom s'affiche par défaut sur la page publique de vos certificats. Vous pouvez le masquer, certificat par certificat. La page montre alors le certificat sans votre nom, le PDF n'est plus téléchargeable que par vous, et un recruteur peut seulement confirmer le nom que vous lui avez donné (la page répond « correspond » ou « ne correspond pas »). Votre score, votre adresse e-mail et le reste de votre parcours ne sont jamais publiés.
 
+**Passeport public de compétences** : une seule page à donner à un recruteur, avec votre nom, vos certificats valides et leurs compétences. Il est désactivé par défaut : cochez « Activer mon passeport public », puis copiez le lien. Il ne montre jamais votre e-mail, vos scores ni vos échecs. Un certificat dont vous masquez le nom n’y figure pas. Désactiver le passeport rend son lien inutilisable ; le réactiver en crée un nouveau.
+
 ## 3. Contribuer aux fiches (auteurs et relecteurs)
 
 Le lien **Rédaction** apparaît si vous avez le rôle *author*, *reviewer* ou *admin*.

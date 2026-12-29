@@ -15,6 +15,7 @@ import { Ed25519Signer } from './infrastructure/ed25519-signer';
 import { PgCertificationRepository } from './infrastructure/pg-certification.repository';
 import { PgQuizRepository } from './infrastructure/pg-quiz.repository';
 import { CertificationController } from './interface/certification.controller';
+import { PassportController } from './interface/passport.controller';
 import { QuizController } from './interface/quiz.controller';
 import { PlacementRepository } from './application/placement-ports';
 import { MyPlacementResultsHandler } from './application/placement.queries';
@@ -25,7 +26,7 @@ import { PlacementController } from './interface/placement.controller';
 /** Évaluation : quiz d'entraînement, test de positionnement, examens de certification et certificats signés. */
 @Module({
   imports: [CqrsModule, BillingModule],
-  controllers: [QuizController, CertificationController, FrameworkController, PlacementController],
+  controllers: [QuizController, CertificationController, PassportController, FrameworkController, PlacementController],
   providers: [
     PracticeService,
     CertificationService,
