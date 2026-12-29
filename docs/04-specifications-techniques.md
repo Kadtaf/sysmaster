@@ -78,6 +78,12 @@ Préfixe `/api/v1`. Documentation OpenAPI générée sur `/api/docs`. Authentifi
 | GET | `/certificates/public-key` | Public : clé Ed25519 (PEM) qui signe les nouveaux certificats |
 | GET | `/certificates/public-keys` | Public : toutes les clés reconnues (`keyId`, PEM, `active`), anciennes comprises après une rotation. La clé de développement n'y figure jamais en production |
 | POST | `/certificates/:serial/revoke` | Administrateurs : `{ reason }` |
+| GET | `/admin/certifications`, `/admin/certifications/:code` | Administrateurs : état des référentiels ; toutes les versions d'une certification, brouillon compris, avec `problems` (ce qui empêche de publier) |
+| POST | `/admin/certifications/:code/framework-draft` | Administrateurs : nouveau brouillon copié de la dernière version. **409** s'il y en a déjà un |
+| PUT | `/admin/certifications/:code/framework-draft` | Administrateurs : `{ revision, content }`. **409** si le brouillon a changé depuis sa lecture |
+| POST | `/admin/certifications/:code/framework-draft/publish` | Administrateurs : `{ revision, reviewed: true }`. **422** avec `problems` si une compétence n'a pas de preuve ou si un lab exigé n'en évalue aucune. La version publiée ne change plus |
+| GET | `/admin/certificates` | Administrateurs : certificats délivrés, `?q=` (numéro ou nom), `?page=` |
+| GET | `/admin/audit-log` | Administrateurs : journal d'audit en lecture seule, `?area=` (préfixe de l'action), `?target=` (identifiant exact), `?before=` (`nextBefore` de la page précédente) |
 | POST | `/certifications/:code/purchase` | Paiement d'une tentative d'examen (Stripe Checkout, remise de l'offre) → `{ url }` ; 403 si l'examen ne peut pas être passé maintenant, 409 si une tentative payée attend, 503 si le paiement est fermé. Paiement ouvert : `POST /certifications/:code/exam` répond 402 sans tentative payée |
 | GET | `/billing/plans` | Public : offres, prix, quota IA, remise certifications ; `enabled` faux tant que Stripe n'est pas configuré |
 | GET | `/me/billing` | Offre appliquée, abonnement (statut, échéance, résiliation demandée), factures |

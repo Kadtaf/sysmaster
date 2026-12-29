@@ -198,6 +198,9 @@ test.describe('administrateur', () => {
   test('/admin/offres', async ({ page }) => auditPage(page, '/admin/offres'));
   test('/admin/affiliation', async ({ page }) => auditPage(page, '/admin/affiliation'));
   test('/admin/marketplace', async ({ page }) => auditPage(page, '/admin/marketplace'));
+  test('/admin/certifications', async ({ page }) => auditPage(page, '/admin/certifications'));
+  test('/admin/certifications/LINUX-ADMIN', async ({ page }) => auditPage(page, '/admin/certifications/LINUX-ADMIN'));
+  test('/admin/journal', async ({ page }) => auditPage(page, '/admin/journal'));
 });
 
 test.describe('équipe, interface en anglais', () => {
@@ -221,6 +224,7 @@ test.describe('équipe, interface en anglais', () => {
     for (const [url, title] of [
       ['/admin/organisations', 'Organisation licences'], ['/admin/codes-promo', 'Promo codes'], ['/admin/offres', 'Plan limits'],
       ['/admin/affiliation', 'Affiliation'], ['/admin/marketplace', 'Marketplace'],
+      ['/admin/certifications', 'Certifications and certificates'], ['/admin/certifications/LINUX-ADMIN', 'Framework: Linux Administrator'], ['/admin/journal', 'Audit log'],
     ]) {
       test(url, async ({ page }) => {
         await auditPage(page, url);

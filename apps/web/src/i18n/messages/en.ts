@@ -418,6 +418,8 @@ export const en: Messages = {
     adminPlans: 'Plan limits',
     adminAffiliation: 'Affiliation',
     adminMarketplace: 'Marketplace',
+    adminCertifications: 'Certifications and certificates',
+    adminAudit: 'Audit log',
     affiliation: 'Affiliation',
     affiliationLead: 'Recommend SysMaster with your invitation link and earn a commission on your referrals’ subscriptions.',
     myAffiliation: 'My affiliation',
@@ -1148,6 +1150,13 @@ export const en: Messages = {
     copyFailed: 'Copy failed: select the link above.',
     shareOther: 'Other networks',
     shareText: (title: string) => `${title} certification issued by SysMaster, verifiable online:`,
+  },
+  framework: {
+    title: 'Skills covered',
+    version: (n: number) => `Framework, version ${n}`,
+    byExam: 'Assessed in the exam',
+    byLabs: (titles: string) => `Practical lab: ${titles}`,
+    drawNote: 'The exam draws its questions at random: it does not cover every skill each time.',
   },
   myCerts: {
     title: 'My certifications',

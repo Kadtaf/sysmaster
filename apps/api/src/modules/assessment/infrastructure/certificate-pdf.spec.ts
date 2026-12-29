@@ -13,6 +13,7 @@ const cert = (level: Difficulty = 'intermediate', over: Partial<PdfCertificate> 
   holderName: 'Zoë Łukasiewicz-Ñúñez',
   holderNamePublic: true,
   evaluation: { passScore: 70, labs: [], labsSigned: true },
+  framework: null,
   certification: { code: 'LINUX-ADMIN', title: 'Linux Administrator', level, tier: certificationTier(level), description: '' },
   issuedAt: '2026-11-20T10:00:00.000Z',
   expiresAt: '2029-11-20T10:00:00.000Z',

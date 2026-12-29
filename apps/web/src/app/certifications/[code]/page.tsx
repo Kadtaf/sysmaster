@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import type { CertificationDto } from '@sysmaster/contracts';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { ApiUnavailable } from '@/components/api-unavailable';
+import { FrameworkView } from '@/components/certificates/framework-view';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { apiGet, ApiUnavailableError } from '@/lib/api';
@@ -75,6 +76,13 @@ export default async function CertificationPage({ params, searchParams }: Props)
           </li>
         </ul>
       </Card>
+
+      {c.framework && (
+        <Card className="space-y-3">
+          <CardTitle>{all.framework.title}</CardTitle>
+          <FrameworkView framework={c.framework} t={all.framework} />
+        </Card>
+      )}
 
       {paiement === 'ok' && (
         <p role="status" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-100">

@@ -5,6 +5,10 @@ import { CertificateRenderer, CertificateSigner, CertificationRepository, Signin
 import { PgSigningKeyStore } from './infrastructure/pg-signing-key.store';
 import { PdfLibCertificateRenderer } from './infrastructure/certificate-pdf';
 import { CertificationService } from './application/certification.service';
+import { FrameworkRepository } from './application/framework-ports';
+import { FrameworkService } from './application/framework.service';
+import { PgFrameworkRepository } from './infrastructure/pg-framework.repository';
+import { FrameworkController } from './interface/framework.controller';
 import { PracticeService } from './application/practice.service';
 import { QuizRepository } from './application/ports';
 import { Ed25519Signer } from './infrastructure/ed25519-signer';
@@ -21,15 +25,17 @@ import { PlacementController } from './interface/placement.controller';
 /** Évaluation : quiz d'entraînement, test de positionnement, examens de certification et certificats signés. */
 @Module({
   imports: [CqrsModule, BillingModule],
-  controllers: [QuizController, CertificationController, PlacementController],
+  controllers: [QuizController, CertificationController, FrameworkController, PlacementController],
   providers: [
     PracticeService,
     CertificationService,
+    FrameworkService,
     PlacementService,
     MyPlacementResultsHandler,
     { provide: PlacementRepository, useClass: PgPlacementRepository },
     { provide: QuizRepository, useClass: PgQuizRepository },
     { provide: CertificationRepository, useClass: PgCertificationRepository },
+    { provide: FrameworkRepository, useClass: PgFrameworkRepository },
     { provide: SigningKeyStore, useClass: PgSigningKeyStore },
     { provide: CertificateSigner, useClass: Ed25519Signer },
     { provide: CertificateRenderer, useClass: PdfLibCertificateRenderer },

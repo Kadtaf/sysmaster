@@ -5,6 +5,7 @@ import qrcode from 'qrcode-generator';
 import { verificationStatus, type CertificateDto } from '@sysmaster/contracts';
 import { BadgeCheck, FileDown, ShieldAlert } from 'lucide-react';
 import { ApiUnavailable } from '@/components/api-unavailable';
+import { FrameworkView } from '@/components/certificates/framework-view';
 import { ShareActions } from '@/components/certificates/share-actions';
 import { apiGet, ApiUnavailableError, publicApiBase } from '@/lib/api';
 import { INTL_LOCALE } from '@/i18n/config';
@@ -106,13 +107,15 @@ export default async function VerifyPage({ params }: Props) {
           : <p className="mt-2 text-lg italic text-slate-600">{t.holderHidden}</p>}
         <p className="mx-auto mt-6 max-w-xl text-sm text-slate-600">{withLabs ? t.reasonWithLabs : t.reasonExamOnly}</p>
         <div className="mt-10 flex flex-wrap items-end justify-between gap-6 text-left text-sm">
-          <dl className="space-y-1">
-            <div><dt className="inline text-slate-600">{t.issued}</dt><dd className="inline">{day(c.issuedAt)}</dd></div>
-            <div><dt className="inline text-slate-600">{c.expiresAt ? t.validUntil : t.validity}</dt><dd className="inline">{c.expiresAt ? day(c.expiresAt) : t.noLimit}</dd></div>
-            <div><dt className="inline text-slate-600">{t.number}</dt><dd className="inline font-mono">{c.serial}</dd></div>
-            <div><dt className="inline text-slate-600">{t.issuer}</dt><dd className="inline">{t.issuerName}</dd></div>
-            <div className="max-w-xs break-all text-xs text-slate-600">{t.verification(url)}</div>
-          </dl>
+          <div className="space-y-1">
+            <dl className="space-y-1">
+              <div><dt className="inline text-slate-600">{t.issued}</dt><dd className="inline">{day(c.issuedAt)}</dd></div>
+              <div><dt className="inline text-slate-600">{c.expiresAt ? t.validUntil : t.validity}</dt><dd className="inline">{c.expiresAt ? day(c.expiresAt) : t.noLimit}</dd></div>
+              <div><dt className="inline text-slate-600">{t.number}</dt><dd className="inline font-mono">{c.serial}</dd></div>
+              <div><dt className="inline text-slate-600">{t.issuer}</dt><dd className="inline">{t.issuerName}</dd></div>
+            </dl>
+            <p className="max-w-xs break-all text-xs text-slate-600">{t.verification(url)}</p>
+          </div>
           <div className="w-28" role="img" aria-label={t.qr} dangerouslySetInnerHTML={{ __html: qrSvg(url) }} />
         </div>
       </section>
@@ -124,6 +127,12 @@ export default async function VerifyPage({ params }: Props) {
             <dt className="font-medium">{t.skills}</dt>
             <dd className="mt-1 text-muted-foreground">{c.certification.description}</dd>
           </div>
+          {c.framework && (
+            <div>
+              <dt className="font-medium">{all.framework.title}</dt>
+              <dd className="mt-1"><FrameworkView framework={c.framework} t={all.framework} /></dd>
+            </div>
+          )}
           <div>
             <dt className="font-medium">{t.method}</dt>
             <dd className="mt-1 space-y-1 text-muted-foreground">

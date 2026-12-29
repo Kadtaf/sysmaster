@@ -101,6 +101,10 @@ export default async function AccountPage() {
               <Link href="/admin/affiliation" className="link">{t.adminAffiliation}</Link>
               {' · '}
               <Link href="/admin/marketplace" className="link">{t.adminMarketplace}</Link>
+              {' · '}
+              <Link href="/admin/certifications" className="link">{t.adminCertifications}</Link>
+              {' · '}
+              <Link href="/admin/journal" className="link">{t.adminAudit}</Link>
             </>
           )}
         </CardDescription>
