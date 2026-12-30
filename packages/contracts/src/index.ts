@@ -637,6 +637,8 @@ export const QuizContentSchema = z.object({
   platform: z.enum(PLATFORMS),
   /** Fiche dont le quiz vérifie la compréhension (lien affiché sur la fiche). */
   commandSlug: text(80).nullable().default(null),
+  /** Quiz de cours : ses questions, dont la correction est montrée, ne servent jamais aux examens. */
+  practiceOnly: z.boolean().default(false),
   questions: z.array(QuizQuestionSchema).max(30).default([]),
 });
 export type QuizContent = z.infer<typeof QuizContentSchema>;
@@ -707,6 +709,8 @@ export interface LabInstanceDto {
 export const LabCommandSchema = z.object({ command: z.string().max(500) });
 // Contenu éditable d'un lab simulé (back-office). La machine est décrite dans son état de panne.
 const absPath = z.string().max(300).regex(/^\/[^\0]*$/, 'chemin absolu (commence par /)');
+/** Outils d'observation dont un lab peut décrire les mesures. */
+export const LAB_OBSERVED_COMMANDS = ['uptime', 'free', 'vmstat', 'mpstat', 'iostat', 'pidstat', 'iotop', 'top', 'dmesg'] as const;
 export const LabMachineSchema = z.object({
   hostname: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/, 'minuscules, chiffres et tirets'),
   cwd: absPath,
@@ -809,6 +813,15 @@ export const LabMachineSchema = z.object({
       sizeBytes: z.number().int().positive().max(2 ** 50), fs: z.enum(['ext4', 'xfs']), mount: absPath.optional(),
     })).max(12),
   }).optional(),
+  /**
+   * Mesures affichées par les outils d'observation (vmstat, iostat…). Pour une commande, la première
+   * dont la condition est remplie s'affiche : la dernière, sans condition, décrit la panne.
+   */
+  observations: z.array(z.object({
+    command: z.enum(LAB_OBSERVED_COMMANDS),
+    when: z.lazy(() => LabCheckSchema).optional(),
+    output: z.string().min(1).max(5000),
+  })).max(40).optional(),
 });
 export type LabMachine = z.infer<typeof LabMachineSchema>;
 const unitSize = z.string().regex(/^\d+[KMGT]?$/, 'taille façon systemd, ex. 900M');

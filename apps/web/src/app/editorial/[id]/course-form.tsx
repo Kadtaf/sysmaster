@@ -15,7 +15,7 @@ const LESSON_TYPES: Lesson['type'][] = ['reading', 'video', 'interactive', 'lab'
 const emptyLesson = (contentMd: string): Lesson => ({ slug: '', title: '', type: 'reading', estMinutes: 15, objectives: [], contentMd, skills: [] });
 
 function LessonEditor({ l, upd, ro, issue }: { l: Lesson; upd: (v: Lesson) => void; ro: boolean; issue: (f: string) => boolean }) {
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(ro); // un relecteur lit la leçon mise en forme, un auteur l'écrit
   const { t: all } = useI18n();
   const t = all.editorial.course;
   return (
@@ -36,7 +36,7 @@ function LessonEditor({ l, upd, ro, issue }: { l: Lesson; upd: (v: Lesson) => vo
       </Field>
       <div className="flex items-center justify-between text-sm">
         <span className={cn('font-medium', issue('contentMd') && 'text-orange-700 dark:text-orange-300')}>{t.content}</span>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setPreview((p) => !p)}>{preview ? t.edit : t.preview}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setPreview((p) => !p)}>{!preview ? t.preview : ro ? t.source : t.edit}</Button>
       </div>
       {preview ? (
         <div className="rounded-md border p-3"><Markdown>{l.contentMd || t.empty}</Markdown></div>

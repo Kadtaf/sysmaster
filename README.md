@@ -18,6 +18,7 @@ Windows, Linux, macOS, iOS, iPadOS, Android, réseaux, cloud, cybersécurité, D
 | [07 — Guide utilisateur](docs/07-guide-utilisateur.md) | Parcours, fiches, diagnostic, tableau de bord, contribution |
 | [08 — Guide administrateur](docs/08-guide-administrateur.md) | Rôles, workflow éditorial, événements, base de données, dépannage |
 | [09 — Charge, sauvegardes et reprise](docs/09-plan-reprise-activite.md) | Objectifs RPO/RTO, test de charge, sauvegardes chiffrées hors du cluster, test de restauration, scénarios de reprise |
+| [10 — Formation Ingénieur](docs/10-formation-ingenieur.md) | Plan des 8 blocs, évaluation, projet final noté par IA, ordre de livraison, relecture |
 
 ## Démarrage rapide
 

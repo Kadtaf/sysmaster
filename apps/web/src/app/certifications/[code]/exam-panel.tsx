@@ -8,6 +8,7 @@ import type { CertificationDto, CouponCheckDto, ExamResultDto, ExamSessionDto, R
 import { CouponField } from '@/components/coupon-field';
 import { formatPrice } from '@/lib/billing';
 import { Markdown } from '@/components/markdown';
+import { InlineText } from '@/components/inline-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { ApiError, apiRequest } from '@/lib/client-api';
@@ -174,7 +175,7 @@ export function ExamPanel({ certification: c }: { certification: CertificationDt
                         onChange={() => toggle(q.id, ch.id, q.type === 'multiple')}
                         className="mt-1"
                       />
-                      <span>{ch.text}</span>
+                      <span><InlineText>{ch.text}</InlineText></span>
                     </label>
                   ))}
                 </fieldset>

@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import type { Platform, PlacementResultDto, PlacementSessionDto, PlacementTopicDto } from '@sysmaster/contracts';
 import { Badge } from '@/components/ui/badge';
+import { InlineText } from '@/components/inline-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
@@ -86,7 +87,7 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
             <li key={q.id}>
               <Card className="space-y-3">
                 <fieldset className="space-y-3">
-                  <legend className="font-medium">{i + 1}. {q.promptMd}</legend>
+                  <legend className="font-medium">{i + 1}. <InlineText>{q.promptMd}</InlineText></legend>
                   {q.type === 'multiple' && <p className="text-xs text-muted-foreground">{t.multiple}</p>}
                   <ul className="space-y-1">
                     {q.choices.map((c) => (
@@ -98,7 +99,7 @@ export function PlacementRunner({ topics, previous }: { topics: PlacementTopicDt
                             checked={(answers[q.id] ?? []).includes(c.id)}
                             onChange={() => toggle(q.id, c.id, q.type === 'single')}
                           />
-                          {c.text}
+                          <span><InlineText>{c.text}</InlineText></span>
                         </label>
                       </li>
                     ))}

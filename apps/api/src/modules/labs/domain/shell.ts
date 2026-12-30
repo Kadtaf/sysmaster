@@ -17,6 +17,7 @@ import {
 import { docker } from './docker';
 import { copy, find, lsof, mkdir, sha256sum } from './files';
 import { curl, dns, ip, ping, traceroute } from './network-commands';
+import { observe, OBSERVED_COMMANDS } from './observe';
 import { chmod, chown, modeOf, modeString, stat, ufw } from './security';
 import { id, readSshd, sshd, SSHD_CONFIG, userdel, usermod } from './sshd';
 import { storage, STORAGE_COMMANDS } from './storage';
@@ -45,7 +46,8 @@ const SUPPORTED = [
   'grep', 'chmod', 'chown', 'stat', 'ufw',
   'cp', 'mv', 'mkdir', 'find', 'lsof', 'sha256sum', 'traceroute',
   'sshd', 'id', 'usermod', 'userdel',
-  'lsblk', 'blkid', 'pvs', 'vgs', 'lvs', 'pvcreate', 'vgextend', 'lvextend', 'resize2fs', 'xfs_growfs', 'help',
+  'lsblk', 'blkid', 'pvs', 'vgs', 'lvs', 'pvcreate', 'vgextend', 'lvextend', 'resize2fs', 'xfs_growfs',
+  ...OBSERVED_COMMANDS, 'help',
 ] as const;
 
 /** Découpe une ligne en mots, avec les guillemets simples et doubles. */
@@ -458,6 +460,10 @@ Unités systemd : systemctl cat, show, daemon-reload. SSH : sshd -t (contrôle),
 function runOne(state: MachineState, words: string[]): ShellResult {
   const [cmd, ...args] = words;
   if ((STORAGE_COMMANDS as readonly string[]).includes(cmd) || cmd.startsWith('mkfs.')) return storage(state, cmd, args);
+  if ((OBSERVED_COMMANDS as readonly string[]).includes(cmd)) {
+    const seen = observe(state, cmd);
+    return seen === null ? err(state, `${cmd} : ce lab ne décrit pas cette mesure.`) : ok(state, seen);
+  }
   switch (cmd) {
     case 'help':
       return ok(state, HELP);

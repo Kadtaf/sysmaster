@@ -177,7 +177,7 @@ export const editorialEn: Messages['editorial'] = {
     lessonObjectives: 'Lesson objectives',
     content: 'Content (Markdown)',
     edit: 'Edit',
-    preview: 'Preview',
+    preview: 'Preview', source: 'View Markdown',
     empty: '_Empty_',
     lessonContent: 'Lesson content',
     skills: 'Skills',
@@ -227,6 +227,8 @@ export const editorialEn: Messages['editorial'] = {
     fixed: 'fixed for a published quiz',
     linked: 'Linked sheet',
     linkedHint: 'The quiz checks understanding of this sheet.',
+    practiceOnly: 'Practice only',
+    practiceOnlyHint: 'For a course quiz: its questions, whose answers are shown, are never used in exams or in the placement test.',
     reviewHelp:
       'Review each question suggested by the AI: the right answer must be justified by the sheet, the wrong choices must look like real mistakes, and the explanation must say why.',
     questions: 'Questions',
