@@ -4,6 +4,8 @@
 // Chaque lab décrit la machine DÉJÀ en panne, les validateurs qui définissent « réparé »,
 // des indices progressifs et l'explication montrée après la réussite.
 
+import expertLabs from './labs-expert.mjs';
+
 const G = 1024 ** 3;
 const M = 1024 ** 2;
 
@@ -914,4 +916,4 @@ dossier servi par le web, et vérifiez régulièrement avec \`find / -perm -o+r 
   ],
 };
 
-export default [diskFull, portTaken, dnsInterne, defaultRoute, dockerVariable, dockerPort, sshBruteForce, secretsReadable];
+export default [diskFull, portTaken, dnsInterne, defaultRoute, dockerVariable, dockerPort, sshBruteForce, secretsReadable, ...expertLabs];

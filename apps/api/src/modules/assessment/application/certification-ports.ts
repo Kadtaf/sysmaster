@@ -76,6 +76,8 @@ export interface CertificationRow {
   /** Référentiel publié, s'il y en a un (jamais un brouillon). */
   framework: PublishedFramework | null;
   labs: { slug: string; title: string }[];
+  /** Un lab exigé ne compte que s'il a été réussi sans indice. */
+  labsWithoutHints: boolean;
   prerequisites: { code: string; title: string }[];
 }
 
@@ -119,6 +121,8 @@ export interface PublishedFramework {
 
 export interface UserCertState {
   solvedLabs: Set<string>;
+  /** Parmi eux, ceux réussis au moins une fois sans aucun indice. */
+  unaidedLabs: Set<string>;
   /** Derniers certificats de l'utilisateur, par code de certification. */
   certificates: Map<string, StoredCertificate>;
   /** Dernier échec, par code de certification. */

@@ -30,6 +30,8 @@ export const EXACT_EN: Readonly<Record<string, string>> = {
   'minuscules, chiffres et tirets': 'lowercase letters, digits and hyphens',
   'chemin absolu (commence par /)': 'absolute path (starts with /)',
   'droits en octal, ex. 640': 'octal permissions, e.g. 640',
+  'directive systemd, ex. MemoryMax': 'systemd directive, e.g. MemoryMax',
+  'taille façon systemd, ex. 900M': 'systemd-style size, e.g. 900M',
   'lettre de a à f': 'letter from a to f',
   'Plateforme inconnue.': 'Unknown platform.',
   'Catégorie inconnue.': 'Unknown category.',
@@ -301,6 +303,7 @@ export const PATTERNS_EN: readonly Pattern[] = [
   [/^Compétences inconnues : (.+)$/, (s) => `Unknown skills: ${s}`],
   [/^Boucle de prérequis : (.+)$/, (s) => `Prerequisite loop: ${s}`],
   [/^Prérequis : obtenez d’abord la certification « (.+) »\.$/, (s) => `Prerequisite: first earn the “${s}” certification.`],
+  [/^Lab pratique à réussir sans indice : « (.+) »\.$/, (s) => `Hands-on lab to pass without hints: “${s}”.`],
   [/^Lab pratique à réussir : « (.+) »\.$/, (s) => `Hands-on lab to pass: “${s}”.`],
   [
     /^Après un échec, une nouvelle tentative est possible à partir du (.+) \(UTC\) : prenez le temps de réviser\.$/,

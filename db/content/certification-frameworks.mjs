@@ -117,17 +117,17 @@ export const frameworks = {
     d('PER', 'Performances', 'Performance', [
       s('Distinguer une saturation du processeur d’une attente d’entrées-sorties', 'Tell CPU saturation from I/O wait', exp(1, 18, 25, 26)),
       s('Interpréter la mémoire disponible, la pression et le swap', 'Interpret available memory, pressure and swap', exp(2, 34, 43)),
-      s('Fixer les limites de ressources d’un service', 'Set resource limits for a service', exp(3, 19, 28)),
+      s('Fixer les limites de ressources d’un service', 'Set resource limits for a service', exp(3, 19, 28), ['linux-systemd-durcissement-casse-service']),
       s('Diagnostiquer l’épuisement des ports ou de la file de connexions', 'Diagnose port or connection backlog exhaustion', exp(20, 35)),
     ]),
     d('SYS', 'Services et processus', 'Services and processes', [
-      s('Adapter une unité systemd : surcharge, relance, dépendances, minuteurs', 'Adapt a systemd unit: overrides, restarts, dependencies, timers', exp(4, 5, 24, 29)),
+      s('Adapter une unité systemd : surcharge, relance, dépendances, minuteurs', 'Adapt a systemd unit: overrides, restarts, dependencies, timers', exp(4, 5, 24, 29), ['linux-systemd-durcissement-casse-service']),
       s('Analyser un processus en échec ou zombie', 'Analyse a failing or zombie process', exp(27, 41)),
       s('Conserver les journaux d’un redémarrage à l’autre', 'Keep logs across reboots', exp(21)),
     ]),
     d('STO', 'Stockage', 'Storage', [
-      s('Faire évoluer volumes LVM, systèmes de fichiers et montages', 'Evolve LVM volumes, file systems and mounts', exp(6, 7, 30)),
-      s('Expliquer un disque plein que les fichiers visibles n’expliquent pas', 'Explain a full disk that visible files do not account for', exp(31, 32)),
+      s('Faire évoluer volumes LVM, systèmes de fichiers et montages', 'Evolve LVM volumes, file systems and mounts', exp(6, 7, 30), ['linux-lvm-volume-sature']),
+      s('Résoudre un disque plein que les fichiers visibles n’expliquent pas', 'Resolve a full disk that visible files do not account for', exp(31, 32), ['linux-espace-disque-fantome']),
       s('Remplacer un disque d’un RAID logiciel dégradé', 'Replace a disk in a degraded software RAID', exp(8)),
       s('Préparer la maintenance d’un serveur NFS', 'Prepare maintenance of an NFS server', exp(49)),
     ]),
@@ -139,7 +139,8 @@ export const frameworks = {
     ]),
     d('SEC', 'Durcissement', 'Hardening', [
       s('Corriger un refus SELinux sans désactiver la protection', 'Fix a SELinux denial without disabling protection', exp(14, 42)),
-      s('Choisir les réglages qui limitent SSH, sudo et le pare-feu au strict nécessaire', 'Choose the settings that restrict SSH, sudo and the firewall to what is needed', exp(15, 39, 40)),
+      s('Restreindre SSH et le pare-feu au strict nécessaire sans couper les accès légitimes', 'Restrict SSH and the firewall to what is needed without cutting off legitimate access', exp(15, 40), ['linux-bastion-ssh-verrouillage']),
+      s('Choisir une règle sudo limitée à une action', 'Choose a sudo rule limited to one action', exp(39)),
       s('Tracer les actions sensibles et préserver les preuves d’une compromission', 'Trace sensitive actions and preserve evidence of a compromise', exp(16, 38)),
       s('Gérer une faille du noyau, la signature des paquets et l’échéance d’un certificat TLS', 'Manage a kernel vulnerability, package signing and TLS certificate expiry', exp(17, 48, 50)),
     ]),
@@ -314,7 +315,7 @@ export const frameworks = {
       s('Choisir un réseau Hyper-V, dépanner un DHCP et expliquer l’intérêt du mode Core', 'Choose a Hyper-V network, troubleshoot DHCP and explain the benefit of Core mode', adm(14, 18, 22)),
     ]),
     d('RES', 'Réseaux', 'Networks', [
-      s('Dépanner routage et VPN entre sites', 'Troubleshoot routing and VPNs between sites', net(23, 25, 26, 31, 34)),
+      s('Dépanner routage et VPN entre sites', 'Troubleshoot routing and VPNs between sites', net(23, 25, 26, 31, 34), ['sysmaster-liaison-inter-sites']),
       s('Choisir la configuration d’un lien entre commutateurs, prévenir les boucles et expliquer les adresses IPv6 temporaires', 'Choose the configuration of a link between switches, prevent loops and explain temporary IPv6 addresses', net(14, 27, 33)),
       s('Interpréter une capture de trames et un filtrage à états', 'Interpret a packet capture and stateful filtering', net(20, 30, 32)),
       s('Choisir les enregistrements DNS qui protègent un domaine', 'Choose the DNS records that protect a domain', net(28, 29)),
@@ -328,7 +329,7 @@ export const frameworks = {
       s('Choisir les mesures de durcissement de serveurs Linux', 'Choose hardening measures for Linux servers', exp(14, 15, 17, 39, 40, 42, 48, 50)),
       s('Protéger les comptes d’administration Windows', 'Protect Windows administrative accounts', adm(6, 17, 27, 32, 34, 35)),
       s('Protéger le réseau contre la saturation et l’usurpation', 'Protect the network against saturation and spoofing', net(35, 36)),
-      s('Réagir à une compromission en préservant les preuves', 'Respond to a compromise while preserving evidence', [...exp(16, 38), ...adm(23, 26, 29)]),
+      s('Réagir à une compromission en préservant les preuves', 'Respond to a compromise while preserving evidence', [...exp(16, 38), ...adm(23, 26, 29)], ['sysmaster-serveur-compromis-preuves']),
     ]),
     d('AUT', 'Automatisation et changements', 'Automation and change', [
       s('Choisir comment automatiser et déployer par étapes sur un grand parc', 'Choose how to automate and roll out in stages across a large fleet', [...exp(12, 13, 47), ...adm(15, 16, 19)]),

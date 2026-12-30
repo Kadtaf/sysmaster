@@ -16,6 +16,7 @@ const emptyContainer: LabContainer = { imageRef: 'sysmaster-lab-linux', setup: [
 const CHECK_KINDS: LabCheck['kind'][] = [
   'service_active', 'service_enabled', 'disk_usage_below', 'path_exists', 'host_reachable', 'name_resolves', 'file_has_line',
   'container_running', 'container_autostart', 'http_ok', 'file_mode_at_most', 'file_readable_by', 'firewall_allows',
+  'reachable_after_reboot', 'unit_setting', 'ssh_login', 'vg_free_at_least', 'device_has_signature',
 ];
 
 const defaultCheck = (kind: LabCheck['kind']): LabCheck => {
@@ -33,25 +34,30 @@ const defaultCheck = (kind: LabCheck['kind']): LabCheck => {
     case 'file_mode_at_most': return { kind, path: '/etc/', mode: '640' };
     case 'file_readable_by': return { kind, path: '/etc/', user: 'www-data', expected: true };
     case 'firewall_allows': return { kind, from: '', port: 22, expected: false };
+    case 'reachable_after_reboot': return { kind, target: '' };
+    case 'unit_setting': return { kind, service: '', key: 'MemoryMax', min: '512M' };
+    case 'ssh_login': return { kind, user: '', method: 'publickey', expected: true };
+    case 'vg_free_at_least': return { kind, vg: '', gib: 10 };
+    case 'device_has_signature': return { kind, device: '/dev/sdb', signature: 'ext4' };
   }
 };
 
 const emptyValidator: Validator = { description: '', check: { kind: 'service_active', service: '' } };
 
 function CheckEditor({ check, set, ro }: { check: LabCheck; set: (c: LabCheck) => void; ro: boolean }) {
-  const small = 'rounded-md border bg-background px-2 py-1 text-xs';
+  const small = 'max-w-full rounded-md border bg-background px-2 py-1 text-xs';
   const { t: all } = useI18n();
   const t = all.editorial.lab;
   const yes = t.yes;
   const no = t.no;
   const pick = (v: typeof yes) =>
-    check.kind === 'firewall_allows' ? v.firewall : check.kind === 'file_readable_by' ? v.readable : check.kind === 'service_enabled' || check.kind === 'container_autostart' ? v.yes : check.kind === 'container_running' ? v.running : v.present;
+    check.kind === 'firewall_allows' ? v.firewall : check.kind === 'file_readable_by' ? v.readable : check.kind === 'service_active' || check.kind === 'container_running' ? v.running : check.kind === 'service_enabled' || check.kind === 'ssh_login' || check.kind === 'container_autostart' ? v.yes : v.present;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select aria-label={t.checkType} value={check.kind} disabled={ro} onChange={(e) => set(defaultCheck(e.target.value as LabCheck['kind']))} className={small}>
         {CHECK_KINDS.map((k) => <option key={k} value={k}>{t.checks[k]}</option>)}
       </select>
-      {(check.kind === 'service_active' || check.kind === 'service_enabled') && (
+      {(check.kind === 'service_active' || check.kind === 'service_enabled' || check.kind === 'unit_setting') && (
         <input aria-label={t.service} placeholder="nginx" value={check.service} disabled={ro} onChange={(e) => set({ ...check, service: e.target.value })} className={cn(small, 'font-mono')} />
       )}
       {check.kind === 'disk_usage_below' && (
@@ -78,7 +84,39 @@ function CheckEditor({ check, set, ro }: { check: LabCheck; set: (c: LabCheck) =
           <input aria-label={t.port} type="number" min={1} max={65535} value={check.port} disabled={ro} onChange={(e) => set({ ...check, port: Number(e.target.value) })} className={cn(small, 'w-24')} />
         </>
       )}
-      {check.kind === 'host_reachable' && (
+      {check.kind === 'unit_setting' && (
+        <>
+          <input aria-label={t.directive} placeholder="MemoryMax" value={check.key} disabled={ro} onChange={(e) => set({ ...check, key: e.target.value })} className={cn(small, 'font-mono')} />
+          <input aria-label={t.minimum} placeholder={t.minimum} value={check.min ?? ''} disabled={ro} onChange={(e) => set({ ...check, min: e.target.value || undefined })} className={cn(small, 'w-24 font-mono')} />
+          <input aria-label={t.maximum} placeholder={t.maximum} value={check.max ?? ''} disabled={ro} onChange={(e) => set({ ...check, max: e.target.value || undefined })} className={cn(small, 'w-24 font-mono')} />
+          <input
+            aria-label={t.allowedValues} placeholder={t.allowedValues} value={check.oneOf?.join(', ') ?? ''} disabled={ro}
+            onChange={(e) => set({ ...check, oneOf: e.target.value ? e.target.value.split(',').map((x) => x.trimStart()) : undefined })}
+            className={cn(small, 'font-mono')}
+          />
+        </>
+      )}
+      {check.kind === 'ssh_login' && (
+        <>
+          <input aria-label={t.account} placeholder="claire" value={check.user} disabled={ro} onChange={(e) => set({ ...check, user: e.target.value })} className={cn(small, 'font-mono')} />
+          <select aria-label={t.sshMethod} value={check.method} disabled={ro} onChange={(e) => set({ ...check, method: e.target.value as typeof check.method })} className={small}>
+            {(['publickey', 'password', 'any'] as const).map((m) => <option key={m} value={m}>{t.sshMethods[m]}</option>)}
+          </select>
+        </>
+      )}
+      {check.kind === 'vg_free_at_least' && (
+        <>
+          <input aria-label={t.volumeGroup} placeholder="vg_data" value={check.vg} disabled={ro} onChange={(e) => set({ ...check, vg: e.target.value })} className={cn(small, 'font-mono')} />
+          <input aria-label={t.freeGib} type="number" min={1} value={check.gib} disabled={ro} onChange={(e) => set({ ...check, gib: Number(e.target.value) })} className={cn(small, 'w-20')} />
+        </>
+      )}
+      {check.kind === 'device_has_signature' && (
+        <>
+          <input aria-label={t.device} placeholder="/dev/sdc" value={check.device} disabled={ro} onChange={(e) => set({ ...check, device: e.target.value })} className={cn(small, 'font-mono')} />
+          <input aria-label={t.signature} placeholder="ext4" value={check.signature} disabled={ro} onChange={(e) => set({ ...check, signature: e.target.value })} className={cn(small, 'w-24 font-mono')} />
+        </>
+      )}
+      {(check.kind === 'host_reachable' || check.kind === 'reachable_after_reboot') && (
         <input aria-label={t.host} placeholder="deb.debian.org" value={check.target} disabled={ro} onChange={(e) => set({ ...check, target: e.target.value })} className={cn(small, 'font-mono')} />
       )}
       {check.kind === 'name_resolves' && (
@@ -93,8 +131,8 @@ function CheckEditor({ check, set, ro }: { check: LabCheck; set: (c: LabCheck) =
           <input aria-label={t.expectedText} placeholder={t.expectedTextPlaceholder} value={check.contains ?? ''} disabled={ro} onChange={(e) => set({ ...check, contains: e.target.value || undefined })} className={small} />
         </>
       )}
-      {(check.kind === 'service_enabled' || check.kind === 'path_exists' || check.kind === 'file_has_line' || check.kind === 'container_running' || check.kind === 'container_autostart' || check.kind === 'firewall_allows' || check.kind === 'file_readable_by') && (
-        <select aria-label={t.expected} value={String(check.expected)} disabled={ro} onChange={(e) => set({ ...check, expected: e.target.value === 'true' })} className={small}>
+      {(check.kind === 'service_active' || check.kind === 'ssh_login' || check.kind === 'service_enabled' || check.kind === 'path_exists' || check.kind === 'file_has_line' || check.kind === 'container_running' || check.kind === 'container_autostart' || check.kind === 'firewall_allows' || check.kind === 'file_readable_by') && (
+        <select aria-label={t.expected} value={String(check.expected ?? true)} disabled={ro} onChange={(e) => set({ ...check, expected: e.target.value === 'true' })} className={small}>
           <option value="true">{pick(yes)}</option>
           <option value="false">{pick(no)}</option>
         </select>

@@ -1,6 +1,6 @@
 import { publishedHttp } from './docker';
 import type { MachineState } from './machine';
-import { inCidr, isIp, nameservers, networkOf, onLink, reach, resolve, type SimNetwork } from './network';
+import { inCidr, isIp, nameservers, networkOf, onLink, pickRoute, reach, resolve, type SimNetwork } from './network';
 import type { ShellResult } from './shell';
 
 /** Commandes réseau de la machine simulée : ip, ping, dig/nslookup/host, curl. */
@@ -46,6 +46,16 @@ function route(state: MachineState, net: SimNetwork, args: string[]): ShellResul
     }
     return ok(state, out.join('\n'));
   }
+  if (verb === 'get') {
+    const target = rest[0] ?? '';
+    if (!isIp(target)) return err(state, `Error: any valid prefix is expected rather than "${target}".`);
+    const direct = onLink(net, target);
+    const r = direct ? undefined : pickRoute(net, target);
+    const dev = direct?.name ?? r?.dev;
+    if (!dev) return err(state, 'RTNETLINK answers: Network is unreachable', 2);
+    const src = net.interfaces.find((i) => i.name === dev)?.address.split('/')[0];
+    return ok(state, `${target}${r?.via ? ` via ${r.via}` : ''} dev ${dev} src ${src}`);
+  }
   if (verb === 'add' || verb === 'replace' || verb === 'del' || verb === 'delete') {
     const destination = rest[0] === '0.0.0.0/0' ? 'default' : rest[0];
     if (!destination || (destination !== 'default' && !/^\d+\.\d+\.\d+\.\d+\/\d+$/.test(destination))) {
@@ -67,7 +77,7 @@ function route(state: MachineState, net: SimNetwork, args: string[]): ShellResul
     const routes = [...net.routes.filter((r) => r.destination !== destination), { destination, via, dev: iface.name }];
     return ok(withNetwork(state, { ...net, routes }), '');
   }
-  return err(state, `ip route : « ${verb} » n'est pas simulé (show, add, replace, del)`);
+  return err(state, `ip route : « ${verb} » n'est pas simulé (show, get, add, replace, del)`);
 }
 
 function link(state: MachineState, net: SimNetwork, args: string[]): ShellResult {
@@ -111,6 +121,23 @@ export function ping(state: MachineState, args: string[]): ShellResult {
   const rtt = (path.hops === 0 ? 0.04 : path.hops === 1 ? 0.4 : 12.3).toFixed(path.hops === 0 ? 3 : 1);
   const replies = Array.from({ length: count }, (_, i) => `64 bytes from ${r.ip}: icmp_seq=${i + 1} ttl=${path.hops > 1 ? 57 : 64} time=${rtt} ms`);
   return ok(state, [head, ...replies, '', `--- ${target} ping statistics ---`, `${count} packets transmitted, ${count} received, 0% packet loss`].join('\n'));
+}
+
+/** traceroute : passerelle, puis destination ; des étoiles là où plus rien ne répond. */
+export function traceroute(state: MachineState, args: string[]): ShellResult {
+  const target = args.find((a) => !a.startsWith('-'));
+  if (!target) return err(state, 'traceroute : précisez une destination', 2);
+  const r = resolve(state, target);
+  if (!r.ok) return resolveError(state, 'traceroute', target);
+  const net = state.network;
+  const path = reach(net, r.ip);
+  if (!path.ok && path.reason === 'unreachable') return err(state, 'connect: Network is unreachable');
+  const via = net && !onLink(net, r.ip) ? pickRoute(net, r.ip)?.via : undefined;
+  const hops = [
+    ...(via ? [net?.hosts[via] ? `${via}  0.412 ms` : '* * *'] : []),
+    ...(path.ok ? [`${r.ip}  ${via ? '12.310' : '0.398'} ms`] : ['* * *', '* * *']),
+  ];
+  return { state, exitCode: 0, output: [`traceroute to ${target} (${r.ip}), 30 hops max`, ...hops.map((h, i) => ` ${i + 1}  ${h}`)].join('\n') };
 }
 
 /** dig, nslookup et host : interrogent les serveurs de /etc/resolv.conf (ou celui donné par @serveur). */
@@ -166,6 +193,8 @@ export function httpGet(state: MachineState, url: string): HttpResult {
   if (r.ip.startsWith('127.')) {
     const local = publishedHttp(state, port);
     if (local) return { ok: true, ...local };
+    const service = Object.values(state.services).find((s) => s.active === 'active' && s.http && s.ports.includes(port));
+    if (service?.http) return { ok: true, ...service.http };
     return { ok: false, code: 7, message: `curl: (7) Failed to connect to ${hostName} port ${port}: Connection refused` };
   }
   const path = reach(state.network, r.ip);

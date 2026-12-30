@@ -8,12 +8,15 @@ import { LabInstance, LabRepository, LabSaleState, LabTemplate, LabViewer } from
 const TEMPLATE_COLUMNS = `id, slug, title, category, difficulty, runtime, ttl_minutes, objectives, brief_md, hints, solution_md, simulation, image_ref,
   (SELECT coalesce(json_agg(f.inject_script ORDER BY f.position, f.name), '[]') FROM labs.fault_scenarios f WHERE f.template_id = lab_templates.id) AS setup,
   (SELECT coalesce(json_agg(json_build_object('description', v.description, 'script', v.check_script) ORDER BY v.position, v.description), '[]')
-     FROM labs.validators v WHERE v.template_id = lab_templates.id) AS checks`;
+     FROM labs.validators v WHERE v.template_id = lab_templates.id) AS checks,
+  (SELECT coalesce(json_agg(json_build_object('code', c.code, 'title', c.title) ORDER BY c.code), '[]')
+     FROM assessment.certifications c WHERE c.labs_without_hints AND lab_templates.slug = ANY(c.required_labs)) AS exam_for`;
 
 type TemplateRow = {
   id: string; slug: string; title: string; category: LabTemplate['category']; difficulty: LabTemplate['difficulty'];
   runtime: LabTemplate['runtime']; ttl_minutes: number; objectives: string[]; brief_md: string;
   hints: unknown; solution_md: string | null; simulation: LabTemplate['simulation'];
+  exam_for: { code: string; title: string }[];
   image_ref: string | null; setup: string[]; checks: { description: string; script: string }[];
 };
 
@@ -32,7 +35,7 @@ function toTemplate(r: TemplateRow): LabTemplate {
   return {
     id: r.id, slug: r.slug, title: r.title, category: r.category, difficulty: r.difficulty, runtime: r.runtime,
     ttlMinutes: r.ttl_minutes, objectives: r.objectives, briefMd: r.brief_md, hints: hintTexts(r.hints),
-    solutionMd: r.solution_md, simulation: r.simulation,
+    solutionMd: r.solution_md, simulation: r.simulation, examFor: r.exam_for,
     container: r.runtime === 'container' && r.image_ref ? { imageRef: r.image_ref, setup: r.setup, checks: r.checks } : null,
   };
 }

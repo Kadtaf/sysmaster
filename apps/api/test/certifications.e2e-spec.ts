@@ -51,6 +51,41 @@ describeDb('Certifications : examen, certificat signé, vérification, révocati
     await app?.close();
   });
 
+  it('certification Expert : un lab réussi avec des indices ne compte pas, sans indice il compte', async () => {
+    const { id, as } = await learner(false);
+    const slug = 'linux-lvm-volume-sature';
+    const solve = (hints: number) => pool.query(
+      `INSERT INTO labs.instances (template_id, user_id, status, score, hints_used, expires_at, ended_at)
+       SELECT id, $1, 'solved', 70, $3, now(), now() FROM labs.lab_templates WHERE slug = $2`, [id, slug, hints]);
+    const lab = async () => {
+      const { body } = await as(http().get('/api/v1/certifications/LINUX-EXPERT')).expect(200);
+      expect(body.requirements.filter((r: { kind: string }) => r.kind === 'lab')).toHaveLength(4);
+      return { met: body.requirements.find((r: { ref: string }) => r.ref === slug), reasons: body.me.reasons.join(' ') };
+    };
+    await solve(1);
+    const aided = await lab();
+    expect(aided.met).toMatchObject({ met: false, withoutHints: true });
+    expect(aided.reasons).toContain('sans indice : « Volume saturé');
+    // Sans indice, par le vrai chemin : session, démarche de référence, vérification.
+    const { rows } = await pool.query(`SELECT simulation->'walkthrough' AS steps FROM labs.lab_templates WHERE slug = $1`, [slug]);
+    const { body: session } = await as(http().post(`/api/v1/labs/${slug}/instances?fresh=true`)).expect(200);
+    for (const command of rows[0].steps) await as(http().post(`/api/v1/lab-instances/${session.id}/commands`)).send({ command }).expect(200);
+    const checked = await as(http().post(`/api/v1/lab-instances/${session.id}/check`)).expect(200);
+    expect(checked.body.checks.filter((c: { passed: boolean }) => !c.passed)).toEqual([]);
+    const unaided = await lab();
+    expect(unaided.met).toMatchObject({ met: true });
+    expect(unaided.reasons).not.toContain('Volume saturé');
+
+    // Les autres certifications gardent leur règle : l'aide y reste permise.
+    const other = await as(http().get(`/api/v1/certifications/${CODE}`)).expect(200);
+    expect(other.body.requirements.find((r: { kind: string }) => r.kind === 'lab')).toMatchObject({ withoutHints: false });
+
+    // La page du lab prévient le candidat.
+    const detail = await http().get(`/api/v1/labs/${slug}`).expect(200);
+    expect(detail.body.examFor).toEqual([{ code: 'LINUX-EXPERT', title: 'Linux Server Expert' }]);
+    expect((await http().get('/api/v1/labs/linux-port-80-occupe').expect(200)).body.examFor).toEqual([]);
+  });
+
   it('un visiteur voit les certifications et leurs conditions, sans situation personnelle', async () => {
     const res = await http().get('/api/v1/certifications').expect(200);
     const linux = res.body.find((c: { code: string }) => c.code === CODE);

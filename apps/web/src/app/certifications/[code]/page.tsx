@@ -63,7 +63,7 @@ export default async function CertificationPage({ params, searchParams }: Props)
             <li key={`${r.kind}-${r.ref}`} className="flex items-start gap-2">
               {r.met ? <CheckCircle2 className="mt-0.5 size-4 text-green-600" aria-label={t.met} /> : <Circle className="mt-0.5 size-4 text-muted-foreground" aria-label={t.todo} />}
               <span>
-                {r.kind === 'lab' ? t.passLab : t.holdCert}
+                {r.kind === 'lab' ? (r.withoutHints ? t.passLabUnaided : t.passLab) : t.holdCert}
                 <Link href={r.kind === 'lab' ? `/labs/${r.ref}` : `/certifications/${r.ref}`} className="font-medium underline">{r.title}</Link>
               </span>
             </li>

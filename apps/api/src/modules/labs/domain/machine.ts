@@ -9,6 +9,9 @@
 import type { SimDocker } from './docker';
 import type { SimNetwork } from './network';
 import type { SimFirewall } from './security';
+import { readSshd, SSHD_CONFIG, type SshdSettings } from './sshd';
+import type { SimStorage } from './storage';
+import { loadedSettings, resourceFailure, settingsOnDisk, unitFiles, type UnitSettings } from './units';
 
 export interface SimFile {
   /** Taille en octets ; peut dépasser le contenu affiché (gros journal). */
@@ -44,6 +47,18 @@ export interface SimService {
   /** Compte sous lequel tourne le service : il doit pouvoir LIRE ses needsFiles (root lit tout). */
   user?: string;
   journal: string[];
+  /** Fichiers que le service garde ouverts : effacés, ils continuent d'occuper le disque jusqu'à son arrêt. */
+  openFiles?: string[];
+  /** Fichiers déjà supprimés mais encore ouverts : invisibles pour du, comptés par df, listés par lsof. */
+  deletedOpen?: { path: string; size: number }[];
+  /** Ressources dont le programme a réellement besoin, à comparer aux limites de son unité. */
+  needs?: { memoryMb?: number; openFiles?: number };
+  /** Réglages de l'unité lus au dernier daemon-reload (posé par le simulateur, pas par le lab). */
+  loaded?: UnitSettings;
+  /** Cause du dernier échec, telle que systemd la nomme. */
+  result?: 'exit-code' | 'oom-kill';
+  /** Réponse HTTP du service sur ses ports, pour curl http://localhost. */
+  http?: { status: number; body: string };
 }
 
 export interface MachineState {
@@ -62,6 +77,10 @@ export interface MachineState {
   docker?: SimDocker;
   /** Pare-feu façon ufw (facultatif : absent, tout passe). */
   firewall?: SimFirewall;
+  /** Disques et volumes LVM (facultatif). */
+  storage?: SimStorage;
+  /** Configuration SSH en service (posée par le simulateur, pas par le lab). */
+  sshdLoaded?: SshdSettings;
 }
 
 /** Espace libre minimal pour qu'un service puisse écrire en démarrant. */
@@ -112,9 +131,40 @@ export function mountOf(state: MachineState, path: string): SimMount {
   return sorted.find((m) => m.target === '/' || path === m.target || path.startsWith(`${m.target}/`)) ?? sorted[sorted.length - 1];
 }
 
+/** Octets de fichiers supprimés que des services actifs gardent ouverts sur ce montage. */
+function heldBytes(state: MachineState, mount: SimMount): number {
+  return Object.values(state.services)
+    .filter((s) => s.active === 'active')
+    .flatMap((s) => s.deletedOpen ?? [])
+    .filter((d) => mountOf(state, d.path).target === mount.target)
+    .reduce((sum, d) => sum + d.size, 0);
+}
+
+/** Efface un fichier. Si un service actif l'a ouvert, sa place n'est pas rendue. */
+export function unlink(state: MachineState, path: string): MachineState {
+  const f = state.files[path];
+  if (!f) return state;
+  const files = { ...state.files };
+  delete files[path];
+  const services = Object.fromEntries(Object.entries(state.services).map(([n, s]) => [n,
+    s.active === 'active' && s.openFiles?.includes(path) ? { ...s, deletedOpen: [...(s.deletedOpen ?? []), { path, size: f.size }] } : s]));
+  return { ...state, files, services };
+}
+
+/** Fige ce que systemd et sshd ont chargé avant la première commande : modifier un fichier ne change rien sans rechargement. */
+export function prime(state: MachineState): MachineState {
+  let next = state;
+  for (const [n, s] of Object.entries(state.services)) {
+    if (!s.loaded && unitFiles(state, n).length) next = { ...next, services: { ...next.services, [n]: { ...s, loaded: settingsOnDisk(state, n) } } };
+  }
+  if (!state.sshdLoaded && state.files[SSHD_CONFIG]) next = { ...next, sshdLoaded: readSshd(state).settings };
+  return next;
+}
+
 export function mountUsage(state: MachineState, mount: SimMount): { used: number; free: number; percent: number } {
   const used =
     mount.baseUsedBytes +
+    heldBytes(state, mount) +
     Object.entries(state.files)
       .filter(([p]) => mountOf(state, p).target === mount.target)
       .reduce((sum, [, f]) => sum + f.size, 0);
@@ -190,17 +240,19 @@ export function startService(state: MachineState, name: string): { state: Machin
   if (s.active === 'active') return { state, ok: true };
   const host = state.hostname;
   const log = (line: string) => `${stamp(state)} ${host} ${line}`;
-  const fail = (lines: string[]) => {
+  const fail = (lines: string[], result: 'exit-code' | 'oom-kill' = 'exit-code') => {
+    const code = result === 'oom-kill' ? 'code=killed, status=9/KILL' : 'code=exited, status=1/FAILURE';
     const journal = [
       ...s.journal,
       log(`systemd[1]: Starting ${name}.service - ${s.description}...`),
       ...lines.map((l) => log(`${s.process}[${state.nextPid}]: ${l}`)),
-      log(`systemd[1]: ${name}.service: Main process exited, code=exited, status=1/FAILURE`),
-      log(`systemd[1]: ${name}.service: Failed with result 'exit-code'.`),
+      ...(result === 'oom-kill' ? [log(`systemd[1]: ${name}.service: A process of this unit has been killed by the OOM killer.`)] : []),
+      log(`systemd[1]: ${name}.service: Main process exited, ${code}`),
+      log(`systemd[1]: ${name}.service: Failed with result '${result}'.`),
       log(`systemd[1]: Failed to start ${name}.service - ${s.description}.`),
     ];
     return {
-      state: { ...state, nextPid: state.nextPid + 1, services: { ...state.services, [name]: { ...s, active: 'failed' as const, pid: undefined, journal } } },
+      state: { ...state, nextPid: state.nextPid + 1, services: { ...state.services, [name]: { ...s, active: 'failed' as const, result, pid: undefined, journal } } },
       ok: false,
     };
   };
@@ -217,13 +269,25 @@ export function startService(state: MachineState, name: string): { state: Machin
     const { free } = mountUsage(state, mountOf(state, s.writes));
     if (free < MIN_FREE_BYTES) return fail([`write() to "${s.writes}" failed (28: No space left on device)`]);
   }
+  const blocked = resourceFailure(s, loadedSettings(state, name));
+  if (blocked) return fail(blocked.lines, blocked.result);
+  let next = state;
+  if (name === 'ssh' && state.files[SSHD_CONFIG]) {
+    const { settings, error } = readSshd(state);
+    if (error) return fail(error.split('\n'));
+    next = { ...next, sshdLoaded: settings };
+  }
+  // Un service recrée ses journaux au démarrage.
+  for (const p of s.openFiles ?? []) {
+    if (!next.files[p] && isDir(next, parentOf(p))) next = { ...next, files: { ...next.files, [p]: { size: 0, content: '', owner: s.user } } };
+  }
   const journal = [
     ...s.journal,
     log(`systemd[1]: Starting ${name}.service - ${s.description}...`),
     log(`systemd[1]: Started ${name}.service - ${s.description}.`),
   ];
   return {
-    state: { ...state, nextPid: state.nextPid + 1, services: { ...state.services, [name]: { ...s, active: 'active', pid: state.nextPid, journal } } },
+    state: { ...next, nextPid: state.nextPid + 1, services: { ...state.services, [name]: { ...s, active: 'active', result: undefined, pid: state.nextPid, journal } } },
     ok: true,
   };
 }
@@ -236,5 +300,5 @@ export function stopService(state: MachineState, name: string): MachineState {
     `${stamp(state)} ${state.hostname} systemd[1]: Stopping ${name}.service - ${s.description}...`,
     `${stamp(state)} ${state.hostname} systemd[1]: Stopped ${name}.service - ${s.description}.`,
   ];
-  return { ...state, services: { ...state.services, [name]: { ...s, active: 'inactive', pid: undefined, journal } } };
+  return { ...state, services: { ...state.services, [name]: { ...s, active: 'inactive', pid: undefined, deletedOpen: undefined, journal } } };
 }

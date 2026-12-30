@@ -27,6 +27,9 @@ const CLOSED = 'Les certifications ne sont pas encore ouvertes sur cette platefo
  * Les examens ne s'ouvrent que si un certificat réussi pourra être signé ET vérifié : clé de
  * signature utilisable et adresse publique de vérification valable (voir public-url.ts).
  */
+/** Labs réussis qui comptent pour cette certification. */
+const countedLabs = (c: CertificationRow, state: UserCertState) => (c.labsWithoutHints ? state.unaidedLabs : state.solvedLabs);
+
 @Injectable()
 export class CertificationService {
   private readonly logger = new Logger(CertificationService.name);
@@ -140,7 +143,7 @@ export class CertificationService {
     const { id: examSessionId, frameworkVersion } = session;
     const state = await this.repo.userState(user.id);
     const labs = c.labs.map((l) => l.slug);
-    const missing = missingLabs(labs, state.solvedLabs);
+    const missing = missingLabs(labs, countedLabs(c, state));
     const lapsed = c.prerequisites.filter((p) => {
       const held = state.certificates.get(p.code);
       return !held || certificateStatus(held, now) !== 'valid';
@@ -271,7 +274,8 @@ export class CertificationService {
       now,
       bankSize: c.bankSize,
       questionCount: c.questionCount,
-      labs: c.labs.map((l) => ({ ...l, solved: state.solvedLabs.has(l.slug) })),
+      labs: c.labs.map((l) => ({ ...l, solved: countedLabs(c, state).has(l.slug) })),
+      labsWithoutHints: c.labsWithoutHints,
       prerequisites: c.prerequisites.map((p) => {
         const held = state.certificates.get(p.code);
         return { ...p, held: !!held && certificateStatus(held, now) === 'valid' };
@@ -297,7 +301,7 @@ export class CertificationService {
           const h = state?.certificates.get(p.code);
           return { kind: 'prerequisite' as const, ref: p.code, title: p.title, met: state ? !!h && certificateStatus(h, now) === 'valid' : null };
         }),
-        ...c.labs.map((l) => ({ kind: 'lab' as const, ref: l.slug, title: l.title, met: state ? state.solvedLabs.has(l.slug) : null })),
+        ...c.labs.map((l) => ({ kind: 'lab' as const, ref: l.slug, title: l.title, withoutHints: c.labsWithoutHints, met: state ? countedLabs(c, state).has(l.slug) : null })),
       ],
       me: state && e ? {
         eligible: e.eligible && !open,

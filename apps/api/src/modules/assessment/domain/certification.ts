@@ -26,6 +26,8 @@ export interface EligibilityInput {
   bankSize: number;
   questionCount: number;
   labs: { slug: string; title: string; solved: boolean }[];
+  /** Les labs ne comptent que réussis sans indice : on évalue la personne, pas l'aide reçue. */
+  labsWithoutHints: boolean;
   prerequisites: { code: string; title: string; held: boolean }[];
   /** Certificat déjà détenu pour cette certification. */
   current: Held | null;
@@ -38,7 +40,7 @@ export function eligibility(i: EligibilityInput): { eligible: boolean; reasons: 
   if (i.bankSize < i.questionCount) reasons.push('L’examen n’est pas encore ouvert : sa banque de questions relues est en cours de constitution.');
   if (i.current && certificateStatus(i.current, i.now) === 'valid') reasons.push('Vous détenez déjà cette certification, toujours valide.');
   for (const p of i.prerequisites) if (!p.held) reasons.push(`Prérequis : obtenez d’abord la certification « ${p.title} ».`);
-  for (const l of i.labs) if (!l.solved) reasons.push(`Lab pratique à réussir : « ${l.title} ».`);
+  for (const l of i.labs) if (!l.solved) reasons.push(i.labsWithoutHints ? `Lab pratique à réussir sans indice : « ${l.title} ».` : `Lab pratique à réussir : « ${l.title} ».`);
   let nextAttemptAt: Date | null = null;
   if (i.lastFailureAt) {
     const next = new Date(i.lastFailureAt.getTime() + i.retryAfterHours * 3_600_000);

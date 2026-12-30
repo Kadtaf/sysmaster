@@ -105,7 +105,7 @@ Les **indices** sont révélés un par un ; chacun retire des points. Un lab ré
 
 Chaque certification affiche ce qu'il faut pour l'obtenir : des **labs pratiques** à réussir, parfois une autre certification d'abord, puis un **examen**. Les conditions remplies sont cochées.
 
-1. Réussissez les labs exigés (liens sur la page).
+1. Réussissez les labs exigés (liens sur la page). Pour **Linux Server Expert** et **SysMaster Expert**, un lab ne compte que s'il est réussi **sans indice** : si vous en ouvrez un, terminez pour apprendre, puis recommencez avec une machine neuve.
 2. Lancez l'examen quand vous êtes prêt : les questions sont tirées au sort, le minuteur démarre tout de suite et ne s'arrête pas si vous fermez la page (vous pouvez la rouvrir et reprendre). À l'échéance, l'examen est remis automatiquement.
 3. Les changements d'onglet et les collages sont notés, sans vous éliminer : un examen litigieux peut être relu.
 4. Résultat immédiat. Les bonnes réponses ne sont pas affichées, pour que l'examen reste juste pour les suivants : révisez avec les quiz d'entraînement et les labs. Après un échec, une nouvelle tentative est possible au bout du délai indiqué (24 h en général).

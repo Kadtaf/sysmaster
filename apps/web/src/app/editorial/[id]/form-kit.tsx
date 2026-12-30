@@ -44,7 +44,7 @@ export function ListEditor<T>({
     onChange(next);
   };
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="min-w-0 space-y-3">
       <legend className={cn('font-medium', issue && 'text-orange-700 dark:text-orange-300')}>{title}</legend>
       <p className="text-xs text-muted-foreground">{hint}</p>
       {items.map((item, i) => (

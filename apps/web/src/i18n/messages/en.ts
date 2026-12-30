@@ -551,6 +551,8 @@ export const en: Messages = {
     lead: 'A broken machine is waiting for you. Observe, understand, then fix it: validation checks the result, not the exact sequence of commands. Hints are there if you get stuck, but a lab solved without hints earns more.',
     realMachine: 'Real machine',
     simulatedMachine: 'Simulated machine',
+    examNotice: 'Exam lab for the certification ',
+    examNoticeTail: '. It only counts if you pass it without hints. If you open one, you can start again with a fresh machine.',
     marketplace: (price: string) => `Marketplace · ${price}`,
     soon: 'Coming soon, on a real machine',
     soonLead: 'These labs need an isolated real environment, which is being prepared.',
@@ -599,6 +601,7 @@ export const en: Messages = {
     met: 'met',
     todo: 'to do',
     passLab: 'Pass the lab ',
+    passLabUnaided: 'Pass, without hints, the lab ',
     holdCert: 'Hold the certification ',
     passExam: (q: number, min: number, pass: number, retry: number) =>
       `Pass the exam: ${q} questions drawn at random, ${min} minutes, ${pass}% correct answers. After a failure, a new attempt is possible after ${retry} h.`,

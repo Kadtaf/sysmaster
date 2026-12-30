@@ -13,11 +13,14 @@ UPDATE assessment.certifications SET exam_platforms = ARRAY['docker']::platform.
 UPDATE assessment.certifications SET exam_platforms = ARRAY['security']::platform.os_platform[],
        required_labs = ARRAY['cyber-ssh-force-brute', 'cyber-secrets-lisibles'] WHERE code = 'CYBER-SPEC';
 UPDATE assessment.certifications SET exam_platforms = ARRAY['windows']::platform.os_platform[] WHERE code IN ('WIN-TECH', 'WIN-ADMIN');
-UPDATE assessment.certifications SET exam_platforms = ARRAY['linux']::platform.os_platform[] WHERE code = 'LINUX-EXPERT';
+-- Certifications Expert : labs à réussir sans indice (migration 047).
+UPDATE assessment.certifications SET exam_platforms = ARRAY['linux']::platform.os_platform[], labs_without_hints = true,
+       required_labs = ARRAY['linux-espace-disque-fantome', 'linux-lvm-volume-sature', 'linux-systemd-durcissement-casse-service', 'linux-bastion-ssh-verrouillage'] WHERE code = 'LINUX-EXPERT';
 UPDATE assessment.certifications SET exam_platforms = ARRAY['devops', 'kubernetes']::platform.os_platform[] WHERE code = 'DEVOPS-SPEC';
 UPDATE assessment.certifications SET exam_platforms = ARRAY['postgresql']::platform.os_platform[] WHERE code = 'PG-SPEC';
 UPDATE assessment.certifications SET exam_platforms = ARRAY['windows', 'linux', 'network']::platform.os_platform[], exam_question_count = 40,
-       exam_time_limit_s = 3600 WHERE code = 'SYSMASTER-EXPERT';
+       exam_time_limit_s = 3600, labs_without_hints = true,
+       required_labs = ARRAY['sysmaster-liaison-inter-sites', 'sysmaster-serveur-compromis-preuves'] WHERE code = 'SYSMASTER-EXPERT';
 
 -- La banque Linux de départ, insérée ici à l'origine, est désormais générée avec les autres
 -- banques d'examen depuis db/content/exam-banks.mjs (seed 012, mêmes identifiants).

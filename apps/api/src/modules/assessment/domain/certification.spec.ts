@@ -2,11 +2,16 @@ import { certificateStatus, eligibility, expiry, isLate, isSerial, sameHolderNam
 
 const now = new Date('2026-11-24T12:00:00Z');
 const base = {
-  now, bankSize: 30, questionCount: 10, labs: [{ slug: 'l1', title: 'Disque plein', solved: true }],
+  now, bankSize: 30, questionCount: 10, labs: [{ slug: 'l1', title: 'Disque plein', solved: true }], labsWithoutHints: false,
   prerequisites: [{ code: 'P', title: 'Prérequis', held: true }], current: null, lastFailureAt: null, retryAfterHours: 24,
 };
 
 describe('Certifications : règles', () => {
+  it('certification Expert : la raison précise que le lab doit être réussi sans indice', () => {
+    const labs = [{ slug: 'l1', title: 'Disque plein', solved: false }];
+    expect(eligibility({ ...base, labs, labsWithoutHints: true }).reasons).toEqual(['Lab pratique à réussir sans indice : « Disque plein ».']);
+  });
+
   it('éligible quand tout est rempli', () => {
     expect(eligibility(base)).toEqual({ eligible: true, reasons: [], nextAttemptAt: null });
   });
