@@ -52,6 +52,10 @@ export function QuizForm({ c, set, ro, flagged, isNew }: FormProps<QuizContent>)
             <input value={c.commandSlug ?? ''} disabled={ro} onChange={(e) => set('commandSlug', e.target.value || null)} className={cn(inputClass, 'font-mono')} />
           </Field>
         </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={c.practiceOnly ?? false} disabled={ro} onChange={(e) => set('practiceOnly', e.target.checked)} />
+          <span><span className="font-medium">{t.practiceOnly}</span><span className="block text-muted-foreground">{t.practiceOnlyHint}</span></span>
+        </label>
       </Card>
       <Card className="space-y-4">
         <CardDescription>{t.reviewHelp}</CardDescription>

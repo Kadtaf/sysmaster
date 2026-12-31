@@ -61,6 +61,8 @@ La double authentification (application TOTP) et les passkeys se gèrent dans **
 
 En tête d'un cours, l'encadré **Avant ce cours** liste les cours qui enseignent les notions sur lesquelles il s'appuie, et indique ceux que vous avez terminés. C'est un conseil : vous pouvez commencer le cours quand vous voulez.
 
+Certains cours se terminent par un **quiz d'entraînement** et des **labs**. Refaites-les autant que vous voulez : les questions de ces quiz ne servent jamais aux examens.
+
 La progression d'un parcours tient compte des leçons partagées : une leçon validée dans un cours compte pour tous les parcours qui le contiennent.
 
 ### Test de positionnement (`/positionnement`)

@@ -6,7 +6,7 @@ const question = (over: Partial<QuizQuestion> = {}): QuizQuestion => ({
   answer: ['a'], explanation: 'On mesure avant d’agir.', difficulty: 'beginner', generatedByAi: true, ...over,
 });
 const quiz = (questions: QuizQuestion[], over: Partial<QuizContent> = {}): QuizContent => ({
-  slug: 'quiz-linux-df', title: 'Quiz : df', platform: 'linux', commandSlug: 'linux-df', questions, ...over,
+  slug: 'quiz-linux-df', title: 'Quiz : df', platform: 'linux', commandSlug: 'linux-df', practiceOnly: false, questions, ...over,
 });
 const ctx = { knownCommands: new Set(['linux-df']) };
 const messages = (c: QuizContent) => quizIssues(c, ctx).map((i) => i.message);

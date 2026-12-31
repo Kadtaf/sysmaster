@@ -72,7 +72,7 @@ export class QuizDraftService {
     });
 
     const content: QuizContent = existing?.content ?? {
-      slug, title: `Quiz : ${fiche.content.name}`, platform: fiche.content.platform, commandSlug: input.commandSlug, questions: [],
+      slug, title: `Quiz : ${fiche.content.name}`, platform: fiche.content.platform, commandSlug: input.commandSlug, practiceOnly: false, questions: [],
     };
     content.questions = [...content.questions, ...res.questions.map((q) => ({ ...q, generatedByAi: true }))].slice(0, 30);
     try {

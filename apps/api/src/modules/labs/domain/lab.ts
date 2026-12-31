@@ -1,5 +1,6 @@
 import { canRead, isDir, MachineState, mountUsage } from './machine';
 import { autostarts } from './docker';
+import { observationIssues } from './observe';
 import { reachable, reachableAfterReboot, resolve } from './network';
 import { httpGet } from './network-commands';
 import { firewallAllows, modeAtMost, modeOf } from './security';
@@ -133,7 +134,7 @@ export function specIssues(spec: SimulationSpec): string[] {
   const m = spec.machine;
   if (!spec.validators.length) issues.push('Au moins un validateur est requis.');
   if (!m.mounts.some((x) => x.target === '/')) issues.push('La machine doit avoir un montage racine.');
-  issues.push(...storageIssues(m));
+  issues.push(...storageIssues(m), ...observationIssues(m));
   for (const v of spec.validators) {
     const c = v.check;
     if (c.kind === 'unit_setting' && (!m.services[c.service] || !unitFiles(m, c.service).length)) {

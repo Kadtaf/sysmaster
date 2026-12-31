@@ -184,7 +184,7 @@ export const editorialFr = {
     lessonObjectives: 'Objectifs de la leçon',
     content: 'Contenu (Markdown)',
     edit: 'Modifier',
-    preview: 'Aperçu',
+    preview: 'Aperçu', source: 'Voir le Markdown',
     empty: '_Vide_',
     lessonContent: 'Contenu de la leçon',
     skills: 'Compétences',
@@ -235,6 +235,8 @@ export const editorialFr = {
     fixed: 'fixe pour un quiz publié',
     linked: 'Fiche liée',
     linkedHint: 'Le quiz vérifie la compréhension de cette fiche.',
+    practiceOnly: 'Réservé à l’entraînement',
+    practiceOnlyHint: 'Pour le quiz d’un cours : ses questions, dont la correction est montrée, ne servent ni aux examens ni au test de positionnement.',
     reviewHelp:
       'Relisez chaque question proposée par l’IA : la bonne réponse doit se justifier par la fiche, les mauvais choix ressembler à de vraies erreurs, et l’explication dire pourquoi.',
     questions: 'Questions',

@@ -41,7 +41,7 @@ describeDb('Marketplace : packs d’exercices (e2e)', () => {
     choices: [{ id: 'a', text: 'Bonne' }, { id: 'b', text: 'Fausse' }, { id: 'c', text: 'Autre' }, { id: 'd', text: 'Encore' }],
     answer: ['a'], explanation: `Explication payante ${n} : a est juste, les autres non.`,
   });
-  const content = (): QuizContent => ({ slug: quizSlug, title: 'Pack vendu', platform: 'linux', commandSlug: null, questions: [1, 2, 3].map(question) });
+  const content = (): QuizContent => ({ slug: quizSlug, title: 'Pack vendu', platform: 'linux', commandSlug: null, practiceOnly: false, questions: [1, 2, 3].map(question) });
   const quizOf = async (who: Member | null) => {
     const r = http().get(`/api/v1/quizzes/${quizSlug}`);
     return (await (who ? who.as(r) : r).expect(200)).body as PracticeQuizDto;

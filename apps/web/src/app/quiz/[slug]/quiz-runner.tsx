@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { ArrowDown, ArrowUp, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { QUIZ_COMMAND_MAX, type PracticeQuizDto, type QuizAttemptResultDto } from '@sysmaster/contracts';
+import { InlineText } from '@/components/inline-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { apiRequest } from '@/lib/client-api';
@@ -77,7 +78,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
               <Card className="space-y-3">
                 <p className="flex items-start gap-2 font-medium">
                   {r && (r.correct ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-label={t.right} /> : <XCircle className="mt-0.5 size-5 shrink-0 text-red-600 dark:text-red-400" aria-label={t.wrong} />)}
-                  <span>{i + 1}. {q.promptMd}</span>
+                  <span>{i + 1}. <InlineText>{q.promptMd}</InlineText></span>
                 </p>
                 {q.type === 'ordering' && (
                   <>
@@ -89,7 +90,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                         return (
                           <li key={cid} className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-sm', good === true && 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950', good === false && 'border-red-300 bg-red-50 dark:bg-red-950')}>
                             <span className="w-5 font-mono text-xs">{j + 1}.</span>
-                            <span className="flex-1">{c?.text}</span>
+                            <span className="flex-1"><InlineText>{c?.text ?? ''}</InlineText></span>
                             {!r && (
                               <>
                                 <button type="button" className="rounded p-1 hover:bg-muted disabled:opacity-40" aria-label={t.up(c?.text ?? '')} disabled={j === 0} onClick={() => move(q, j, j - 1)}>
@@ -107,7 +108,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                     {r && !r.correct && (
                       <p className="text-sm">
                         <span className="font-medium">{t.expectedOrder}</span>
-                        {r.answer.map((cid) => q.choices.find((x) => x.id === cid)?.text).join(' → ')}
+                        <InlineText>{r.answer.map((cid) => q.choices.find((x) => x.id === cid)?.text).join(' → ')}</InlineText>
                       </p>
                     )}
                   </>
@@ -138,7 +139,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                           <li key={c.id}>
                             <label className={cn('flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm', r && good && 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950', r && checked && !good && 'border-red-300 bg-red-50 dark:bg-red-950')}>
                               <input type={q.type === 'single' ? 'radio' : 'checkbox'} name={q.id} checked={checked} disabled={!!r} onChange={() => toggle(q.id, c.id, q.type === 'single')} />
-                              {c.text}
+                              <span><InlineText>{c.text}</InlineText></span>
                             </label>
                           </li>
                         );
@@ -146,7 +147,7 @@ export function QuizRunner({ quiz }: { quiz: PracticeQuizDto }) {
                     </ul>
                   </>
                 )}
-                {r && <p className="rounded-md bg-muted p-3 text-sm"><span className="font-medium">{t.why}</span>{r.explanation}</p>}
+                {r && <p className="rounded-md bg-muted p-3 text-sm"><span className="font-medium">{t.why}</span><InlineText>{r.explanation}</InlineText></p>}
               </Card>
             </li>
           );

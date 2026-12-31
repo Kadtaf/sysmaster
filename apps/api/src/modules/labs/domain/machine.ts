@@ -8,6 +8,7 @@
 
 import type { SimDocker } from './docker';
 import type { SimNetwork } from './network';
+import type { SimObservation } from './observe';
 import type { SimFirewall } from './security';
 import { readSshd, SSHD_CONFIG, type SshdSettings } from './sshd';
 import type { SimStorage } from './storage';
@@ -79,6 +80,8 @@ export interface MachineState {
   firewall?: SimFirewall;
   /** Disques et volumes LVM (facultatif). */
   storage?: SimStorage;
+  /** Mesures des outils d'observation (facultatif), voir observe.ts. */
+  observations?: SimObservation[];
   /** Configuration SSH en service (posée par le simulateur, pas par le lab). */
   sshdLoaded?: SshdSettings;
 }

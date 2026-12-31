@@ -16,7 +16,7 @@ export class QuizKindAdapter implements ContentKindAdapter<QuizContent> {
 
   constructor(private readonly db: Database) {}
 
-  blank = (): QuizContent => ({ slug: '', title: '', platform: 'linux', commandSlug: null, questions: [] });
+  blank = (): QuizContent => ({ slug: '', title: '', platform: 'linux', commandSlug: null, practiceOnly: false, questions: [] });
   key = (c: QuizContent) => c.slug;
   title = (c: QuizContent) => c.title;
 
@@ -46,7 +46,7 @@ export class QuizKindAdapter implements ContentKindAdapter<QuizContent> {
 
   async published(slug: string): Promise<{ targetId: string; content: QuizContent } | null> {
     const { rows } = await this.db.query<Record<string, any>>(
-      `SELECT q.id, q.slug, q.title, q.platform::text AS platform,
+      `SELECT q.id, q.slug, q.title, q.platform::text AS platform, q.practice_only,
               (SELECT c.slug FROM kb.command_links l JOIN kb.commands c ON c.id = l.command_id
                 WHERE l.target_type = 'quiz' AND l.target_id = q.id LIMIT 1) AS command_slug,
               coalesce((SELECT json_agg(json_build_object(
@@ -60,23 +60,24 @@ export class QuizKindAdapter implements ContentKindAdapter<QuizContent> {
     if (!q) return null;
     return {
       targetId: q.id,
-      content: { slug: q.slug, title: q.title, platform: q.platform ?? 'cross_platform', commandSlug: q.command_slug, questions: q.questions },
+      content: { slug: q.slug, title: q.title, platform: q.platform ?? 'cross_platform', commandSlug: q.command_slug, practiceOnly: q.practice_only, questions: q.questions },
     };
   }
 
   async apply(tx: PoolClient, c: QuizContent, targetId: string | null): Promise<string> {
     let quizId = targetId;
+    // « practiceOnly » absent : révision enregistrée avant ce réglage.
     try {
       if (quizId) {
         await tx.query(
-          `UPDATE assessment.quizzes SET slug = $1, title = $2, platform = $3::platform.os_platform, status = 'published', updated_at = now() WHERE id = $4`,
-          [c.slug, c.title, c.platform, quizId],
+          `UPDATE assessment.quizzes SET slug = $1, title = $2, platform = $3::platform.os_platform, practice_only = $5, status = 'published', updated_at = now() WHERE id = $4`,
+          [c.slug, c.title, c.platform, quizId, c.practiceOnly ?? false],
         );
       } else {
         quizId = (
           await tx.query<{ id: string }>(
-            `INSERT INTO assessment.quizzes (slug, title, kind, platform, status) VALUES ($1, $2, 'practice', $3::platform.os_platform, 'published') RETURNING id`,
-            [c.slug, c.title, c.platform],
+            `INSERT INTO assessment.quizzes (slug, title, kind, platform, practice_only, status) VALUES ($1, $2, 'practice', $3::platform.os_platform, $4, 'published') RETURNING id`,
+            [c.slug, c.title, c.platform, c.practiceOnly ?? false],
           )
         ).rows[0].id;
       }
