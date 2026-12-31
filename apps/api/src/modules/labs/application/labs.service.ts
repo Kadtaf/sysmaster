@@ -67,6 +67,7 @@ export class LabsService {
       slug: t.slug, title: t.title, category: t.category, difficulty: t.difficulty, runtime: t.runtime,
       ttlMinutes: t.ttlMinutes, objectives: t.objectives, briefMd: t.briefMd, hintCount: t.hints.length,
       checks: t.simulation?.validators.map((v) => v.description) ?? t.container?.checks.map((c) => c.description) ?? [],
+      examFor: t.examFor,
       priceCents: sale?.onSale ? sale.priceCents : null,
       sale: sale && {
         productId: sale.productId, priceCents: sale.priceCents, currency: sale.currency, onSale: sale.onSale,

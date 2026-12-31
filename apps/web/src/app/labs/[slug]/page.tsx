@@ -66,6 +66,16 @@ export default async function LabPage({ params, searchParams }: Props) {
         </Card>
       </div>
 
+      {lab.examFor.length > 0 && (
+        <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          {t.examNotice}
+          {lab.examFor.map((c, i) => (
+            <span key={c.code}>{i > 0 && ', '}<Link href={`/certifications/${c.code}`} className="font-medium underline">{c.title}</Link></span>
+          ))}
+          {t.examNoticeTail}
+        </p>
+      )}
+
       {lab.sale && (
         <MarketplacePurchase sale={lab.sale} kind="lab" slug={lab.slug} returned={achat === 'ok' ? 'ok' : achat === 'annule' ? 'annule' : null} />
       )}

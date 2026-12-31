@@ -18,6 +18,8 @@ export interface LabTemplate extends LabSummaryDto {
   briefMd: string;
   hints: string[];
   solutionMd: string | null;
+  /** Certifications qui n'acceptent ce lab que réussi sans indice. */
+  examFor: { code: string; title: string }[];
   simulation: SimulationSpec | null;
   container: ContainerSpec | null;
 }

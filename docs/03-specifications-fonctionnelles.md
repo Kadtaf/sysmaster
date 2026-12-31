@@ -93,6 +93,8 @@ Règles :
 
 > **Livré (premier incrément)** : labs **simulés** (machine Linux décrite en JSON, commandes interprétées sans rien exécuter), terminal web, panne injectée, indices progressifs qui réduisent score et XP, validation automatique sur l'état final, explication après réussite, XP et badges. Labs : disque plein, port 80 occupé, DNS après migration, route par défaut absente (réseau simulé : interfaces, routes, DNS, serveurs web), conteneur en boucle après mise à jour, port déjà alloué (Docker simulé : conteneurs, compose, politiques de redémarrage), force brute SSH et secrets lisibles par tous (Cyber simulé : droits Unix, propriétaires et groupes, pare-feu ufw qui applique la première règle qui correspond). Générateur de labs (agent 11) : l'auteur décrit un incident, l'IA propose le lab complet, la démarche est rejouée sur le simulateur (une passe de correction au plus) et le brouillon suit la relecture habituelle. Reste à faire : runtimes réels isolés (conteneur, micro-VM, VM Windows), autres catégories. Rédaction des labs dans le back-office livrée ensuite (démarche de référence rejouée avant publication).
 
+> **Livré (labs Expert)** : six labs à causes multiples, exigés par les certifications Expert. Linux Server Expert : disque plein dû à un fichier supprimé encore ouvert, volume LVM à agrandir à chaud, durcissement systemd qui empêche un service de démarrer, bastion SSH à verrouiller sans perdre l'accès. SysMaster Expert : liaison entre sites coupée après un changement de VPN, serveur compromis à assainir en préservant les preuves. Le simulateur gère pour cela LVM, les surcharges systemd, la configuration SSH effective, les fichiers supprimés encore ouverts et les routes après redémarrage. Reste à faire : labs Windows pour SysMaster Expert et Windows Administrator (le simulateur ne joue que Linux).
+
 - Catégories : Windows, Linux, macOS (simulé), Docker, Réseau, Cyber, Cloud, Bases de données.
 - Chaque lab : énoncé, objectifs, panne injectée réaliste, indices progressifs (coûtent de l'XP), validation automatique, explication de la solution après réussite.
 - Terminal web ; durée de vie limitée ; sauvegarde de l'état non garantie (pédagogique).
@@ -104,7 +106,7 @@ Règles :
 
 - Quiz d'entraînement (illimités, explication de chaque réponse) et examens (chronométrés, banque tirée au sort).
 - 10 certifications : Windows Technician, Windows Administrator, Linux Administrator, Linux Server Expert, Network Specialist, DevOps Specialist, Docker Specialist, PostgreSQL Specialist, Cybersecurity Specialist, SysMaster Expert.
-- Une certification = examen théorique + labs pratiques obligatoires + prérequis éventuels.
+- Une certification = examen théorique + labs pratiques obligatoires + prérequis éventuels. Pour les certifications Expert, un lab ne compte que s'il est réussi **sans indice**.
 - Certificat PDF avec **QR code** vers `/verify/<serial>` ; signature numérique ; révocation possible ; partage LinkedIn.
 - Intégrité : surveillance légère (changement d'onglet, copier-coller), questions randomisées.
 

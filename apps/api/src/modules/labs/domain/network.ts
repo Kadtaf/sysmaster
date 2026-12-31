@@ -29,6 +29,8 @@ export interface SimRemoteHost {
   dns?: Record<string, string>;
   /** Serveur web : réponse à une requête HTTP(S). */
   http?: { status: number; body: string };
+  /** Passerelle : réseaux qu'elle sait atteindre. Absent : elle atteint tout ce qui existe. */
+  forwards?: string[];
 }
 
 export interface SimNetwork {
@@ -71,6 +73,14 @@ export function onLink(net: SimNetwork, ip: string): SimInterface | undefined {
   return net.interfaces.find((i) => i.up && inCidr(ip, networkOf(i.address)));
 }
 
+/** Route choisie pour une adresse : la plus précise, sur une interface active. */
+export function pickRoute(net: SimNetwork, ip: string): SimRoute | undefined {
+  return net.routes
+    .filter((r) => r.destination === 'default' || inCidr(ip, r.destination))
+    .sort((a, b) => prefix(b.destination) - prefix(a.destination))
+    .find((r) => net.interfaces.some((i) => i.name === r.dev && i.up));
+}
+
 export type Reach = { ok: true; hops: number } | { ok: false; reason: 'unreachable' | 'timeout' };
 
 /**
@@ -81,13 +91,12 @@ export function reach(net: SimNetwork | undefined, ip: string): Reach {
   if (ip.startsWith('127.')) return { ok: true, hops: 0 };
   if (!net) return { ok: false, reason: 'unreachable' };
   if (onLink(net, ip)) return net.hosts[ip] ? { ok: true, hops: 1 } : { ok: false, reason: 'timeout' };
-  const candidates = net.routes
-    .filter((r) => r.destination === 'default' || inCidr(ip, r.destination))
-    .sort((a, b) => prefix(b.destination) - prefix(a.destination));
-  const route = candidates.find((r) => net.interfaces.some((i) => i.name === r.dev && i.up));
+  const route = pickRoute(net, ip);
   if (!route) return { ok: false, reason: 'unreachable' };
   if (!route.via) return net.hosts[ip] ? { ok: true, hops: 1 } : { ok: false, reason: 'timeout' };
   if (!onLink(net, route.via) || !net.hosts[route.via]) return { ok: false, reason: 'timeout' };
+  const forwards = net.hosts[route.via].forwards;
+  if (forwards && !forwards.some((c) => inCidr(ip, c))) return { ok: false, reason: 'timeout' };
   return net.hosts[ip] ? { ok: true, hops: 2 } : { ok: false, reason: 'timeout' };
 }
 
@@ -127,6 +136,32 @@ export function resolve(state: MachineState, name: string): Resolution {
     if (ip) return { ok: true, ip, via: ns };
   }
   return { ok: false, reason: answered ? 'nxdomain' : 'no_server', tried: servers };
+}
+
+/**
+ * Table de routage après un redémarrage, relue dans /etc/network/interfaces : passerelle par défaut,
+ * puis commandes « up » dans l'ordre. Comme en vrai, un second « ip route add » vers la même
+ * destination échoue : la première route écrite reste.
+ */
+export function routesAfterReboot(state: MachineState): SimRoute[] {
+  const routes: SimRoute[] = [];
+  let dev = '';
+  for (const l of fileLines(state, '/etc/network/interfaces')) {
+    dev = /^iface\s+(\S+)/.exec(l)?.[1] ?? dev;
+    const gateway = /^gateway\s+(\S+)$/.exec(l)?.[1];
+    const up = /^(?:post-)?up\s+(?:\/s?bin\/|\/usr\/sbin\/)?ip\s+(?:-4\s+)?r(?:oute)?\s+(add|replace)\s+(\S+)\s+via\s+(\S+)(?:\s+dev\s+(\S+))?(?:\s+\|\|\s*true)?$/.exec(l);
+    const route = gateway ? { destination: 'default', via: gateway, dev } : up ? { destination: up[2] === '0.0.0.0/0' ? 'default' : up[2], via: up[3], dev: up[4] ?? dev } : null;
+    if (!route?.via || !isIp(route.via)) continue;
+    const i = routes.findIndex((r) => r.destination === route.destination);
+    if (i < 0) routes.push(route);
+    else if (up?.[1] === 'replace') routes[i] = route;
+  }
+  return routes;
+}
+
+/** Le nom sera-t-il encore joignable après un redémarrage ? */
+export function reachableAfterReboot(state: MachineState, target: string): boolean {
+  return !!state.network && reachable({ ...state, network: { ...state.network, routes: routesAfterReboot(state) } }, target);
 }
 
 /** Un nom (ou une adresse) est joignable de bout en bout : résolu, puis routé. */

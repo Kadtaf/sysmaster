@@ -7,14 +7,20 @@ import {
   mountUsage,
   normalize,
   parentOf,
+  prime,
   sizeOf,
   startService,
   stopService,
   tick,
+  unlink,
 } from './machine';
 import { docker } from './docker';
-import { curl, dns, ip, ping } from './network-commands';
+import { copy, find, lsof, mkdir, sha256sum } from './files';
+import { curl, dns, ip, ping, traceroute } from './network-commands';
 import { chmod, chown, modeOf, modeString, stat, ufw } from './security';
+import { id, readSshd, sshd, SSHD_CONFIG, userdel, usermod } from './sshd';
+import { storage, STORAGE_COMMANDS } from './storage';
+import { daemonReload, loadedSettings, needsReload, unitFiles } from './units';
 
 /**
  * Interpréteur de commandes de la machine simulée. Il ne lance jamais rien de réel : chaque
@@ -36,7 +42,10 @@ const SUPPORTED = [
   'pwd', 'cd', 'ls', 'cat', 'head', 'tail', 'df', 'du', 'rm', 'truncate',
   'systemctl', 'journalctl', 'ss', 'ps', 'echo', 'sed',
   'ip', 'ping', 'dig', 'nslookup', 'host', 'curl', 'docker',
-  'grep', 'chmod', 'chown', 'stat', 'ufw', 'help',
+  'grep', 'chmod', 'chown', 'stat', 'ufw',
+  'cp', 'mv', 'mkdir', 'find', 'lsof', 'sha256sum', 'traceroute',
+  'sshd', 'id', 'usermod', 'userdel',
+  'lsblk', 'blkid', 'pvs', 'vgs', 'lvs', 'pvcreate', 'vgextend', 'lvextend', 'resize2fs', 'xfs_growfs', 'help',
 ] as const;
 
 /** Découpe une ligne en mots, avec les guillemets simples et doubles. */
@@ -115,7 +124,8 @@ function readable(state: MachineState, cmd: string, arg: string): { path: string
 
 function ls(state: MachineState, args: string[]): ShellResult {
   const { opts, rest } = flags(args);
-  const targets = rest.length ? rest : ['.'];
+  const targets = rest.length ? rest.flatMap((t) => (t.includes('*') ? expand(state, t) : [t])) : ['.'];
+  if (!targets.length) return err(state, `ls: cannot access '${rest[0]}': No such file or directory`, 2);
   const out: string[] = [];
   for (const t of targets) {
     const path = normalize(t, state.cwd);
@@ -161,7 +171,8 @@ function df(state: MachineState, args: string[]): ShellResult {
 }
 
 function du(state: MachineState, args: string[]): ShellResult {
-  const { opts, rest } = flags(args);
+  const { opts, rest } = flags(args.map((a) => (a === '-s' ? '--summarize' : a)));
+  if (opts.has('--summarize')) opts.add('-s');
   const targets = (rest.length ? rest : ['.']).flatMap((t) => expand(state, t));
   if (!targets.length) return err(state, `du: cannot access '${rest[0]}': No such file or directory`);
   const fmt = (n: number) => (opts.has('-h') ? humanSize(n) : String(Math.ceil(n / 1024)));
@@ -197,17 +208,12 @@ function rm(state: MachineState, args: string[]): ShellResult {
       };
     }
     if (next.files[t]) {
-      const files = { ...next.files };
-      delete files[t];
-      next = { ...next, files };
+      next = unlink(next, t);
     } else if (isDir(next, t)) {
       if (!recursive) return err(state, `rm: cannot remove '${t}': Is a directory`);
       const prefix = `${t}/`;
-      next = {
-        ...next,
-        dirs: next.dirs.filter((d) => d !== t && !d.startsWith(prefix)),
-        files: Object.fromEntries(Object.entries(next.files).filter(([p]) => !p.startsWith(prefix))),
-      };
+      for (const p of Object.keys(next.files)) if (p.startsWith(prefix)) next = unlink(next, p);
+      next = { ...next, dirs: next.dirs.filter((d) => d !== t && !d.startsWith(prefix)) };
     } else if (!opts.has('-f')) {
       return err(state, `rm: cannot remove '${t}': No such file or directory`);
     }
@@ -229,12 +235,14 @@ function truncate(state: MachineState, args: string[]): ShellResult {
 }
 
 function systemctl(state: MachineState, args: string[]): ShellResult {
-  const { rest } = flags(args);
-  const [verb, ...units] = rest;
-  const names = units.map((u) => u.replace(/\.service$/, ''));
-  if (!verb) return err(state, 'systemctl: précisez une action (status, start, stop, restart, enable, disable, is-active)');
+  const { rest, opts } = flags(args.filter((a, i) => a !== '-p' && args[i - 1] !== '-p' && !a.startsWith('--property=')));
+  const [verb = opts.has('--failed') ? '--failed' : undefined, ...units] = rest;
+  const names = units.map((u) => unitName(state, u));
+  if (verb === 'daemon-reload') return ok(daemonReload(state), '');
+  if (verb === 'edit') return err(state, 'systemctl edit ouvre un éditeur : ici, écrivez le fichier de surcharge avec echo … > /etc/systemd/system/SERVICE.service.d/NOM.conf');
+  if (!verb) return err(state, 'systemctl: précisez une action (status, start, stop, restart, reload, enable, disable, is-active, cat, show, daemon-reload)');
   if (verb === 'list-units' || verb === '--failed') {
-    const out = Object.entries(state.services).map(([n, s]) => `  ${`${n}.service`.padEnd(24)} loaded ${s.active.padEnd(8)} ${s.description}`);
+    const out = Object.entries(state.services).filter(([, s]) => verb !== '--failed' || s.active === 'failed').map(([n, s]) => `  ${`${n}.service`.padEnd(24)} loaded ${s.active.padEnd(8)} ${s.description}`);
     return ok(state, out.join('\n'));
   }
   if (!names.length) return err(state, `systemctl: ${verb} attend un nom de service`);
@@ -246,12 +254,16 @@ function systemctl(state: MachineState, args: string[]): ShellResult {
   let code = 0;
   for (const n of names) {
     const s = next.services[n];
+    if (['status', 'start', 'stop', 'restart', 'reload'].includes(verb) && needsReload(next, n)) {
+      out.push(`Warning: The unit file, source configuration file or drop-ins of ${n}.service changed on disk. Run 'systemctl daemon-reload' to reload units.`);
+    }
     switch (verb) {
       case 'status': {
-        const state3 = s.active === 'active' ? 'active (running)' : s.active === 'failed' ? 'failed (Result: exit-code)' : 'inactive (dead)';
+        const state3 = s.active === 'active' ? 'active (running)' : s.active === 'failed' ? `failed (Result: ${s.result ?? 'exit-code'})` : 'inactive (dead)';
         out.push(
           `${s.active === 'active' ? '●' : s.active === 'failed' ? '×' : '○'} ${n}.service - ${s.description}`,
           `     Loaded: loaded (/lib/systemd/system/${n}.service; ${s.enabled ? 'enabled' : 'disabled'})`,
+          ...unitFiles(next, n).slice(1).map((p, i) => `${i ? '             ' : '    Drop-In: '}${p}`),
           `     Active: ${state3}`,
           ...(s.pid ? [`   Main PID: ${s.pid} (${s.process})`] : []),
           '',
@@ -282,6 +294,32 @@ function systemctl(state: MachineState, args: string[]): ShellResult {
         }
         break;
       }
+      case 'reload': {
+        if (n !== 'ssh' || !next.files[SSHD_CONFIG]) return err(state, `Failed to reload ${n}.service: Job type reload is not applicable for unit ${n}.service.`);
+        if (s.active !== 'active') return err(state, `${n}.service is not active, cannot reload.`);
+        const { settings, error } = readSshd(next);
+        if (error) {
+          out.push(`Job for ${n}.service failed because the control process exited with error code.`, error);
+          code = 1;
+        } else next = { ...next, sshdLoaded: settings };
+        break;
+      }
+      case 'reset-failed':
+        next = { ...next, services: { ...next.services, [n]: { ...s, active: s.active === 'failed' ? 'inactive' : s.active, result: undefined } } };
+        break;
+      case 'cat': {
+        const files = unitFiles(next, n);
+        if (!files.length) return err(state, `systemctl cat : l’unité ${n}.service n’est pas décrite dans ce lab`);
+        out.push(files.map((p) => `# ${p}\n${(next.files[p].content ?? '').replace(/\n$/, '')}`).join('\n\n'));
+        break;
+      }
+      case 'show': {
+        const at = args.indexOf('-p');
+        const wanted = (at >= 0 ? args[at + 1] : args.find((a) => a.startsWith('--property='))?.slice(11))?.split(',');
+        const settings: Record<string, string> = { ActiveState: s.active, Result: s.result ?? 'success', UnitFileState: s.enabled ? 'enabled' : 'disabled', ...loadedSettings(next, n) };
+        out.push(...Object.entries(settings).filter(([k]) => !wanted || wanted.includes(k)).map(([k, v]) => `${k}=${v}`));
+        break;
+      }
       case 'stop':
         next = stopService(next, n);
         break;
@@ -293,6 +331,12 @@ function systemctl(state: MachineState, args: string[]): ShellResult {
             ? `Created symlink /etc/systemd/system/multi-user.target.wants/${n}.service → /lib/systemd/system/${n}.service.`
             : `Removed "/etc/systemd/system/multi-user.target.wants/${n}.service".`,
         );
+        if (opts.has('--now')) {
+          const r = systemctl(next, [verb === 'enable' ? 'start' : 'stop', n]);
+          next = r.state;
+          if (r.output) out.push(r.output);
+          code = r.exitCode;
+        }
         break;
       default:
         return err(state, `systemctl: l'action « ${verb} » n'est pas simulée dans ce lab`);
@@ -301,9 +345,18 @@ function systemctl(state: MachineState, args: string[]): ShellResult {
   return { state: next, output: out.join('\n'), exitCode: code };
 }
 
-function journalctl(state: MachineState, args: string[]): ShellResult {
+/** « nginx.service » ou « nginx » ; sshd est un alias de ssh, comme sur Debian. */
+function unitName(state: MachineState, arg: string): string {
+  const n = arg.replace(/\.service$/, '');
+  return n === 'sshd' && !state.services.sshd && state.services.ssh ? 'ssh' : n;
+}
+
+function journalctl(state: MachineState, raw: string[]): ShellResult {
+  // « -xeu nginx », la forme que systemctl suggère, équivaut à « -x -e -u nginx » ; « --unit= » aussi.
+  const args = raw.flatMap((a) => (/^-[a-z]+u$/.test(a) ? [a.slice(0, -1), '-u'] : a.startsWith('--unit=') ? ['-u', a.slice(7)] : [a]));
   const { values } = flags(args);
-  const unit = values.get('-u')?.replace(/\.service$/, '');
+  const u = values.get('-u');
+  const unit = u === undefined ? undefined : unitName(state, u);
   const n = Number(values.get('-n') ?? NaN);
   let entries: string[];
   if (unit) {
@@ -330,7 +383,7 @@ function ss(state: MachineState): ShellResult {
 function ps(state: MachineState): ShellResult {
   const out = ['USER         PID %CPU %MEM COMMAND', 'root           1  0.0  0.4 /sbin/init'];
   for (const s of Object.values(state.services)) {
-    if (s.active === 'active') out.push(`root    ${String(s.pid).padStart(8)}  0.1  1.2 ${s.process}`);
+    if (s.active === 'active') out.push(`${(s.user ?? 'root').padEnd(8)}${String(s.pid).padStart(8)}  0.1  1.2 ${s.process}`);
   }
   return ok(state, out.join('\n'));
 }
@@ -346,14 +399,23 @@ function write(state: MachineState, target: string, text: string, append: boolea
 }
 
 /**
- * sed -i 's/ancien/nouveau/[g]' fichier : le motif est pris LITTÉRALEMENT (pas d'expression
- * régulière), ce qui suffit pour décommenter ou corriger une ligne et reste sans surprise.
+ * sed -i 's/ancien/nouveau/[g]' fichier et sed -i '/mot/d' fichier : le motif est pris LITTÉRALEMENT
+ * (pas d'expression régulière), sauf ^ en tête, qui ancre au début de ligne.
  */
 function sed(state: MachineState, args: string[]): ShellResult {
   const inPlace = args.includes('-i');
   const rest = args.filter((a) => a !== '-i');
   const [expr, target] = rest;
   if (!inPlace || !expr || !target) return err(state, "sed : seule la forme sed -i 's/ancien/nouveau/' FICHIER est simulée");
+  const deletion = /^([/])(.+)\1d$/.exec(expr);
+  if (deletion) {
+    const path = normalize(target, state.cwd);
+    const f = state.files[path];
+    if (!f) return err(state, `sed: can't read ${target}: No such file or directory`, 2);
+    const { hit } = anchored(deletion[2]);
+    const kept = (f.content ?? '').split('\n').filter((l) => !hit(l)).join('\n');
+    return ok({ ...state, files: { ...state.files, [path]: { ...f, size: kept.length, content: kept } } }, '');
+  }
   const sep = expr[1];
   const parts = expr.slice(2).split(sep);
   if (expr[0] !== 's' || !sep || parts.length < 3) return err(state, `sed: -e expression #1, char ${expr.length}: unterminated \`s' command`);
@@ -365,19 +427,37 @@ function sed(state: MachineState, args: string[]): ShellResult {
   const content = f.content ?? '';
   const replaced = content
     .split('\n')
-    .map((l) => (flags.includes('g') ? l.split(from).join(to) : l.replace(from, () => to)))
+    .map((l) => anchored(from).replace(l, to, flags.includes('g')))
     .join('\n');
   return ok({ ...state, files: { ...state.files, [path]: { ...f, size: replaced.length, content: replaced } } }, '');
+}
+
+/** Motif littéral ; ^ en tête ancre au début de ligne, « \\ » protège le caractère suivant. */
+function anchored(pattern: string): { hit: (l: string) => boolean; replace: (l: string, to: string, all: boolean) => string } {
+  const start = pattern.startsWith('^');
+  const text = (start ? pattern.slice(1) : pattern).replace(/\\(.)/g, '$1');
+  const hit = (l: string) => (start ? l.startsWith(text) : l.includes(text));
+  return {
+    hit,
+    replace: (l, to, all) => {
+      if (!hit(l)) return l;
+      if (start) return to + l.slice(text.length);
+      return all ? l.split(text).join(to) : l.replace(text, () => to);
+    },
+  };
 }
 
 export const HELP = `Machine simulée : les commandes ne s'exécutent nulle part, elles transforment un état.
 Commandes disponibles : ${SUPPORTED.join(', ')}.
 Filtres après | : grep [-i -v -c] MOT, head [-n N], tail [-n N], sort [-n -r], uniq [-c], wc -l, cut -d' ' -f N.
 Vider un fichier : truncate -s 0 FICHIER ou > FICHIER.
-Écrire : echo 'texte' > FICHIER (>> pour ajouter) ; corriger : sed -i 's/ancien/nouveau/' FICHIER (motif littéral).`;
+Écrire : echo 'texte' > FICHIER (>> pour ajouter) ; corriger : sed -i 's/ancien/nouveau/' FICHIER (motif littéral, ^ pour le début de ligne) ;
+supprimer des lignes : sed -i '/mot/d' FICHIER. Plusieurs lignes d'un coup : echo -e 'ligne 1\\nligne 2' > FICHIER.
+Unités systemd : systemctl cat, show, daemon-reload. SSH : sshd -t (contrôle), sshd -T (configuration effective).`;
 
 function runOne(state: MachineState, words: string[]): ShellResult {
   const [cmd, ...args] = words;
+  if ((STORAGE_COMMANDS as readonly string[]).includes(cmd) || cmd.startsWith('mkfs.')) return storage(state, cmd, args);
   switch (cmd) {
     case 'help':
       return ok(state, HELP);
@@ -394,7 +474,7 @@ function runOne(state: MachineState, words: string[]): ShellResult {
       const { rest } = flags(args);
       if (!rest.length) return err(state, 'cat: précisez un fichier');
       const parts: string[] = [];
-      for (const a of rest) {
+      for (const a of globs(state, rest)) {
         const r = readable(state, 'cat', a);
         if (r.error) return err(state, r.error);
         parts.push(r.text!.replace(/\n$/, ''));
@@ -454,9 +534,45 @@ function runOne(state: MachineState, words: string[]): ShellResult {
       return stat(state, args);
     case 'ufw':
       return ufw(state, args);
+    case 'mkdir':
+      return mkdir(state, args);
+    case 'cp':
+    case 'mv': {
+      const opts = args.filter((a) => a.startsWith('-') && a.length > 1);
+      const paths = args.filter((a) => !opts.includes(a));
+      if (paths.length < 2) return err(state, `${cmd}: missing file operand`);
+      return copy(state, cmd, opts, paths.slice(0, -1).flatMap((p) => expand(state, p)), paths[paths.length - 1]);
+    }
+    case 'find':
+      return find(state, args);
+    case 'lsof':
+      return lsof(state, args);
+    case 'sha256sum':
+      return sha256sum(state, args);
+    case 'traceroute':
+    case 'tracepath':
+      return traceroute(state, args);
+    case 'sshd':
+      return sshd(state, args);
+    case 'id':
+      return id(state, args);
+    case 'usermod':
+      return usermod(state, args);
+    case 'userdel':
+    case 'deluser':
+      return userdel(state, args);
     default:
       return err(state, `${cmd}: commande non simulée dans ce lab. Tapez help pour la liste.`, 127);
   }
+}
+
+/** Développe les motifs « * » des arguments ; un motif sans résultat est gardé tel quel, comme bash. */
+function globs(state: MachineState, args: string[]): string[] {
+  return args.flatMap((a) => {
+    if (!a.includes('*')) return [a];
+    const found = expand(state, a);
+    return found.length ? found : [a];
+  });
 }
 
 interface GrepOptions {
@@ -464,12 +580,14 @@ interface GrepOptions {
   ignoreCase: boolean;
   invert: boolean;
   count: boolean;
+  recursive: boolean;
+  numbers: boolean;
   files: string[];
 }
 
-/** grep [-i] [-v] [-c] MOTIF [FICHIER…] : motif littéral, pas d'expression régulière. */
+/** grep [-i] [-v] [-c] [-n] [-r] MOTIF [FICHIER…] : motif littéral, pas d'expression régulière. */
 function grepOptions(args: string[]): GrepOptions | null {
-  const o: GrepOptions = { pattern: '', ignoreCase: false, invert: false, count: false, files: [] };
+  const o: GrepOptions = { pattern: '', ignoreCase: false, invert: false, count: false, recursive: false, numbers: false, files: [] };
   let havePattern = false;
   for (const a of args) {
     if (a.startsWith('-') && a.length > 1 && !havePattern) {
@@ -477,6 +595,8 @@ function grepOptions(args: string[]): GrepOptions | null {
         if (c === 'i') o.ignoreCase = true;
         else if (c === 'v') o.invert = true;
         else if (c === 'c') o.count = true;
+        else if (c === 'r' || c === 'R') o.recursive = true;
+        else if (c === 'n') o.numbers = true;
         else if (c !== 'F' && c !== 'a') return null;
       }
     } else if (!havePattern) {
@@ -499,17 +619,21 @@ function grepText(text: string, o: GrepOptions): string[] {
 
 function grepFiles(state: MachineState, args: string[]): ShellResult {
   const o = grepOptions(args);
-  if (!o) return err(state, 'grep : forme simulée grep [-i] [-v] [-c] MOTIF FICHIER (motif littéral)', 2);
+  if (!o) return err(state, 'grep : forme simulée grep [-i] [-v] [-c] [-n] [-r] MOTIF FICHIER (motif littéral)', 2);
   if (!o.files.length) return err(state, 'grep : précisez un fichier, ou utilisez-le après | (ex. cat FICHIER | grep MOT)', 2);
   const out: string[] = [];
   let found = false;
-  for (const f of o.files) {
+  const under = (dir: string) => Object.keys(state.files).filter((p) => p.startsWith(dir === '/' ? '/' : `${dir}/`)).sort();
+  const targets = globs(state, o.files).flatMap((f) => (o.recursive && isDir(state, normalize(f, state.cwd)) ? under(normalize(f, state.cwd)) : [f]));
+  for (const f of targets) {
     const r = readable(state, 'grep', f);
     if (r.error) return err(state, r.error, 2);
     const hits = grepText(r.text!, o);
     found ||= hits.length > 0;
-    const prefix = o.files.length > 1 ? `${f}:` : '';
+    const prefix = targets.length > 1 || o.recursive ? `${f}:` : '';
+    if (o.count && o.recursive && !hits.length) continue;
     if (o.count) out.push(`${prefix}${hits.length}`);
+    else if (o.numbers) r.text!.split('\n').forEach((l, i) => { if (l !== '' && grepText(l, o).length) out.push(`${prefix}${i + 1}:${l}`); });
     else out.push(...hits.map((h) => `${prefix}${h}`));
   }
   return { state, output: out.join('\n'), exitCode: found ? 0 : 1 };
@@ -569,15 +693,18 @@ export function run(state: MachineState, line: string): ShellResult {
   if (/[;&`$]|\|\|/.test(trimmed)) {
     return err(state, 'Une commande à la fois dans ce lab : pas de ;, &&, ||, $() ni de variables.', 2);
   }
-  const clocked = tick(state);
+  const clocked = tick(prime(state));
 
   // « > fichier » seul (ou « : > fichier ») vide le fichier.
   const redirect = /^(?:sudo\s+)?(?::\s*)?>\s*(\S+)$/.exec(trimmed);
   if (redirect) return truncate(clocked, ['-s', '0', redirect[1]]);
 
   // echo … > fichier / >> fichier : la seule écriture de fichier simulée (avec sed -i).
-  const echo = /^(?:sudo\s+)?echo\s+(?:-e\s+)?(.*?)\s*(>>?)\s*(\S+)$/.exec(trimmed);
-  if (echo) return write(clocked, echo[3], tokenize(echo[1]).join(' '), echo[2] === '>>');
+  const echo = /^(?:sudo\s+)?echo\s+(-e\s+)?(.*?)\s*(>>?)\s*(\S+)$/.exec(trimmed);
+  if (echo) {
+    const text = tokenize(echo[2]).join(' ');
+    return write(clocked, echo[4], echo[1] ? text.replaceAll('\\n', '\n') : text, echo[3] === '>>');
+  }
 
   const [first, ...pipes] = trimmed.split('|').map((s) => tokenize(s));
   const words = first[0] === 'sudo' ? first.slice(1) : first;

@@ -677,6 +677,8 @@ export interface LabDetailDto extends LabSummaryDto {
   hintCount: number;
   /** Ce que la validation vérifiera : l'objectif est connu, pas le chemin pour y arriver. */
   checks: string[];
+  /** Certifications pour lesquelles ce lab ne compte que s'il est réussi sans indice. */
+  examFor: { code: string; title: string }[];
   /** Lab vendu sur la marketplace (null s'il est libre) : l'énoncé reste public, la machine demande un accès. */
   sale: CourseSaleDto | null;
 }
@@ -737,6 +739,13 @@ export const LabMachineSchema = z.object({
     needsFiles: z.array(absPath).max(20).optional(),
     user: z.string().regex(/^[a-z_][a-z0-9_-]*$/).max(32).optional(),
     journal: z.array(z.string().max(500)).max(60),
+    /** Fichiers gardés ouverts : effacés, ils occupent encore le disque jusqu'à l'arrêt du service. */
+    openFiles: z.array(absPath).max(10).optional(),
+    deletedOpen: z.array(z.object({ path: absPath, size: z.number().int().min(0).max(2 ** 50) })).max(10).optional(),
+    /** Ressources nécessaires, comparées aux limites de l'unité systemd. */
+    needs: z.object({ memoryMb: z.number().int().positive().max(1_000_000).optional(), openFiles: z.number().int().positive().max(10_000_000).optional() }).optional(),
+    result: z.enum(['exit-code', 'oom-kill']).optional(),
+    http: z.object({ status: z.number().int().min(100).max(599), body: z.string().max(5000) }).optional(),
   })),
   network: z.object({
     interfaces: z.array(z.object({
@@ -755,6 +764,8 @@ export const LabMachineSchema = z.object({
       respondsToPing: z.boolean(),
       dns: z.record(z.string().max(253), z.string().regex(/^\d{1,3}(\.\d{1,3}){3}$/)).optional(),
       http: z.object({ status: z.number().int().min(100).max(599), body: z.string().max(5000) }).optional(),
+      /** Passerelle : réseaux qu'elle atteint (absent : tous). */
+      forwards: z.array(z.string().regex(/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/, 'réseau CIDR')).max(20).optional(),
     })),
   }).optional(),
   docker: z.object({
@@ -786,14 +797,28 @@ export const LabMachineSchema = z.object({
       port: z.number().int().min(1).max(65535).optional(),
     })).max(30),
   }).optional(),
+  /** Disques et volumes LVM. */
+  storage: z.object({
+    disks: z.array(z.object({
+      device: absPath, sizeBytes: z.number().int().positive().max(2 ** 50), signature: z.string().max(30).optional(),
+      label: z.string().max(60).optional(), mount: absPath.optional(),
+    })).max(12),
+    physicalVolumes: z.record(absPath, z.string().max(60)),
+    logicalVolumes: z.array(z.object({
+      name: z.string().regex(/^[a-zA-Z0-9_]+$/).max(60), vg: z.string().regex(/^[a-zA-Z0-9_]+$/).max(60),
+      sizeBytes: z.number().int().positive().max(2 ** 50), fs: z.enum(['ext4', 'xfs']), mount: absPath.optional(),
+    })).max(12),
+  }).optional(),
 });
 export type LabMachine = z.infer<typeof LabMachineSchema>;
+const unitSize = z.string().regex(/^\d+[KMGT]?$/, 'taille façon systemd, ex. 900M');
 export const LabCheckSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('service_active'), service: z.string().max(60) }),
+  z.object({ kind: z.literal('service_active'), service: z.string().max(60), expected: z.boolean().optional() }),
   z.object({ kind: z.literal('service_enabled'), service: z.string().max(60), expected: z.boolean() }),
   z.object({ kind: z.literal('disk_usage_below'), mount: absPath, percent: z.number().int().min(1).max(100) }),
   z.object({ kind: z.literal('path_exists'), path: absPath, expected: z.boolean() }),
   z.object({ kind: z.literal('host_reachable'), target: z.string().min(1).max(253) }),
+  z.object({ kind: z.literal('reachable_after_reboot'), target: z.string().min(1).max(253) }),
   z.object({ kind: z.literal('name_resolves'), name: z.string().min(1).max(253) }),
   z.object({ kind: z.literal('file_has_line'), path: absPath, line: z.string().min(1).max(300), expected: z.boolean() }),
   z.object({ kind: z.literal('container_running'), name: z.string().min(1).max(100), expected: z.boolean() }),
@@ -802,6 +827,14 @@ export const LabCheckSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('file_mode_at_most'), path: absPath, mode: z.string().regex(/^[0-7]{3}$/, 'droits en octal, ex. 640') }),
   z.object({ kind: z.literal('file_readable_by'), path: absPath, user: z.string().regex(/^[a-z_][a-z0-9_-]*$/).max(32), expected: z.boolean() }),
   z.object({ kind: z.literal('firewall_allows'), from: z.string().regex(/^\d{1,3}(\.\d{1,3}){3}$/, 'adresse IP'), port: z.number().int().min(1).max(65535), expected: z.boolean() }),
+  z.object({
+    kind: z.literal('unit_setting'), service: z.string().max(60), key: z.string().regex(/^[A-Za-z]+$/, 'directive systemd, ex. MemoryMax').max(60),
+    min: unitSize.optional(), max: unitSize.optional(),
+    oneOf: z.array(z.string().min(1).max(60)).max(10).optional(),
+  }),
+  z.object({ kind: z.literal('ssh_login'), user: z.string().regex(/^[a-z_][a-z0-9_-]*$/).max(32), method: z.enum(['password', 'publickey', 'any']), expected: z.boolean() }),
+  z.object({ kind: z.literal('vg_free_at_least'), vg: z.string().min(1).max(60), gib: z.number().positive().max(1_000_000) }),
+  z.object({ kind: z.literal('device_has_signature'), device: absPath, signature: z.string().min(1).max(30) }),
 ]);
 export type LabCheck = z.infer<typeof LabCheckSchema>;
 /** Images des machines réelles construites par la plateforme (infra/docker/lab-*.Dockerfile). */
@@ -834,7 +867,7 @@ export const LabContentSchema = z.object({
   /** Explication montrée après la réussite : cause, démarche, prévention. */
   solutionMd: text(10_000),
   machine: LabMachineSchema,
-  validators: z.array(z.object({ description: text(200), check: LabCheckSchema })).max(10).default([]),
+  validators: z.array(z.object({ description: text(200), check: LabCheckSchema })).max(15).default([]),
   /**
    * Démarche de référence : commandes qui doivent réparer la machine. Rejouée à chaque
    * enregistrement (machine simulée) ou à la soumission (machine réelle) : un lab n'est publiable
@@ -1021,6 +1054,8 @@ export interface CertificationRequirementDto {
   /** Identifiant du lab ou code de la certification exigée. */
   ref: string;
   title: string;
+  /** Lab à réussir sans ouvrir d'indice pour qu'il compte. */
+  withoutHints?: boolean;
   /** Rempli pour l'utilisateur connecté ; null pour un visiteur. */
   met: boolean | null;
 }

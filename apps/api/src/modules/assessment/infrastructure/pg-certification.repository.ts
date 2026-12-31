@@ -61,7 +61,7 @@ export class PgCertificationRepository extends CertificationRepository {
   private async rows(code: string | null, locale: CertificateLocale): Promise<CertificationRow[]> {
     const { rows } = await this.db.query<Record<string, any>>(
       `SELECT c.code, coalesce(tr.title, c.title) AS title, coalesce(tr.description, c.description) AS description, c.level::text AS level, c.validity_months, c.price_cents, c.exam_question_count,
-              c.exam_time_limit_s, c.pass_score, c.retry_after_hours,
+              c.exam_time_limit_s, c.pass_score, c.retry_after_hours, c.labs_without_hints,
               (SELECT count(*)::int FROM assessment.questions x WHERE ${BANK}) AS bank_size,
               coalesce((SELECT json_agg(json_build_object('slug', s.slug, 'title', coalesce(t.title, s.slug)) ORDER BY s.n)
                           FROM unnest(c.required_labs) WITH ORDINALITY s(slug, n)
@@ -80,7 +80,7 @@ export class PgCertificationRepository extends CertificationRepository {
     return rows.map((r) => ({
       code: r.code, title: r.title, description: r.description, level: r.level, validityMonths: r.validity_months, priceCents: r.price_cents,
       questionCount: r.exam_question_count, timeLimitS: r.exam_time_limit_s, passScore: r.pass_score, retryAfterHours: r.retry_after_hours,
-      bankSize: r.bank_size, labs: r.labs, prerequisites: r.prerequisites, framework: r.framework,
+      bankSize: r.bank_size, labs: r.labs, labsWithoutHints: r.labs_without_hints, prerequisites: r.prerequisites, framework: r.framework,
     }));
   }
 
@@ -94,8 +94,9 @@ export class PgCertificationRepository extends CertificationRepository {
 
   async userState(userId: string): Promise<UserCertState> {
     const [labs, certs, failures, open] = await Promise.all([
-      this.db.query<{ slug: string }>(
-        `SELECT DISTINCT t.slug FROM labs.instances i JOIN labs.lab_templates t ON t.id = i.template_id WHERE i.user_id = $1 AND i.status = 'solved'`,
+      this.db.query<{ slug: string; unaided: boolean }>(
+        `SELECT t.slug, bool_or(i.hints_used = 0) AS unaided FROM labs.instances i JOIN labs.lab_templates t ON t.id = i.template_id
+          WHERE i.user_id = $1 AND i.status = 'solved' GROUP BY t.slug`,
         [userId],
       ),
       this.db.query<Record<string, any>>(`${CERT_SELECT} WHERE k.user_id = $1 ORDER BY k.issued_at`, [userId]),
@@ -111,6 +112,7 @@ export class PgCertificationRepository extends CertificationRepository {
     ]);
     return {
       solvedLabs: new Set(labs.rows.map((r) => r.slug)),
+      unaidedLabs: new Set(labs.rows.filter((r) => r.unaided).map((r) => r.slug)),
       // Le plus récent l'emporte (ORDER BY issued_at).
       certificates: new Map(certs.rows.map((r) => [r.code as string, toCertificate(r)])),
       lastFailures: new Map(failures.rows.map((r) => [r.code, r.at])),

@@ -551,6 +551,8 @@ export const fr = {
     lead: 'Une machine en panne vous attend. Observez, comprenez, puis réparez : la validation vérifie le résultat, pas la suite exacte de commandes. Les indices sont là si vous bloquez, mais un lab résolu sans indice rapporte plus.',
     realMachine: 'Machine réelle',
     simulatedMachine: 'Machine simulée',
+    examNotice: 'Lab d’examen pour la certification ',
+    examNoticeTail: '. Il ne compte que s’il est réussi sans indice. Si vous en ouvrez un, vous pourrez recommencer avec une machine neuve.',
     marketplace: (price: string) => `Marketplace · ${price}`,
     soon: 'Bientôt, sur une vraie machine',
     soonLead: 'Ces labs demandent un environnement réel isolé, en cours de préparation.',
@@ -599,6 +601,7 @@ export const fr = {
     met: 'rempli',
     todo: 'à faire',
     passLab: 'Réussir le lab ',
+    passLabUnaided: 'Réussir, sans indice, le lab ',
     holdCert: 'Détenir la certification ',
     passExam: (q: number, min: number, pass: number, retry: number) =>
       `Réussir l’examen : ${q} questions tirées au sort, ${min} minutes, ${pass} % de bonnes réponses. Après un échec, nouvelle tentative possible au bout de ${retry} h.`,
