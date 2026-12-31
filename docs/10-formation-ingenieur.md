@@ -249,9 +249,9 @@ Une PR par étape. La suivante commence après le retour sur la précédente.
 
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Labs d'examen des certifications Expert | PR à fusionner |
+| 1 | Labs d'examen des certifications Expert | livré |
 | 2 | Ce plan et le bloc 1 | en relecture |
-| 3 | Cours actuels enrichis : Linux | à faire |
+| 3 | Cours actuels enrichis : Linux (4 cours, 12 leçons, 4 quiz) | en relecture |
 | 4 | Cours actuels enrichis : Windows et réseau | à faire |
 | 5 | Cours actuels enrichis : Docker et Kubernetes | à faire |
 | 6 à 11 | Blocs 2 à 7 | à faire |
@@ -281,6 +281,8 @@ Constat : les 47 leçons des douze cours ci-dessous comptent environ 175 mots en
 
 Les quatre cours de démonstration (systemd, Docker, fondamentaux Windows et informatique) suivent la même règle, chacun avec son domaine.
 
+**Étape 3, Linux : en relecture.** Quatre cours, `linux-systemd` compris : 12 leçons de 820 à 1 150 mots environ, 9 heures de travail au lieu des 160 heures annoncées par le parcours. Les ateliers ont été exécutés sur une machine Debian 13 le 31 décembre 2026. Les variantes pour Ubuntu et Rocky Linux, et les étapes qui demandent de redémarrer la machine, restent à essayer.
+
 **Ce que « enrichi » veut dire**
 
 - la trame de la section 2, avec un atelier corrigé et des sources pour chaque leçon ;
@@ -293,7 +295,10 @@ Les quatre cours de démonstration (systemd, Docker, fondamentaux Windows et inf
 
 - Chaque cours enrichi arrive comme une **révision en relecture** du cours existant : l'ancien texte reste en ligne jusqu'à l'approbation.
 - L'identité des leçons est conservée, donc la progression des apprenants aussi.
-- Un cours modifié depuis dans le back-office n'est pas proposé à l'écrasement : il est signalé, puis repris à la main.
+- Un cours modifié depuis dans le back-office n'est pas proposé à l'écrasement : il est signalé (avertissement au chargement du seed), puis repris à la main. De même si une autre révision du cours est ouverte.
+- Aucune leçon n'est ajoutée : le quiz est relié depuis la dernière leçon, et un cours terminé reste terminé.
+
+**Où** : textes dans `db/content/enrichis`, générateur `infra/scripts/build-enriched-seed.mjs`, seed `db/seeds/024_cours_enrichis.sql`. Ordre d'approbation : quiz, cours, puis parcours. Entre l'approbation et la nouvelle traduction, la version anglaise garde l'ancien texte et le signale.
 
 ## 8. Relire et publier un bloc
 

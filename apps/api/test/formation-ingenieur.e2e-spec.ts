@@ -7,7 +7,6 @@ import { NOT_PRACTICE_ONLY } from '../src/modules/assessment/infrastructure/bank
 import { createTestApp, newIdentity } from './helpers/test-app';
 
 const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
-const BOT = '00000000-0000-4000-8000-0000000000a1';
 const PATH = 'ingenieur-systemes-infrastructures';
 
 /** Le seed 023 dépose la formation en relecture ; seule une personne la publie (docs/10 §8). */
@@ -16,17 +15,19 @@ describeDb('Formation Ingénieur : dépôt et relecture (e2e)', () => {
   let tokenFor: Awaited<ReturnType<typeof createTestApp>>['tokenFor'];
   let pool: Pool;
   const seed = readFileSync(join(__dirname, '../../../db/seeds/023_formation_ingenieur.sql'), 'utf8');
+  // Le compte technique signe aussi les cours enrichis (seed 024) : ce test ne regarde que ses révisions.
+  const ids = [...seed.matchAll(/seed_draft\('([0-9a-f-]{36})'/g)].map((m) => m[1]);
   const http = () => request(app.getHttpServer());
   let reviewer: (r: request.Test) => request.Test;
   let initial: { kind: string; slug: string }[] = [];
 
   const revisions = async () =>
-    (await pool.query(`SELECT id, kind, status::text AS status, content->>'slug' AS slug FROM editorial.revisions WHERE author_id = $1`, [BOT])).rows as
+    (await pool.query(`SELECT id, kind, status::text AS status, content->>'slug' AS slug FROM editorial.revisions WHERE id = ANY($1)`, [ids])).rows as
       { id: string; kind: string; status: string; slug: string }[];
   /** Retire ce que ce test a publié, puis dépose de nouveau les brouillons. */
   async function reset() {
     const slugs = (kind: string) => initial.filter((r) => r.kind === kind).map((r) => r.slug);
-    await pool.query(`DELETE FROM editorial.revisions WHERE author_id = $1`, [BOT]);
+    await pool.query(`DELETE FROM editorial.revisions WHERE id = ANY($1)`, [ids]);
     await pool.query(`DELETE FROM learning.learning_paths WHERE slug = ANY($1)`, [slugs('path')]);
     await pool.query(`DELETE FROM learning.courses WHERE slug = ANY($1)`, [slugs('course')]);
     await pool.query(`DELETE FROM assessment.questions WHERE id IN (SELECT q.question_id FROM assessment.quiz_questions q JOIN assessment.quizzes z ON z.id = q.quiz_id WHERE z.slug = ANY($1))`, [slugs('quiz')]);

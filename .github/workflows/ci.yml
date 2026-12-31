@@ -51,6 +51,7 @@ jobs:
           node infra/scripts/build-diagnostic-seed.mjs --check
           node infra/scripts/build-translation-seed.mjs --check
           node infra/scripts/build-training-seed.mjs --check
+          node infra/scripts/build-enriched-seed.mjs --check
           node infra/scripts/audit-exam-banks.mjs --strict > /dev/null
       - name: Migrations et données de démo (vérifie aussi qu'elles sont rejouables)
         run: |
