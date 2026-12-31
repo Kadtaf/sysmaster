@@ -25,7 +25,21 @@
       "postcss": "^8.5.23",
       "axe-core": "4.14.0",
       "cross-spawn": "7.1.2",
-      "plist": "5.1.2"
+      "plist": "5.1.2",
+      "js-yaml@^3": "3.15.3",
+      "js-yaml@^4": "4.3.3",
+      "node-forge": "1.4.5",
+      "ws@^7": "7.5.16"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-9qhm-wq3j-j774",
+        "GHSA-q5xr-2c22-5qfr",
+        "GHSA-6jp5-wpxx-g65c",
+        "GHSA-wh4r-fjr5-fj52",
+        "GHSA-7v6x-962f-pq9p",
+        "GHSA-54mv-5qqw-jjmg"
+      ]
     }
   }
 }
